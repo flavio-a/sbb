@@ -1,0 +1,7 @@
+{
+    "name": "probabilistic-biabd",
+    "build": {
+        "dockerfile": "Dockerfile"
+    }
+    // "containerUser": "vscode"
+}
