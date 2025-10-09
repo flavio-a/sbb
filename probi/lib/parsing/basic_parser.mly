@@ -1,0 +1,140 @@
+%token <int> INT
+%token <float> PROB
+%token <string> IDENTIFIER
+%token PLUS MINUS TIMES
+%token EQUAL NOTEQUAL
+%token LANGLE "<"
+%token RANGLE ">"
+%token LESSOREQUAL GREATEROREQUAL
+%token AND OR
+
+%token LPAREN "("
+%token RPAREN ")"
+%token LBRACKET "["
+%token RBRACKET "]"
+%token LFLOOR
+%token RFLOOR
+%token EXISTS
+%token CONDITION "C"
+%token DOT "."
+%token COLON ":"
+%token TILDE "~"
+%token TAKES "<-"
+%token PUTS "->"
+%token ALMOSTSURE "|"
+
+%token BERNOULLI "Ber"
+%token UNIFORM "U"
+
+%token BOOL_T
+%token INT_T
+
+%token EOL
+%token EOF
+
+/* precedences */
+
+%nonassoc DOT
+%left OR
+%left AND
+// %nonassoc EQUAL NOTEQUAL
+// %nonassoc LESSOREQUAL GREATEROREQUAL
+%nonassoc LANGLE RANGLE
+%left PLUS MINUS
+%left TIMES
+
+// %type <(Ast.identifier)> identifier
+%type <(Ast.bexpr)> bexpr
+%type <(Ast.aexpr)> aexpr
+%type <(Ast.distribution)> distribution
+%type <(Ast.assertion)> assertion
+
+// %start assertion
+
+%{
+  (* open Ast *)
+%}
+
+%%
+
+identifier:
+  | id = IDENTIFIER
+    { id }
+
+aexpr:
+  | id = identifier
+    { Ast.Id id }
+  | v = INT
+    { Ast.Val v }
+  | LPAREN e = aexpr RPAREN
+    { e }
+  | aexpr PLUS aexpr
+    { Ast.Plus ($1, $3) }
+  | aexpr MINUS aexpr
+    { Ast.Minus ($1, $3) }
+  | aexpr TIMES aexpr
+    { Ast.Times ($1, $3) }
+
+bexpr:
+  | LPAREN e = bexpr RPAREN
+    { e }
+  | aexpr EQUAL aexpr
+    { Ast.Equal ($1, $3) }
+  | aexpr NOTEQUAL aexpr
+    { Ast.NotEqual ($1, $3) }
+  | aexpr LESSOREQUAL aexpr
+    { Ast.LessOrEqual ($1, $3) }
+  | a1 = aexpr "<" a2 = aexpr
+    { Ast.LessThan (a1, a2) }
+  | aexpr GREATEROREQUAL aexpr
+    { Ast.GreaterOrEqual ($1, $3) }
+  | aexpr ">" aexpr
+    { Ast.GreaterThan ($1, $3) }
+  | bexpr AND bexpr
+    { Ast.BAnd ($1, $3) }
+  | bexpr OR bexpr
+    { Ast.BOr ($1, $3) }
+  
+domain:
+  | IDENTIFIER
+    { $1 }
+
+%public distribution:
+  | "Ber" "(" p = PROB ")"
+    { Ast.BernoulliF p }
+  | "Ber" "(" x = identifier ")"
+    { Ast.BernoulliI x }
+  | "U" "(" n = INT ")"
+    { Ast.Uniform n }
+
+%public var_type:
+  | BOOL_T
+    { Ast.Boolean }
+  | INT_T
+    { Ast.Integer }
+
+index:
+  | "<" i = INT ">"
+    { i }
+
+%public assertion:
+  | LPAREN p = assertion RPAREN
+    { p }
+  | LBRACKET b = bexpr RBRACKET
+    { Ast.Pure b }
+  | p = assertion AND q = assertion
+    { Ast.And (p, q) }
+  | p = assertion TIMES q = assertion
+    { Ast.Star (p, q) }
+  | EXISTS x = IDENTIFIER ":" domain "." p = assertion
+    { Ast.Exist (x, p) }
+  | e = aexpr i = index TILDE mu = distribution
+    { Ast.Dist (e, i, mu) }
+  | e = aexpr i = index TILDE mu = identifier
+    { Ast.DistId (e, i, mu) }
+  | "|" b = bexpr i = index "|"
+    { Ast.Sure (b, i) }
+  | "C" mu = distribution "->" v = identifier "." p = assertion
+    { Ast.Conditioning (mu, v, p) }
+
+%%

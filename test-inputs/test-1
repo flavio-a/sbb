@@ -1,0 +1,13 @@
+// one time pad unary spec
+xk : Bool
+xm : Bool
+xc : Bool
+//
+flip := Ber(0.5)
+//
+
+//
+
+xk<1> ~ flip * xm<1> ~ Ber(p) * |(xc = xk + xm)<1>|
+|-
+xm<1> ~ Ber(p) * xc<1> ~ flip

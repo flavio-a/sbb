@@ -1,0 +1,64 @@
+{
+  open File_parser
+  (* open Repl_parser *)
+  exception Error of string
+}
+
+let whitespace = [' ''\t']+
+let newline = '\n'
+
+let alpha = ['a'-'z' 'A'-'Z']
+let id = ('_')?('_' | alpha | ['0'-'9'])*
+
+let commtext = alpha | whitespace | ['0'-'9'] | "_"
+
+rule next_token = parse
+  | whitespace                            { next_token lexbuf }
+  | newline+                              { EOL }
+  (* This trims line comments *)
+  | "//" commtext* newline+               { COMMENT }
+
+  | ['0'-'9']+ as i                       { INT (int_of_string i) }
+  | ("0"?"."['0'-'9']+) as f              { PROB (float_of_string f) }
+  | '+'                                   { PLUS }
+  | '-'                                   { MINUS }
+  | '*'                                   { TIMES }
+  (* | '/'                                   { Parser.DIV } *)
+
+  | "<-"                                  { TAKES }
+  | "->"                                  { PUTS }
+  | ":="                                  { DEFINED }
+  | "%"                                   { SECTIONEND }
+
+  | '='                                   { EQUAL }
+  | "!="                                  { NOTEQUAL }
+  | "<="                                  { LESSOREQUAL }
+  | '<'                                   { LANGLE }
+  | ">="                                  { GREATEROREQUAL }
+  | '>'                                   { RANGLE }
+  | "/\\"                                 { AND }
+  | "\\/"                                 { OR }
+
+  | "Ber"                                 { BERNOULLI }
+  | "U"                                   { UNIFORM }
+  | "|-"                                  { ENTAILS }
+  | "("                                   { LPAREN }
+  | ")"                                   { RPAREN }
+  | "["                                   { LBRACKET }
+  | "]"                                   { RBRACKET }
+  | "E"                                   { EXISTS }
+  | "C"                                   { CONDITION }
+  | "."                                   { DOT }
+  | ":"                                   { COLON }
+  | "~"                                   { TILDE }
+  | "|"                                   { ALMOSTSURE }
+  | "|_"                                  { LFLOOR }
+  | "_|"                                  { RFLOOR }
+
+  | "Bool"                                { BOOL_T }
+  | "Int"                                 { INT_T }
+
+  | id as i                               { IDENTIFIER i }
+  | eof                                   { EOF }
+  | _ as c
+    { raise (Error (Printf.sprintf "At offset %d: unexpected character %c.\n" (Lexing.lexeme_start lexbuf) c)) }
