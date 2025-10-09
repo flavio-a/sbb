@@ -4,8 +4,7 @@
 (ocamllex lexer)
 
 (menhir
-  (modules basic_parser file_parser)
-  (merge_into file_parser)
-  (explain true)
-  (flags --dump)
-)
+ (modules basic_parser file_parser)
+ (merge_into file_parser)
+ (explain true)
+ (flags --dump))
