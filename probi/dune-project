@@ -1,0 +1,28 @@
+(lang dune 3.20)
+
+(name probi)
+
+(generate_opam_files true)
+
+(source
+ (github flavioa/reponame))
+
+(authors "Flavio Ascari <flavio.ascari@uni-konstanz.de>")
+
+(maintainers "Flavio Ascari <flavio.ascari@uni-konstanz.de>")
+
+(license MIT)
+
+(documentation https://url/to/documentation)
+
+(package
+ (name probi)
+ (synopsis "A short synopsis")
+ (description "A longer description")
+ (depends ocaml menhir)
+ (tags
+  ("add topics" "to describe" your project)))
+
+(using menhir 3.0)
+
+; See the complete stanza docs at https://dune.readthedocs.io/en/stable/reference/dune-project/index.html
