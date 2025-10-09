@@ -25,16 +25,16 @@ type distribution =
   | BernoulliF of float
   | BernoulliI of identifier
   | Uniform of int
+  | Id of identifier
+
+type var_type = Boolean | Integer | Float | Distribution
 
 (* Assertions *)
 type assertion =
   | Pure of bexpr
   | And of assertion * assertion
   | Star of assertion * assertion
-  | Exist of string * assertion
+  | Exist of string * var_type * assertion
   | Dist of aexpr * int * distribution
-  | DistId of aexpr * int * identifier
   | Sure of bexpr * int
   | Conditioning of distribution * identifier * assertion
-
-type var_type = Boolean | Integer

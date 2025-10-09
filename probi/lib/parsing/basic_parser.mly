@@ -28,6 +28,8 @@
 
 %token BOOL_T
 %token INT_T
+%token FLOAT_T
+%token DISTR_T
 
 %token EOL
 %token EOF
@@ -94,10 +96,6 @@ bexpr:
     { Ast.BAnd ($1, $3) }
   | bexpr OR bexpr
     { Ast.BOr ($1, $3) }
-  
-domain:
-  | IDENTIFIER
-    { $1 }
 
 %public distribution:
   | "Ber" "(" p = PROB ")"
@@ -106,12 +104,18 @@ domain:
     { Ast.BernoulliI x }
   | "U" "(" n = INT ")"
     { Ast.Uniform n }
+  | id = identifier
+    { Ast.Id id }
 
 %public var_type:
   | BOOL_T
     { Ast.Boolean }
   | INT_T
     { Ast.Integer }
+  | FLOAT_T
+    { Ast.Float }
+  | DISTR_T
+    { Ast.Distribution }
 
 index:
   | "<" i = INT ">"
@@ -126,12 +130,10 @@ index:
     { Ast.And (p, q) }
   | p = assertion TIMES q = assertion
     { Ast.Star (p, q) }
-  | EXISTS x = IDENTIFIER ":" domain "." p = assertion
-    { Ast.Exist (x, p) }
+  | EXISTS x = IDENTIFIER ":" t = var_type "." p = assertion
+    { Ast.Exist (x, t, p) }
   | e = aexpr i = index TILDE mu = distribution
     { Ast.Dist (e, i, mu) }
-  | e = aexpr i = index TILDE mu = identifier
-    { Ast.DistId (e, i, mu) }
   | "|" b = bexpr i = index "|"
     { Ast.Sure (b, i) }
   | "C" mu = distribution "->" v = identifier "." p = assertion

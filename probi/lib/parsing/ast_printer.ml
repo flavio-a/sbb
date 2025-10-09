@@ -58,24 +58,27 @@ let string_of_distribution (mu : distribution) : string =
   | BernoulliF p -> "Ber(" ^ string_of_float p ^ ")"
   | BernoulliI x -> Format.sprintf "Ber(%s)" x
   | Uniform n -> Format.sprintf "U(%n)" n
+  | Id d -> d
+
+let string_of_var_type (t : var_type) : string =
+  match t with
+  | Boolean -> "Bool"
+  | Integer -> "Int"
+  | Float -> "Float"
+  | Distribution -> "Distr"
 
 let rec string_of_assertion (p : assertion) : string =
   match p with
   | Pure b -> "[" ^ string_of_bexpr b ^ "]"
   | And (p1, p2) -> string_of_assertion p1 ^ " ∧ " ^ string_of_assertion p2
   | Star (p1, p2) -> string_of_assertion p1 ^ " * " ^ string_of_assertion p2
-  | Exist (x, p) -> Format.sprintf "∃ %s . (%s)" x (string_of_assertion p)
+  | Exist (x, t, p) -> Format.sprintf "∃ %s : %s . (%s)" x (string_of_assertion p) (string_of_var_type t)
   | Dist (e, i, mu) ->
       Format.sprintf "%s ~ %s"
         (string_of_aexpr_indexed i e)
         (string_of_distribution mu)
-  | DistId (e, i, mu) ->
-      Format.sprintf "%s ~ %s" (string_of_aexpr_indexed i e) mu
   | Sure (b, i) -> Format.sprintf "|%s|" (string_of_bexpr_indexed i b)
   | Conditioning (mu, v, p) ->
       Format.sprintf "C %s -> %s . (%s)"
         (string_of_distribution mu)
         v (string_of_assertion p)
-
-let string_of_var_type (t : var_type) : string =
-  match t with Boolean -> "Bool" | Integer -> "Int"

@@ -8,7 +8,7 @@ let parse_content lexer lexbuf =
       Printf.eprintf "Parse error at offset %d\n" (Lexing.lexeme_start lexbuf);
       exit 1
 
-let parse_file (filename : string) =
-  let read_file = In_channel.open_bin filename in
-  let lexbuf = Lexing.from_channel read_file in
-  parse_content Lexer.next_token lexbuf
+let parse_file (filename : string) : File_parsing.parsed_file =
+  In_channel.open_bin filename
+  |> Lexing.from_channel
+  |> parse_content Lexer.next_token

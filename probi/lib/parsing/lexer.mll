@@ -57,6 +57,8 @@ rule next_token = parse
 
   | "Bool"                                { BOOL_T }
   | "Int"                                 { INT_T }
+  | "Float"                               { FLOAT_T }
+  | "Distr"                               { DISTR_T }
 
   | id as i                               { IDENTIFIER i }
   | eof                                   { EOF }
