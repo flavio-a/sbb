@@ -27,4 +27,4 @@ val check_assertion_definitions :
     variable typings and distribution definitions (non-recursive definitions
     only, must be sorted) *) *)
 
-val typecheck_parsed_file : File_parsing.parsed_file -> (unit, string) result
+val typecheck_parsed_file : Parsing.File_parsing.parsed_file -> (unit, string) result

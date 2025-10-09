@@ -1,7 +1,8 @@
 (* Basic type-checking: makes sure all definitions are bound enough *)
 
-open Ast
-open File_parsing
+open Parsing.Ast
+open Parsing.File_parsing
+open Parsing.Ast_printer
 
 type ok_or_error = (unit, string) result
 
@@ -24,18 +25,18 @@ let check_single_distribution_definitions (var_types : variables_types)
       else
         Error
           (Format.sprintf "The probability of %s should be between 0 and 1"
-             (Ast_printer.string_of_distribution mu))
+             (string_of_distribution mu))
   | BernoulliI i -> (
       try
         if List.assoc i var_types == Float then Ok ()
         else
           Error
             (Format.sprintf "The probability of %s should be a float variables"
-               (Ast_printer.string_of_distribution mu))
+               (string_of_distribution mu))
       with Not_found ->
         Error
           (Format.sprintf "Variable %s is not declared in distribution %s" i
-             (Ast_printer.string_of_distribution mu)))
+             (string_of_distribution mu)))
   | Uniform _ -> Ok ()
   | Id i ->
       if List.mem_assoc i defs then Ok ()

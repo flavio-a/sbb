@@ -1,7 +1,7 @@
 let () =
   let filename = Sys.argv.(1) in
   let parsed_file = Parsing.Parser_utils.parse_file filename in
-  let typecheck = Parsing.Typecheck.typecheck_parsed_file parsed_file in
+  let typecheck = Typechecking.Typecheck.typecheck_parsed_file parsed_file in
   if Result.is_error typecheck then
     Printf.printf "Type error: %s\n" (Result.get_error typecheck)
   else (
