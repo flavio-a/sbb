@@ -38,12 +38,12 @@
 
 %nonassoc DOT
 %left OR
+%left TIMES
 %left AND
 // %nonassoc EQUAL NOTEQUAL
 // %nonassoc LESSOREQUAL GREATEROREQUAL
 %nonassoc LANGLE RANGLE
 %left PLUS MINUS
-%left TIMES
 
 // %type <(Ast.identifier)> identifier
 %type <(Ast.bexpr)> bexpr
@@ -74,8 +74,8 @@ aexpr:
     { Ast.Plus ($1, $3) }
   | aexpr MINUS aexpr
     { Ast.Minus ($1, $3) }
-  | aexpr TIMES aexpr
-    { Ast.Times ($1, $3) }
+  | a1 = aexpr TIMES a2 = aexpr
+    { Ast.Times (a1, a2) }
 
 bexpr:
   | LPAREN e = bexpr RPAREN
@@ -114,8 +114,8 @@ bexpr:
     { Ast.Integer }
   | FLOAT_T
     { Ast.Float }
-  | DISTR_T
-    { Ast.Distribution }
+  | DISTR_T "(" t = var_type ")"
+    { Ast.Distribution t }
 
 index:
   | "<" i = INT ">"
@@ -124,6 +124,8 @@ index:
 %public assertion:
   | LPAREN p = assertion RPAREN
     { p }
+  | p = identifier
+    { Ast.Id p }
   | LBRACKET b = bexpr RBRACKET
     { Ast.Pure b }
   | p = assertion AND q = assertion
@@ -132,7 +134,7 @@ index:
     { Ast.Star (p, q) }
   | EXISTS x = IDENTIFIER ":" t = var_type "." p = assertion
     { Ast.Exist (x, t, p) }
-  | e = aexpr i = index TILDE mu = distribution
+  | "(" e = aexpr i = index TILDE mu = distribution ")"
     { Ast.Dist (e, i, mu) }
   | "|" b = bexpr i = index "|"
     { Ast.Sure (b, i) }

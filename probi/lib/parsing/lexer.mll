@@ -14,9 +14,9 @@ let commtext = alpha | whitespace | ['0'-'9'] | "_"
 
 rule next_token = parse
   | whitespace                            { next_token lexbuf }
-  | newline+                              { EOL }
+  | newline                               { Lexing.new_line lexbuf; EOL }
   (* This trims line comments *)
-  | "//" commtext* newline+               { COMMENT }
+  | "//" commtext* newline                { Lexing.new_line lexbuf; COMMENT }
 
   | ['0'-'9']+ as i                       { INT (int_of_string i) }
   | ("0"?"."['0'-'9']+) as f              { PROB (float_of_string f) }

@@ -48,10 +48,14 @@ let check_distribution_definitions (var_types : variables_types)
     (defs : distribution_definitions) : ok_or_error =
   let fold_fun prev_defs (i, mu) =
     let* prev_defs' = prev_defs in
-    check_single_distribution_definitions var_types prev_defs' mu
+    Result.map_error
+      (fun e -> "Error in definition of distribution " ^ i ^ ": " ^ e)
+      (check_single_distribution_definitions var_types prev_defs' mu)
     >> Ok ((i, mu) :: prev_defs')
   in
   List.fold_left fold_fun (Ok []) defs |> Result.map (fun _ -> ())
+
+(* TODO improve typechecking on expressions *)
 
 (** Check that an arithmetic expression is correctly defined given some variable
     typings. *)
@@ -59,7 +63,10 @@ let rec typecheck_aexp (var_types : variables_types) (a : aexpr) : ok_or_error =
   match a with
   | Id x ->
       if List.mem_assoc x var_types then Ok ()
-      else Error (Format.sprintf "Variable %s is not defined" x)
+      else
+        Error
+          (Format.sprintf "Variable " ^ x
+         ^ " is not defined in arithmetic expression")
   | Val _ -> Ok ()
   | Plus (a1, a2) -> typecheck_aexp var_types a1 >> typecheck_aexp var_types a2
   | Minus (a1, a2) -> typecheck_aexp var_types a1 >> typecheck_aexp var_types a2
@@ -83,6 +90,8 @@ let rec typecheck_bexp (var_types : variables_types) (b : bexpr) : ok_or_error =
   | BAnd (b1, b2) -> typecheck_bexp var_types b1 >> typecheck_bexp var_types b2
   | BOr (b1, b2) -> typecheck_bexp var_types b1 >> typecheck_bexp var_types b2
 
+(** Compute the output type of a distribution given variables and (other)
+    distributions definitions *)
 let rec output_type (var_types : variables_types)
     (distr_defs : distribution_definitions) (mu : distribution) :
     (var_type, string) result =
@@ -93,7 +102,11 @@ let rec output_type (var_types : variables_types)
   | Id i -> (
       match List.assoc_opt i distr_defs with
       | Some mu' -> output_type var_types distr_defs mu'
-      | None -> Error ("Variable " ^ i ^ " does not define a distribution"))
+      | None -> (
+          match List.assoc_opt i var_types with
+          | Some (Distribution t) -> Ok t
+          | Some _ -> Error ("Variable " ^ i ^ " does not define a distribution")
+          | None -> Error ("Variable " ^ i ^ " is not defined")))
 
 (** Check that one assertion is correctly defined given some variable typings,
     some distribution definitions and some other assertion definitions. *)
@@ -104,6 +117,11 @@ let rec check_single_assertion_definitions (var_types : variables_types)
     check_single_assertion_definitions var_types distr_defs defs
   in
   match p with
+  | Id q -> (
+      match List.assoc_opt q defs with
+      | Some qa -> check_one_recursive qa
+      | None ->
+          Error ("Variable " ^ q ^ " is not defined, should be an assertion"))
   | Pure b -> typecheck_bexp var_types b
   | And (p, q) -> check_one_recursive p >> check_one_recursive q
   | Star (p, q) -> check_one_recursive p >> check_one_recursive q
@@ -126,7 +144,9 @@ let check_assertion_definitions (var_types : variables_types)
     ok_or_error =
   let fold_fun prev_defs (i, d) =
     let* prev_defs' = prev_defs in
-    check_single_assertion_definitions var_types distr_defs prev_defs' d
+    Result.map_error
+      (fun e -> "Error in definition of assertion " ^ i ^ ": " ^ e)
+      (check_single_assertion_definitions var_types distr_defs prev_defs' d)
     >> Ok ((i, d) :: prev_defs')
   in
   List.fold_left fold_fun (Ok []) defs |> Result.map (fun _ -> ())
@@ -134,7 +154,9 @@ let check_assertion_definitions (var_types : variables_types)
 let typecheck_parsed_file (f : parsed_file) : ok_or_error =
   let vt = f.variables_types in
   let dd = f.distribution_definitions in
-  check_distribution_definitions vt dd
+  Result.map_error
+    (fun e -> "Error in distribution definitions: " ^ e)
+    (check_distribution_definitions vt dd)
   >> check_assertion_definitions vt dd f.assertion_definitions
   >> check_single_assertion_definitions vt dd f.assertion_definitions f.p
   >> check_single_assertion_definitions vt dd f.assertion_definitions f.q

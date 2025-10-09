@@ -27,10 +27,11 @@ type distribution =
   | Uniform of int
   | Id of identifier
 
-type var_type = Boolean | Integer | Float | Distribution
+type var_type = Boolean | Integer | Float | Distribution of var_type
 
 (* Assertions *)
 type assertion =
+  | Id of identifier
   | Pure of bexpr
   | And of assertion * assertion
   | Star of assertion * assertion

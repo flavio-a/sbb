@@ -15,40 +15,52 @@
 
 %%
 
-variables_types:
+comment:
   | COMMENT
+    {}
+  | comment EOL
+    {}
+
+eol:
+  | EOL
+    {}
+  | EOL eol
+    {}
+
+variables_types:
+  | comment
     { [] }
-  | id = IDENTIFIER ":" t = var_type EOL rest = variables_types
+  | id = IDENTIFIER ":" t = var_type eol rest = variables_types
     { (id, t) :: rest }
 
 distribution_definitions:
-  | COMMENT
+  | comment
     { [] }
-  | id = IDENTIFIER ":=" mu = distribution EOL rest = distribution_definitions
+  | id = IDENTIFIER ":=" mu = distribution eol rest = distribution_definitions
     { (id, mu) :: rest }
 
 assertion_definitions:
-  | COMMENT
+  | comment
     { [] }
-  | id = IDENTIFIER ":=" p = assertion EOL rest = assertion_definitions
+  | id = IDENTIFIER ":=" p = assertion eol rest = assertion_definitions
     { (id, p) :: rest }
 
 entailment:
   | p = assertion "|-" q = assertion 
-    { Printf.printf "entailment\n"; (p, q) }
-  | p = assertion EOL "|-" EOL q = assertion 
+    { (p, q) }
+  | p = assertion eol "|-" eol q = assertion 
     { (p, q) }
 
 file:
-  | COMMENT vt = variables_types dd = distribution_definitions ad = assertion_definitions pq = entailment
+  | comment vt = variables_types dd = distribution_definitions ad = assertion_definitions pq = entailment
     { let (p, q) = pq in { variables_types = vt; distribution_definitions = dd; assertion_definitions = ad; p = p; q = q} }
 
 main:
-  | EOL res = file EOL EOF
+  | eol res = file eol EOF
     { res }
-  | EOL res = file EOF
+  | eol res = file EOF
     { res }
-  | res = file EOL EOF
+  | res = file eol EOF
     { res }
   | res = file EOF
     { res }

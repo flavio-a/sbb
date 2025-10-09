@@ -60,19 +60,23 @@ let string_of_distribution (mu : distribution) : string =
   | Uniform n -> Format.sprintf "U(%n)" n
   | Id d -> d
 
-let string_of_var_type (t : var_type) : string =
+let rec string_of_var_type (t : var_type) : string =
   match t with
   | Boolean -> "Bool"
   | Integer -> "Int"
   | Float -> "Float"
-  | Distribution -> "Distr"
+  | Distribution t -> "Distr(" ^ string_of_var_type t ^ ")"
 
 let rec string_of_assertion (p : assertion) : string =
   match p with
+  | Id p -> p
   | Pure b -> "[" ^ string_of_bexpr b ^ "]"
-  | And (p1, p2) -> string_of_assertion p1 ^ " ∧ " ^ string_of_assertion p2
+  | And (p1, p2) ->
+      "(" ^ string_of_assertion p1 ^ " ∧ " ^ string_of_assertion p2 ^ ")"
   | Star (p1, p2) -> string_of_assertion p1 ^ " * " ^ string_of_assertion p2
-  | Exist (x, t, p) -> Format.sprintf "∃ %s : %s . (%s)" x (string_of_assertion p) (string_of_var_type t)
+  | Exist (x, t, p) ->
+      Format.sprintf "∃ %s : %s . (%s)" x (string_of_assertion p)
+        (string_of_var_type t)
   | Dist (e, i, mu) ->
       Format.sprintf "%s ~ %s"
         (string_of_aexpr_indexed i e)
