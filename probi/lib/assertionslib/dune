@@ -1,0 +1,3 @@
+(library
+ (name assertionslib)
+ (libraries parsing))
