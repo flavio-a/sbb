@@ -33,8 +33,8 @@ type var_type = Boolean | Integer | Real | Distribution of var_type
 type assertion =
   | Id of identifier
   | Pure of bexpr
-  | And of assertion * assertion
-  | Star of assertion * assertion
+  | And of assertion list
+  | Star of assertion list
   | Exist of string * var_type * assertion
   | Dist of aexpr * int * distribution
   | Sure of bexpr * int

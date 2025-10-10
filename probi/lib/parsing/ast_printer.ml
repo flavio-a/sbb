@@ -71,9 +71,8 @@ let rec string_of_assertion (p : assertion) : string =
   match p with
   | Id p -> p
   | Pure b -> "[" ^ string_of_bexpr b ^ "]"
-  | And (p1, p2) ->
-      "(" ^ string_of_assertion p1 ^ " ∧ " ^ string_of_assertion p2 ^ ")"
-  | Star (p1, p2) -> string_of_assertion p1 ^ " * " ^ string_of_assertion p2
+  | And ps -> "(" ^ String.concat " ∧ " (List.map string_of_assertion ps) ^ ")"
+  | Star ps -> String.concat " * " (List.map string_of_assertion ps)
   | Exist (x, t, p) ->
       Format.sprintf "∃ %s : %s . (%s)" x (string_of_assertion p)
         (string_of_var_type t)

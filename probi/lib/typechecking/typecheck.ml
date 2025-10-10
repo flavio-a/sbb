@@ -66,8 +66,8 @@ let rec check_single_assertion_definitions (var_types : variables_types)
       | None ->
           Error ("Variable " ^ q ^ " is not defined, should be an assertion"))
   | Pure b -> Bexp.typecheck var_types b
-  | And (p, q) -> check_one_recursive p >> check_one_recursive q
-  | Star (p, q) -> check_one_recursive p >> check_one_recursive q
+  | And ps -> monad_iter check_one_recursive ps
+  | Star ps -> monad_iter check_one_recursive ps
   | Exist (x, t, p) ->
       check_single_assertion_definitions ((x, t) :: var_types) distr_defs defs p
   | Dist (a, _i, mu) ->

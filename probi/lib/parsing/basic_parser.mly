@@ -129,9 +129,9 @@ index:
   | LBRACKET b = bexpr RBRACKET
     { Ast.Pure b }
   | p = assertion AND q = assertion
-    { Ast.And (p, q) }
+    { Ast.And [p; q] }
   | p = assertion TIMES q = assertion
-    { Ast.Star (p, q) }
+    { Ast.Star [p; q] }
   | EXISTS x = IDENTIFIER ":" t = var_type "." p = assertion
     { Ast.Exist (x, t, p) }
   | "(" e = aexpr i = index TILDE mu = distribution ")"

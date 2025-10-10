@@ -5,40 +5,42 @@ module VarSet = Set.Make (String)
 
 type var_set = VarSet.t
 
+open VarSet
+
 let rec fv_aexpr (a : aexpr) : var_set =
   match a with
-  | Id x -> VarSet.singleton x
-  | Val _ -> VarSet.empty
-  | Plus (a1, a2) -> VarSet.union (fv_aexpr a1) (fv_aexpr a2)
-  | Minus (a1, a2) -> VarSet.union (fv_aexpr a1) (fv_aexpr a2)
-  | Times (a1, a2) -> VarSet.union (fv_aexpr a1) (fv_aexpr a2)
+  | Id x -> singleton x
+  | Val _ -> empty
+  | Plus (a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
+  | Minus (a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
+  | Times (a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
 
 let rec fv_bexpr (b : bexpr) : var_set =
   match b with
-  | Equal (a1, a2) -> VarSet.union (fv_aexpr a1) (fv_aexpr a2)
-  | NotEqual (a1, a2) -> VarSet.union (fv_aexpr a1) (fv_aexpr a2)
-  | LessOrEqual (a1, a2) -> VarSet.union (fv_aexpr a1) (fv_aexpr a2)
-  | LessThan (a1, a2) -> VarSet.union (fv_aexpr a1) (fv_aexpr a2)
-  | GreaterOrEqual (a1, a2) -> VarSet.union (fv_aexpr a1) (fv_aexpr a2)
-  | GreaterThan (a1, a2) -> VarSet.union (fv_aexpr a1) (fv_aexpr a2)
-  | BAnd (b1, b2) -> VarSet.union (fv_bexpr b1) (fv_bexpr b2)
-  | BOr (b1, b2) -> VarSet.union (fv_bexpr b1) (fv_bexpr b2)
+  | Equal (a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
+  | NotEqual (a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
+  | LessOrEqual (a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
+  | LessThan (a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
+  | GreaterOrEqual (a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
+  | GreaterThan (a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
+  | BAnd (b1, b2) -> union (fv_bexpr b1) (fv_bexpr b2)
+  | BOr (b1, b2) -> union (fv_bexpr b1) (fv_bexpr b2)
 
 let fv_distribution (mu : distribution) : var_set =
   match mu with
-  | BernoulliF _ -> VarSet.empty
-  | BernoulliI x -> VarSet.singleton x
-  | Uniform _ -> VarSet.empty
-  | Id x -> VarSet.singleton x
+  | BernoulliF _ -> empty
+  | BernoulliI x -> singleton x
+  | Uniform _ -> empty
+  | Id x -> singleton x
 
 let rec fv_assertion (p : assertion) : var_set =
   match p with
-  | Id x -> VarSet.singleton x
+  | Id x -> singleton x
   | Pure b -> fv_bexpr b
-  | And (p, q) -> VarSet.union (fv_assertion p) (fv_assertion q)
-  | Star (p, q) -> VarSet.union (fv_assertion p) (fv_assertion q)
-  | Exist (x, _t, p) -> VarSet.remove x (fv_assertion p)
-  | Dist (a, _i, mu) -> VarSet.union (fv_aexpr a) (fv_distribution mu)
+  | And ps -> List.map fv_assertion ps |> List.fold_left union empty
+  | Star ps -> List.map fv_assertion ps |> List.fold_left union empty
+  | Exist (x, _t, p) -> remove x (fv_assertion p)
+  | Dist (a, _i, mu) -> union (fv_aexpr a) (fv_distribution mu)
   | Sure (b, _i) -> fv_bexpr b
   | Conditioning (mu, x, p) ->
-      VarSet.union (fv_distribution mu) (VarSet.remove x (fv_assertion p))
+      union (fv_distribution mu) (remove x (fv_assertion p))

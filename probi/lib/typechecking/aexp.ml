@@ -3,7 +3,6 @@
 open Parsing.Ast
 open Parsing.File_parsing
 open Parsing.Ast_printer
-
 open Monadlib
 
 (** Check that an arithmetic expression is correctly defined given some variable

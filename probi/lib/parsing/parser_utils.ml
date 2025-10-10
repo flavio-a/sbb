@@ -2,7 +2,7 @@
 
 (** tries to parse what's inside lexbuf using lexer as a scanner; *)
 let parse_content lexer lexbuf =
-  try File_parser.main lexer lexbuf with
+  try File_parser.main lexer lexbuf |> File_parsing.preprocess_parsed_file with
   | End_of_file -> exit 0
   | File_parser.Error ->
       let curr = lexbuf.Lexing.lex_curr_p in

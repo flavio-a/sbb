@@ -12,3 +12,15 @@ type parsed_file = {
   p : assertion;
   q : assertion;
 }
+
+let preprocess_parsed_file (pf : parsed_file) : parsed_file =
+  {
+    variables_types = pf.variables_types;
+    distribution_definitions = pf.distribution_definitions;
+    assertion_definitions =
+      List.map
+        (fun (i, p) -> (i, Ast_utils.flatten_and_star p))
+        pf.assertion_definitions;
+    p = Ast_utils.flatten_and_star pf.p;
+    q = Ast_utils.flatten_and_star pf.q;
+  }
