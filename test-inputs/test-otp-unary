@@ -2,7 +2,7 @@
 xk : Bool
 xm : Bool
 xc : Bool
-p : Float
+p : Real
 //
 flip := Ber(0.5)
 //

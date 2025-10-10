@@ -27,7 +27,7 @@ type distribution =
   | Uniform of int
   | Id of identifier
 
-type var_type = Boolean | Integer | Float | Distribution of var_type
+type var_type = Boolean | Integer | Real | Distribution of var_type
 
 (* Assertions *)
 type assertion =

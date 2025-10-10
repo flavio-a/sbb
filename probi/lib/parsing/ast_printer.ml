@@ -64,7 +64,7 @@ let rec string_of_var_type (t : var_type) : string =
   match t with
   | Boolean -> "Bool"
   | Integer -> "Int"
-  | Float -> "Float"
+  | Real -> "Real"
   | Distribution t -> "Distr(" ^ string_of_var_type t ^ ")"
 
 let rec string_of_assertion (p : assertion) : string =

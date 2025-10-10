@@ -1,6 +1,6 @@
 (* Basic type-checking: makes sure all definitions are bound enough *)
 
-val output_type :
+val distribution_output_type :
   Types.variables_types ->
   Parsing.File_parsing.distribution_definitions ->
   Parsing.Ast.distribution ->

@@ -28,7 +28,7 @@
 
 %token BOOL_T
 %token INT_T
-%token FLOAT_T
+%token REAL_T
 %token DISTR_T
 
 %token EOL
@@ -112,8 +112,8 @@ bexpr:
     { Ast.Boolean }
   | INT_T
     { Ast.Integer }
-  | FLOAT_T
-    { Ast.Float }
+  | REAL_T
+    { Ast.Real }
   | DISTR_T "(" t = var_type ")"
     { Ast.Distribution t }
 
