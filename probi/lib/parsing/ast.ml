@@ -9,14 +9,18 @@ type aexpr =
   | Minus of aexpr * aexpr
   | Times of aexpr * aexpr
 
+(* Comparison operators between arithmetic expressions *)
+type aexpr_comp_ops =
+  | Equal
+  | NotEqual
+  | LessOrEqual
+  | LessThan
+  | GreaterOrEqual
+  | GreaterThan
+
 (* Boolean expressions *)
 type bexpr =
-  | Equal of aexpr * aexpr
-  | NotEqual of aexpr * aexpr
-  | LessOrEqual of aexpr * aexpr
-  | LessThan of aexpr * aexpr
-  | GreaterOrEqual of aexpr * aexpr
-  | GreaterThan of aexpr * aexpr
+  | Comparison of aexpr_comp_ops * aexpr * aexpr
   | BAnd of bexpr * bexpr
   | BOr of bexpr * bexpr
 
@@ -29,6 +33,14 @@ type distribution =
 
 type var_type = Boolean | Integer | Real | Distribution of var_type
 
+type indexed_aexpr = aexpr * int
+
+(* Boolean expressions that can contain indexed sub-expressions *)
+type indexed_bexpr = 
+  | Comparison of aexpr_comp_ops * indexed_aexpr * indexed_aexpr
+  | BAnd of indexed_bexpr * indexed_bexpr
+  | BOr of indexed_bexpr * indexed_bexpr
+
 (* Assertions *)
 type assertion =
   | Id of identifier
@@ -36,6 +48,7 @@ type assertion =
   | And of assertion list
   | Star of assertion list
   | Exist of string * var_type * assertion
-  | Dist of aexpr * int * distribution
+  | Dist of indexed_aexpr * distribution
   | Sure of bexpr * int
   | Conditioning of distribution * identifier * assertion
+  | Relational of indexed_bexpr

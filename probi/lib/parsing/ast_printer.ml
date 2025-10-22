@@ -10,48 +10,63 @@ let rec string_of_aexpr (a : aexpr) : string =
   | Minus (a1, a2) -> string_of_aexpr a1 ^ " - " ^ string_of_aexpr a2
   | Times (a1, a2) -> string_of_aexpr a1 ^ " * " ^ string_of_aexpr a2
 
-let rec string_of_aexpr_indexed (i : int) (a : aexpr) : string =
+let rec string_of_aexpr_indexed (a : aexpr) (i : int) : string =
   match a with
   | Id id ->
       if Ast_utils.is_program_variable id then Format.sprintf "%s<%n>" id i
       else id
   | Val n -> string_of_int n
   | Plus (a1, a2) ->
-      string_of_aexpr_indexed i a1 ^ " + " ^ string_of_aexpr_indexed i a2
+      string_of_aexpr_indexed a1 i ^ " + " ^ string_of_aexpr_indexed a2 i
   | Minus (a1, a2) ->
-      string_of_aexpr_indexed i a1 ^ " - " ^ string_of_aexpr_indexed i a2
+      string_of_aexpr_indexed a1 i ^ " - " ^ string_of_aexpr_indexed a2 i
   | Times (a1, a2) ->
-      string_of_aexpr_indexed i a1 ^ " * " ^ string_of_aexpr_indexed i a2
+      string_of_aexpr_indexed a1 i ^ " * " ^ string_of_aexpr_indexed a2 i
+
+let string_of_aexpr_comp_ops (op : aexpr_comp_ops) : string =
+  match op with
+  | Equal -> "="
+  | NotEqual -> "≠"
+  | LessOrEqual -> "≤"
+  | LessThan -> "<"
+  | GreaterOrEqual -> "≥"
+  | GreaterThan -> ">"
 
 let rec string_of_bexpr (b : bexpr) : string =
   match b with
-  | Equal (a1, a2) -> string_of_aexpr a1 ^ " = " ^ string_of_aexpr a2
-  | NotEqual (a1, a2) -> string_of_aexpr a1 ^ " ≠ " ^ string_of_aexpr a2
-  | LessOrEqual (a1, a2) -> string_of_aexpr a1 ^ " ≤ " ^ string_of_aexpr a2
-  | LessThan (a1, a2) -> string_of_aexpr a1 ^ " < " ^ string_of_aexpr a2
-  | GreaterOrEqual (a1, a2) -> string_of_aexpr a1 ^ " ≥ " ^ string_of_aexpr a2
-  | GreaterThan (a1, a2) -> string_of_aexpr a1 ^ " > " ^ string_of_aexpr a2
+  | Comparison (op, a1, a2) ->
+      Format.sprintf "%s %s %s" (string_of_aexpr a1)
+        (string_of_aexpr_comp_ops op)
+        (string_of_aexpr a2)
   | BAnd (b1, b2) -> string_of_bexpr b1 ^ " ∧ " ^ string_of_bexpr b2
   | BOr (b1, b2) -> string_of_bexpr b1 ^ " ∨ " ^ string_of_bexpr b2
 
-let rec string_of_bexpr_indexed (i : int) (b : bexpr) : string =
+let rec string_of_bexpr_indexed (b : bexpr) (i : int) : string =
   match b with
-  | Equal (a1, a2) ->
-      string_of_aexpr_indexed i a1 ^ " = " ^ string_of_aexpr_indexed i a2
-  | NotEqual (a1, a2) ->
-      string_of_aexpr_indexed i a1 ^ " ≠ " ^ string_of_aexpr_indexed i a2
-  | LessOrEqual (a1, a2) ->
-      string_of_aexpr_indexed i a1 ^ " ≤ " ^ string_of_aexpr_indexed i a2
-  | LessThan (a1, a2) ->
-      string_of_aexpr_indexed i a1 ^ " < " ^ string_of_aexpr_indexed i a2
-  | GreaterOrEqual (a1, a2) ->
-      string_of_aexpr_indexed i a1 ^ " ≥ " ^ string_of_aexpr_indexed i a2
-  | GreaterThan (a1, a2) ->
-      string_of_aexpr_indexed i a1 ^ " > " ^ string_of_aexpr_indexed i a2
+  | Comparison (op, a1, a2) ->
+      Format.sprintf "%s %s %s"
+        (string_of_aexpr_indexed a1 i)
+        (string_of_aexpr_comp_ops op)
+        (string_of_aexpr_indexed a2 i)
   | BAnd (b1, b2) ->
-      string_of_bexpr_indexed i b1 ^ " ∧ " ^ string_of_bexpr_indexed i b2
+      string_of_bexpr_indexed b1 i ^ " ∧ " ^ string_of_bexpr_indexed b2 i
   | BOr (b1, b2) ->
-      string_of_bexpr_indexed i b1 ^ " ∨ " ^ string_of_bexpr_indexed i b2
+      string_of_bexpr_indexed b1 i ^ " ∨ " ^ string_of_bexpr_indexed b2 i
+
+let string_of_indexed_aexpr ((a, i) : indexed_aexpr) : string =
+  string_of_aexpr_indexed a i
+
+let rec string_of_indexed_bexpr (bi : indexed_bexpr) : string =
+  match bi with
+  | Comparison (op, a1, a2) ->
+      Format.sprintf "%s %s %s"
+        (string_of_indexed_aexpr a1)
+        (string_of_aexpr_comp_ops op)
+        (string_of_indexed_aexpr a2)
+  | BAnd (b1, b2) ->
+      string_of_indexed_bexpr b1 ^ " ∧ " ^ string_of_indexed_bexpr b2
+  | BOr (b1, b2) ->
+      string_of_indexed_bexpr b1 ^ " ∨ " ^ string_of_indexed_bexpr b2
 
 let string_of_distribution (mu : distribution) : string =
   match mu with
@@ -76,12 +91,13 @@ let rec string_of_assertion (p : assertion) : string =
   | Exist (x, t, p) ->
       Format.sprintf "∃ %s : %s . (%s)" x (string_of_assertion p)
         (string_of_var_type t)
-  | Dist (e, i, mu) ->
+  | Dist (ei, mu) ->
       Format.sprintf "%s ~ %s"
-        (string_of_aexpr_indexed i e)
+        (string_of_indexed_aexpr ei)
         (string_of_distribution mu)
-  | Sure (b, i) -> Format.sprintf "|%s|" (string_of_bexpr_indexed i b)
+  | Sure (b, i) -> Format.sprintf "|%s|" (string_of_bexpr_indexed b i)
   | Conditioning (mu, v, p) ->
       Format.sprintf "C %s -> %s . (%s)"
         (string_of_distribution mu)
         v (string_of_assertion p)
+  | Relational bi -> Format.sprintf "|_ %s _|" (string_of_indexed_bexpr bi)

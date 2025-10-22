@@ -27,3 +27,4 @@ let rec flatten_and_star (p : assertion) : assertion =
   | And ps -> And (List.map flatten_and_star ps |> List.concat_map and_to_list)
   | Star ps ->
       Star (List.map flatten_and_star ps |> List.concat_map star_to_list)
+  | Relational _ -> p

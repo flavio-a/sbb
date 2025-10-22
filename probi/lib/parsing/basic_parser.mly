@@ -12,8 +12,8 @@
 %token RPAREN ")"
 %token LBRACKET "["
 %token RBRACKET "]"
-%token LFLOOR
-%token RFLOOR
+%token LFLOOR "|_"
+%token RFLOOR "_|"
 %token EXISTS
 %token CONDITION "C"
 %token DOT "."
@@ -45,10 +45,10 @@
 %nonassoc LANGLE RANGLE
 %left PLUS MINUS
 
-// %type <(Ast.identifier)> identifier
-%type <(Ast.bexpr)> bexpr
 %type <(Ast.aexpr)> aexpr
+%type <(Ast.bexpr)> bexpr
 %type <(Ast.distribution)> distribution
+%type <(Ast.indexed_aexpr)> indexed_aexpr
 %type <(Ast.assertion)> assertion
 
 // %start assertion
@@ -81,17 +81,17 @@ bexpr:
   | LPAREN e = bexpr RPAREN
     { e }
   | aexpr EQUAL aexpr
-    { Ast.Equal ($1, $3) }
+    { Ast.Comparison (Ast.Equal, $1, $3) }
   | aexpr NOTEQUAL aexpr
-    { Ast.NotEqual ($1, $3) }
+    { Ast.Comparison (Ast.NotEqual, $1, $3) }
   | aexpr LESSOREQUAL aexpr
-    { Ast.LessOrEqual ($1, $3) }
+    { Ast.Comparison (Ast.LessOrEqual, $1, $3) }
   | a1 = aexpr "<" a2 = aexpr
-    { Ast.LessThan (a1, a2) }
+    { Ast.Comparison (Ast.LessThan, a1, a2) }
   | aexpr GREATEROREQUAL aexpr
-    { Ast.GreaterOrEqual ($1, $3) }
+    { Ast.Comparison (Ast.GreaterOrEqual, $1, $3) }
   | aexpr ">" aexpr
-    { Ast.GreaterThan ($1, $3) }
+    { Ast.Comparison (Ast.GreaterThan, $1, $3) }
   | bexpr AND bexpr
     { Ast.BAnd ($1, $3) }
   | bexpr OR bexpr
@@ -121,6 +121,30 @@ index:
   | "<" i = INT ">"
     { i }
 
+indexed_aexpr:
+  | e = aexpr i = index
+    { (e, i) }
+
+indexed_bexpr:
+  | LPAREN e = indexed_bexpr RPAREN
+    { e }
+  | indexed_aexpr EQUAL indexed_aexpr
+    { Ast.Comparison (Ast.Equal, $1, $3) }
+  | indexed_aexpr NOTEQUAL indexed_aexpr
+    { Ast.Comparison (Ast.NotEqual, $1, $3) }
+  | indexed_aexpr LESSOREQUAL indexed_aexpr
+    { Ast.Comparison (Ast.LessOrEqual, $1, $3) }
+  | a1 = indexed_aexpr "<" a2 = indexed_aexpr
+    { Ast.Comparison (Ast.LessThan, a1, a2) }
+  | indexed_aexpr GREATEROREQUAL indexed_aexpr
+    { Ast.Comparison (Ast.GreaterOrEqual, $1, $3) }
+  | indexed_aexpr ">" indexed_aexpr
+    { Ast.Comparison (Ast.GreaterThan, $1, $3) }
+  | indexed_bexpr AND indexed_bexpr
+    { Ast.BAnd ($1, $3) }
+  | indexed_bexpr OR indexed_bexpr
+    { Ast.BOr ($1, $3) }
+
 %public assertion:
   | LPAREN p = assertion RPAREN
     { p }
@@ -134,11 +158,13 @@ index:
     { Ast.Star [p; q] }
   | EXISTS x = IDENTIFIER ":" t = var_type "." p = assertion
     { Ast.Exist (x, t, p) }
-  | "(" e = aexpr i = index TILDE mu = distribution ")"
-    { Ast.Dist (e, i, mu) }
+  | "(" ei = indexed_aexpr TILDE mu = distribution ")"
+    { Ast.Dist (ei, mu) }
   | "|" b = bexpr i = index "|"
     { Ast.Sure (b, i) }
   | "C" mu = distribution "->" v = identifier "." p = assertion
     { Ast.Conditioning (mu, v, p) }
+  | "|_" bi = indexed_bexpr "_|"
+    { Ast.Relational bi }
 
 %%

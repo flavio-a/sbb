@@ -17,14 +17,15 @@ let rec fv_aexpr (a : aexpr) : var_set =
 
 let rec fv_bexpr (b : bexpr) : var_set =
   match b with
-  | Equal (a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
-  | NotEqual (a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
-  | LessOrEqual (a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
-  | LessThan (a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
-  | GreaterOrEqual (a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
-  | GreaterThan (a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
+  | Comparison (_, a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
   | BAnd (b1, b2) -> union (fv_bexpr b1) (fv_bexpr b2)
   | BOr (b1, b2) -> union (fv_bexpr b1) (fv_bexpr b2)
+
+let rec fv_indexed_bexpr (b : indexed_bexpr) : var_set =
+  match b with
+  | Comparison (_, (a1, _), (a2, _)) -> union (fv_aexpr a1) (fv_aexpr a2)
+  | BAnd (b1, b2) -> union (fv_indexed_bexpr b1) (fv_indexed_bexpr b2)
+  | BOr (b1, b2) -> union (fv_indexed_bexpr b1) (fv_indexed_bexpr b2)
 
 let fv_distribution (mu : distribution) : var_set =
   match mu with
@@ -40,7 +41,8 @@ let rec fv_assertion (p : assertion) : var_set =
   | And ps -> List.map fv_assertion ps |> List.fold_left union empty
   | Star ps -> List.map fv_assertion ps |> List.fold_left union empty
   | Exist (x, _t, p) -> remove x (fv_assertion p)
-  | Dist (a, _i, mu) -> union (fv_aexpr a) (fv_distribution mu)
+  | Dist ((a, _), mu) -> union (fv_aexpr a) (fv_distribution mu)
   | Sure (b, _i) -> fv_bexpr b
   | Conditioning (mu, x, p) ->
       union (fv_distribution mu) (remove x (fv_assertion p))
+  | Relational bi -> fv_indexed_bexpr bi

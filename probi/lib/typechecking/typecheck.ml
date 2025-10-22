@@ -70,7 +70,7 @@ let rec check_single_assertion_definitions (var_types : variables_types)
   | Star ps -> monad_iter check_one_recursive ps
   | Exist (x, t, p) ->
       check_single_assertion_definitions ((x, t) :: var_types) distr_defs defs p
-  | Dist (a, _i, mu) ->
+  | Dist ((a, _i), mu) ->
       let* a_t = Aexp.typecheck var_types a in
       let* d_t = distribution_output_type var_types distr_defs mu in
       if a_t == d_t then Ok ()
@@ -87,6 +87,7 @@ let rec check_single_assertion_definitions (var_types : variables_types)
       let* v_type = distribution_output_type var_types distr_defs mu in
       check_single_assertion_definitions ((v, v_type) :: var_types) distr_defs
         defs p
+  | Relational bi -> Bexp.indexed_typecheck var_types bi
 
 (** Checks that a list of assertions definitions works with respect to given
     variable typings and distribution definitions (non-recursive definitions
