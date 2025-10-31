@@ -1,7 +1,7 @@
 (* Basic type-checking: makes sure all definitions are bound enough *)
 
 open Assertions.Syntax
-open Parsing.File_parsing
+open Assertions.Types
 open Assertions.Printer
 open Monadlib
 
@@ -22,7 +22,8 @@ let rec distribution_output_type (var_types : variables_types)
         if List.assoc i var_types == Real then Ok Boolean
         else
           Error
-            (Format.sprintf "The probability of %s should be a float variables"
+            (Format.sprintf
+               "The probability %s of %s should be a float variable" i
                (string_of_distribution mu))
       with Not_found ->
         Error
@@ -103,15 +104,3 @@ let check_assertion_definitions (var_types : variables_types)
     >> Ok ((i, d) :: prev_defs')
   in
   List.fold_left fold_fun (Ok []) defs |> Result.map (fun _ -> ())
-
-let typecheck_parsed_file (f : parsed_file) : ok_or_error =
-  let vt = f.variables_types in
-  let dd = f.distribution_definitions in
-  check_distribution_definitions vt dd
-  >> check_assertion_definitions vt dd f.assertion_definitions
-  >> Result.map_error
-       (fun e -> "Error in definition of p: " ^ e)
-       (check_single_assertion_definitions vt dd f.assertion_definitions f.p)
-  >> Result.map_error
-       (fun e -> "Error in definition of q: " ^ e)
-       (check_single_assertion_definitions vt dd f.assertion_definitions f.q)

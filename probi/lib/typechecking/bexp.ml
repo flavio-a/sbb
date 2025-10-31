@@ -1,5 +1,5 @@
 open Assertions.Syntax
-open Parsing.File_parsing
+open Assertions.Types
 open Monadlib
 
 (** Check that a boolean expression is correctly defined given some variable

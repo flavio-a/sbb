@@ -9,6 +9,6 @@ flip := Ber(0.5)
 
 //
 
-(xk<1> ~ flip) * (xm<1> ~ Ber(p)) * (xc<2> ~ flip) * |(xc = xk + xm)<1>|
+(xk<1> ~ flip) * (xm<1> ~ Ber(p)) * (xc<2> ~ flip) * |(xc = xk ^ xm)<1>|
 |-
 |_ xc<1> = xc<2> _|

@@ -3,11 +3,11 @@
 %token SECTIONEND "%"
 %token ENTAILS "|-"
 
-%type <File_parsing.variables_types> variables_types
-%type <File_parsing.distribution_definitions> distribution_definitions
-%type <File_parsing.assertion_definitions> assertion_definitions
+%type <Assertions.Types.variables_types> variables_types
+%type <Assertions.Types.distribution_definitions> distribution_definitions
+%type <Assertions.Types.assertion_definitions> assertion_definitions
 %type <(Syntax.assertion * Syntax.assertion)> entailment
-%start <File_parsing.parsed_file> main
+%start <Assertions.Types.distribution_definitions * Parsed_file.parsed_file> main
 
 %{
   open Assertions
@@ -53,7 +53,7 @@ entailment:
 
 file:
   | comment vt = variables_types dd = distribution_definitions ad = assertion_definitions pq = entailment
-    { let (p, q) = pq in { variables_types = vt; distribution_definitions = dd; assertion_definitions = ad; p = p; q = q} }
+    { let (p, q) = pq in (dd, { variables_types = vt; assertion_definitions = ad; p = p; q = q}) }
 
 main:
   | eol res = file eol EOF

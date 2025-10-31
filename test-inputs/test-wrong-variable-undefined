@@ -1,0 +1,11 @@
+// one time pad unary spec
+
+//
+
+//
+
+//
+
+(x<1> ~ Ber(0.0))
+|-
+(x<1> ~ Ber(0.0))

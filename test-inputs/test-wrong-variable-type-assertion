@@ -1,0 +1,11 @@
+// one time pad unary spec
+x : Int
+//
+flip := Ber(0.5)
+//
+
+//
+
+(x<1> ~ flip)
+|-
+(x<1> ~ flip)

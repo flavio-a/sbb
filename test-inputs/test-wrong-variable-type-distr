@@ -1,0 +1,11 @@
+// one time pad unary spec
+p : Bool
+//
+mu := Ber(p)
+//
+
+//
+
+(p<1> ~ mu)
+|-
+(p<1> ~ mu)

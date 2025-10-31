@@ -29,11 +29,10 @@ let rec flatten_and_star (p : assertion) : assertion =
       Star (List.map flatten_and_star ps |> List.concat_map star_to_list)
   | Relational _ -> p
 
-type distribution_support = Boolean of (bool * bool) | Integer of int list
 
 (** The support of a distribution *)
 let rec support_of_distribution (context : Types.distribution_definitions)
-    (mu : distribution) : distribution_support =
+    (mu : distribution) : Types.distribution_support =
   match mu with
   | BernoulliF p -> Boolean (p < 1.0, p > 0.0)
   | BernoulliI _ -> Boolean (true, true)

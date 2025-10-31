@@ -1,8 +1,8 @@
 (* Type checking for arithmetic expressions *)
 
 open Assertions.Syntax
-open Parsing.File_parsing
 open Assertions.Printer
+open Assertions.Types
 open Monadlib
 
 (** Check that an arithmetic expression is correctly defined given some variable
