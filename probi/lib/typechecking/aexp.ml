@@ -1,15 +1,15 @@
 (* Type checking for arithmetic expressions *)
 
-open Parsing.Ast
+open Assertions.Syntax
 open Parsing.File_parsing
-open Parsing.Ast_printer
+open Assertions.Printer
 open Monadlib
 
 (** Check that an arithmetic expression is correctly defined given some variable
     typings. *)
 let rec typecheck (var_types : variables_types) (a : aexpr) :
     (var_type, string) result =
-  let check_binop = check_subexpr_types var_types [ Integer; Real; Boolean ] in
+  let check_binop = check_subexpr_types var_types in
   match a with
   | Id x -> (
       match List.assoc_opt x var_types with
@@ -17,9 +17,12 @@ let rec typecheck (var_types : variables_types) (a : aexpr) :
       | None ->
           Error ("Variable " ^ x ^ " is not defined in arithmetic expression"))
   | Val _ -> Ok Integer
-  | Plus (a1, a2) -> check_binop "sum" a1 a2
-  | Minus (a1, a2) -> check_binop "subtract" a1 a2
-  | Times (a1, a2) -> check_binop "multiply" a1 a2
+  | Binop (op, a1, a2) -> (
+      match op with
+      | Plus -> check_binop [ Integer; Real; Boolean ] "sum" a1 a2
+      | Minus -> check_binop [ Integer; Real ] "subtract" a1 a2
+      | Times -> check_binop [ Integer; Real; Boolean ] "multiply" a1 a2
+      | Xor -> check_binop [ Boolean ] "multiply" a1 a2)
 
 and check_subexpr_types (var_types : variables_types)
     (allowed_types : var_type list) (op : string) (a1 : aexpr) (a2 : aexpr) :

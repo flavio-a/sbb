@@ -1,16 +1,21 @@
 (* Identifiers *)
 type identifier = string
 
+(* Bionary operators between arithmetic expressions *)
+type aexpr_bin_op =
+  | Plus
+  | Minus
+  | Times
+  | Xor
+
 (* Arithmetic expressions *)
 type aexpr =
   | Id of identifier
   | Val of int
-  | Plus of aexpr * aexpr
-  | Minus of aexpr * aexpr
-  | Times of aexpr * aexpr
+  | Binop of aexpr_bin_op * aexpr * aexpr
 
 (* Comparison operators between arithmetic expressions *)
-type aexpr_comp_ops =
+type aexpr_comp_op =
   | Equal
   | NotEqual
   | LessOrEqual
@@ -20,7 +25,7 @@ type aexpr_comp_ops =
 
 (* Boolean expressions *)
 type bexpr =
-  | Comparison of aexpr_comp_ops * aexpr * aexpr
+  | Comparison of aexpr_comp_op * aexpr * aexpr
   | BAnd of bexpr * bexpr
   | BOr of bexpr * bexpr
 
@@ -37,7 +42,7 @@ type indexed_aexpr = aexpr * int
 
 (* Boolean expressions that can contain indexed sub-expressions *)
 type indexed_bexpr = 
-  | Comparison of aexpr_comp_ops * indexed_aexpr * indexed_aexpr
+  | Comparison of aexpr_comp_op * indexed_aexpr * indexed_aexpr
   | BAnd of indexed_bexpr * indexed_bexpr
   | BOr of indexed_bexpr * indexed_bexpr
 

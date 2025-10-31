@@ -1,5 +1,5 @@
 (* Definitions of data structures used to hold the result of a file parsing *)
-open Ast
+open Assertions.Syntax
 
 type variables_types = (identifier * var_type) list
 type distribution_definitions = (identifier * distribution) list
@@ -19,8 +19,8 @@ let preprocess_parsed_file (pf : parsed_file) : parsed_file =
     distribution_definitions = pf.distribution_definitions;
     assertion_definitions =
       List.map
-        (fun (i, p) -> (i, Ast_utils.flatten_and_star p))
+        (fun (i, p) -> (i, Assertions.Utils.flatten_and_star p))
         pf.assertion_definitions;
-    p = Ast_utils.flatten_and_star pf.p;
-    q = Ast_utils.flatten_and_star pf.q;
+    p = Assertions.Utils.flatten_and_star pf.p;
+    q = Assertions.Utils.flatten_and_star pf.q;
   }

@@ -1,8 +1,8 @@
 (* Basic type-checking: makes sure all definitions are bound enough *)
 
-open Parsing.Ast
+open Assertions.Syntax
 open Parsing.File_parsing
-open Parsing.Ast_printer
+open Assertions.Printer
 open Monadlib
 
 (** Check that one distribution is correctly defined given some variable typings

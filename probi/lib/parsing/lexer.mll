@@ -23,6 +23,7 @@ rule next_token = parse
   | '+'                                   { PLUS }
   | '-'                                   { MINUS }
   | '*'                                   { TIMES }
+  | '^'                                   { XOR }
   (* | '/'                                   { Parser.DIV } *)
 
   | "<-"                                  { TAKES }

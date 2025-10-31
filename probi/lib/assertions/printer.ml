@@ -1,29 +1,31 @@
 (* Printing functions for Ast *)
-open Ast
+open Syntax
+
+let string_of_aexpr_bin_op (op : aexpr_bin_op) : string =
+  match op with Plus -> "+" | Minus -> "-" | Times -> "*" | Xor -> "⊕"
 
 (* Basic printing facility, pretty printing found in ast-printer.ml *)
 let rec string_of_aexpr (a : aexpr) : string =
   match a with
   | Id id -> id
   | Val n -> string_of_int n
-  | Plus (a1, a2) -> string_of_aexpr a1 ^ " + " ^ string_of_aexpr a2
-  | Minus (a1, a2) -> string_of_aexpr a1 ^ " - " ^ string_of_aexpr a2
-  | Times (a1, a2) -> string_of_aexpr a1 ^ " * " ^ string_of_aexpr a2
+  | Binop (op, a1, a2) ->
+      Format.sprintf "%s %s %s" (string_of_aexpr a1)
+        (string_of_aexpr_bin_op op)
+        (string_of_aexpr a2)
 
 let rec string_of_aexpr_indexed (a : aexpr) (i : int) : string =
   match a with
   | Id id ->
-      if Ast_utils.is_program_variable id then Format.sprintf "%s<%n>" id i
-      else id
+      if Utils.is_program_variable id then Format.sprintf "%s<%n>" id i else id
   | Val n -> string_of_int n
-  | Plus (a1, a2) ->
-      string_of_aexpr_indexed a1 i ^ " + " ^ string_of_aexpr_indexed a2 i
-  | Minus (a1, a2) ->
-      string_of_aexpr_indexed a1 i ^ " - " ^ string_of_aexpr_indexed a2 i
-  | Times (a1, a2) ->
-      string_of_aexpr_indexed a1 i ^ " * " ^ string_of_aexpr_indexed a2 i
+  | Binop (op, a1, a2) ->
+      Format.sprintf "%s %s %s"
+        (string_of_aexpr_indexed a1 i)
+        (string_of_aexpr_bin_op op)
+        (string_of_aexpr_indexed a2 i)
 
-let string_of_aexpr_comp_ops (op : aexpr_comp_ops) : string =
+let string_of_aexpr_comp_ops (op : aexpr_comp_op) : string =
   match op with
   | Equal -> "="
   | NotEqual -> "≠"

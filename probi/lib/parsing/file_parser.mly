@@ -6,11 +6,11 @@
 %type <File_parsing.variables_types> variables_types
 %type <File_parsing.distribution_definitions> distribution_definitions
 %type <File_parsing.assertion_definitions> assertion_definitions
-%type <(Ast.assertion * Ast.assertion)> entailment
+%type <(Syntax.assertion * Syntax.assertion)> entailment
 %start <File_parsing.parsed_file> main
 
 %{
-  (* open Ast *)
+  open Assertions
 %}
 
 %%

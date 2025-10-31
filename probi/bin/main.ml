@@ -6,6 +6,6 @@ let () =
     Printf.printf "Type error: %s\n" (Result.get_error typecheck)
   else (
     Printf.printf "%s\n |-\n%s\n"
-      (Parsing.Ast_printer.string_of_assertion parsed_file.p)
-      (Parsing.Ast_printer.string_of_assertion parsed_file.q);
+      (Assertions.Printer.string_of_assertion parsed_file.p)
+      (Assertions.Printer.string_of_assertion parsed_file.q);
     flush stdout)

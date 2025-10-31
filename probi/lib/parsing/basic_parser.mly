@@ -1,7 +1,7 @@
 %token <int> INT
 %token <float> PROB
 %token <string> IDENTIFIER
-%token PLUS MINUS TIMES
+%token PLUS MINUS TIMES XOR
 %token EQUAL NOTEQUAL
 %token LANGLE "<"
 %token RANGLE ">"
@@ -45,16 +45,16 @@
 %nonassoc LANGLE RANGLE
 %left PLUS MINUS
 
-%type <(Ast.aexpr)> aexpr
-%type <(Ast.bexpr)> bexpr
-%type <(Ast.distribution)> distribution
-%type <(Ast.indexed_aexpr)> indexed_aexpr
-%type <(Ast.assertion)> assertion
+%type <(Syntax.aexpr)> aexpr
+%type <(Syntax.bexpr)> bexpr
+%type <(Syntax.distribution)> distribution
+%type <(Syntax.indexed_aexpr)> indexed_aexpr
+%type <(Syntax.assertion)> assertion
 
 // %start assertion
 
 %{
-  (* open Ast *)
+  (* open Assertions *)
 %}
 
 %%
@@ -65,57 +65,59 @@ identifier:
 
 aexpr:
   | id = identifier
-    { Ast.Id id }
+    { Syntax.Id id }
   | v = INT
-    { Ast.Val v }
+    { Syntax.Val v }
   | LPAREN e = aexpr RPAREN
     { e }
   | aexpr PLUS aexpr
-    { Ast.Plus ($1, $3) }
+    { Syntax.Binop (Syntax.Plus, $1, $3) }
   | aexpr MINUS aexpr
-    { Ast.Minus ($1, $3) }
+    { Syntax.Binop (Syntax.Minus, $1, $3) }
   | a1 = aexpr TIMES a2 = aexpr
-    { Ast.Times (a1, a2) }
+    { Syntax.Binop (Syntax.Times, a1, a2) }
+  | a1 = aexpr XOR a2 = aexpr
+    { Syntax.Binop (Syntax.Xor, a1, a2) }
 
 bexpr:
   | LPAREN e = bexpr RPAREN
     { e }
   | aexpr EQUAL aexpr
-    { Ast.Comparison (Ast.Equal, $1, $3) }
+    { Syntax.Comparison (Syntax.Equal, $1, $3) }
   | aexpr NOTEQUAL aexpr
-    { Ast.Comparison (Ast.NotEqual, $1, $3) }
+    { Syntax.Comparison (Syntax.NotEqual, $1, $3) }
   | aexpr LESSOREQUAL aexpr
-    { Ast.Comparison (Ast.LessOrEqual, $1, $3) }
+    { Syntax.Comparison (Syntax.LessOrEqual, $1, $3) }
   | a1 = aexpr "<" a2 = aexpr
-    { Ast.Comparison (Ast.LessThan, a1, a2) }
+    { Syntax.Comparison (Syntax.LessThan, a1, a2) }
   | aexpr GREATEROREQUAL aexpr
-    { Ast.Comparison (Ast.GreaterOrEqual, $1, $3) }
+    { Syntax.Comparison (Syntax.GreaterOrEqual, $1, $3) }
   | aexpr ">" aexpr
-    { Ast.Comparison (Ast.GreaterThan, $1, $3) }
+    { Syntax.Comparison (Syntax.GreaterThan, $1, $3) }
   | bexpr AND bexpr
-    { Ast.BAnd ($1, $3) }
+    { Syntax.BAnd ($1, $3) }
   | bexpr OR bexpr
-    { Ast.BOr ($1, $3) }
+    { Syntax.BOr ($1, $3) }
 
 %public distribution:
   | "Ber" "(" p = PROB ")"
-    { Ast.BernoulliF p }
+    { Syntax.BernoulliF p }
   | "Ber" "(" x = identifier ")"
-    { Ast.BernoulliI x }
+    { Syntax.BernoulliI x }
   | "U" "(" n = INT ")"
-    { Ast.Uniform n }
+    { Syntax.Uniform n }
   | id = identifier
-    { Ast.Id id }
+    { Syntax.Id id }
 
 %public var_type:
   | BOOL_T
-    { Ast.Boolean }
+    { Syntax.Boolean }
   | INT_T
-    { Ast.Integer }
+    { Syntax.Integer }
   | REAL_T
-    { Ast.Real }
+    { Syntax.Real }
   | DISTR_T "(" t = var_type ")"
-    { Ast.Distribution t }
+    { Syntax.Distribution t }
 
 index:
   | "<" i = INT ">"
@@ -129,42 +131,42 @@ indexed_bexpr:
   | LPAREN e = indexed_bexpr RPAREN
     { e }
   | indexed_aexpr EQUAL indexed_aexpr
-    { Ast.Comparison (Ast.Equal, $1, $3) }
+    { Syntax.Comparison (Syntax.Equal, $1, $3) }
   | indexed_aexpr NOTEQUAL indexed_aexpr
-    { Ast.Comparison (Ast.NotEqual, $1, $3) }
+    { Syntax.Comparison (Syntax.NotEqual, $1, $3) }
   | indexed_aexpr LESSOREQUAL indexed_aexpr
-    { Ast.Comparison (Ast.LessOrEqual, $1, $3) }
+    { Syntax.Comparison (Syntax.LessOrEqual, $1, $3) }
   | a1 = indexed_aexpr "<" a2 = indexed_aexpr
-    { Ast.Comparison (Ast.LessThan, a1, a2) }
+    { Syntax.Comparison (Syntax.LessThan, a1, a2) }
   | indexed_aexpr GREATEROREQUAL indexed_aexpr
-    { Ast.Comparison (Ast.GreaterOrEqual, $1, $3) }
+    { Syntax.Comparison (Syntax.GreaterOrEqual, $1, $3) }
   | indexed_aexpr ">" indexed_aexpr
-    { Ast.Comparison (Ast.GreaterThan, $1, $3) }
+    { Syntax.Comparison (Syntax.GreaterThan, $1, $3) }
   | indexed_bexpr AND indexed_bexpr
-    { Ast.BAnd ($1, $3) }
+    { Syntax.BAnd ($1, $3) }
   | indexed_bexpr OR indexed_bexpr
-    { Ast.BOr ($1, $3) }
+    { Syntax.BOr ($1, $3) }
 
 %public assertion:
   | LPAREN p = assertion RPAREN
     { p }
   | p = identifier
-    { Ast.Id p }
+    { Syntax.Id p }
   | LBRACKET b = bexpr RBRACKET
-    { Ast.Pure b }
+    { Syntax.Pure b }
   | p = assertion AND q = assertion
-    { Ast.And [p; q] }
+    { Syntax.And [p; q] }
   | p = assertion TIMES q = assertion
-    { Ast.Star [p; q] }
+    { Syntax.Star [p; q] }
   | EXISTS x = IDENTIFIER ":" t = var_type "." p = assertion
-    { Ast.Exist (x, t, p) }
+    { Syntax.Exist (x, t, p) }
   | "(" ei = indexed_aexpr TILDE mu = distribution ")"
-    { Ast.Dist (ei, mu) }
+    { Syntax.Dist (ei, mu) }
   | "|" b = bexpr i = index "|"
-    { Ast.Sure (b, i) }
+    { Syntax.Sure (b, i) }
   | "C" mu = distribution "->" v = identifier "." p = assertion
-    { Ast.Conditioning (mu, v, p) }
+    { Syntax.Conditioning (mu, v, p) }
   | "|_" bi = indexed_bexpr "_|"
-    { Ast.Relational bi }
+    { Syntax.Relational bi }
 
 %%

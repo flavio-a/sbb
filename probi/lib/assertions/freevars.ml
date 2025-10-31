@@ -1,6 +1,6 @@
 (** List of free variables in an assertion *)
 
-open Parsing.Ast
+open Syntax
 module VarSet = Set.Make (String)
 
 type var_set = VarSet.t
@@ -11,9 +11,7 @@ let rec fv_aexpr (a : aexpr) : var_set =
   match a with
   | Id x -> singleton x
   | Val _ -> empty
-  | Plus (a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
-  | Minus (a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
-  | Times (a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
+  | Binop (_, a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
 
 let rec fv_bexpr (b : bexpr) : var_set =
   match b with
