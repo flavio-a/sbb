@@ -19,6 +19,8 @@ let rec fv_bexpr (b : bexpr) : var_set =
   | BAnd (b1, b2) -> union (fv_bexpr b1) (fv_bexpr b2)
   | BOr (b1, b2) -> union (fv_bexpr b1) (fv_bexpr b2)
 
+let fv_indexed_aexpr ((a, _) : indexed_aexpr) : var_set = fv_aexpr a
+
 let rec fv_indexed_bexpr (b : indexed_bexpr) : var_set =
   match b with
   | Comparison (_, (a1, _), (a2, _)) -> union (fv_aexpr a1) (fv_aexpr a2)
@@ -31,16 +33,3 @@ let fv_distribution (mu : distribution) : var_set =
   | BernoulliI x -> singleton x
   | Uniform _ -> empty
   | Id x -> singleton x
-
-let rec fv_assertion (p : assertion) : var_set =
-  match p with
-  | Id x -> singleton x
-  | Pure b -> fv_bexpr b
-  | And ps -> List.map fv_assertion ps |> List.fold_left union empty
-  | Star ps -> List.map fv_assertion ps |> List.fold_left union empty
-  | Exist (x, _t, p) -> remove x (fv_assertion p)
-  | Dist ((a, _), mu) -> union (fv_aexpr a) (fv_distribution mu)
-  | Sure (b, _i) -> fv_bexpr b
-  | Conditioning (mu, x, p) ->
-      union (fv_distribution mu) (remove x (fv_assertion p))
-  | Relational bi -> fv_indexed_bexpr bi
