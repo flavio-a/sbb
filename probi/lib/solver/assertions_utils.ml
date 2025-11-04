@@ -25,20 +25,17 @@ let is_conditioning (p : assertion) :
     or if f is not one of the conjuncts, raises Invalid_argument otherwise. *)
 let remove_from_top_level (f : assertion_tree) (p : assertion) : assertion =
   let ps = Option.get (is_star p) in
-  assertion_of_assertion_tree (Star (List.filter (fun q -> q.p == f) ps))
+  assertion_of_assertion_tree (Star (List.filter (fun q -> q.p = f) ps))
 
 (** Given a predicate on assertions and two assertions p, q, checks if they are
     both star at the top level and find a *-conjunct that appears in both and
     satisfy the predicate. *)
 let find_matching_star_conjunct (pred : assertion -> bool) (p : assertion)
-    (q : assertion) : assertion option =
-  let flip_mem : 'a list -> 'a -> bool = Fun.flip List.mem in
-  let hd_opt (l : 'a list) : 'a option =
-    match l with [] -> None | x :: _ -> Some x
-  in
+    (q : assertion) : assertion list option =
+  let flip_mem = Fun.flip List.mem in
   Option.bind (is_star p) (fun ps ->
-      Option.bind (is_star q) (fun qs ->
-          List.filter pred ps |> List.filter (flip_mem qs) |> hd_opt))
+      is_star q
+      |> Option.map (fun qs -> List.filter pred ps |> List.filter (flip_mem qs)))
 
 (** Get a name fresh wrt to the given set of identifiers. *)
 let fresh_name (varset : Properties.FV.var_set) : identifier =
