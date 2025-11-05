@@ -35,6 +35,7 @@ let rec distribution_output_type (var_types : variables_types)
       | Some mu' -> distribution_output_type var_types distr_defs mu'
       | None -> (
           match List.assoc_opt i var_types with
+          | Some (Distribution (Distribution _)) -> Error ("Variable " ^ i ^ " defines a higher-order distribution, which is not supported")
           | Some (Distribution t) -> Ok t
           | Some _ -> Error ("Variable " ^ i ^ " does not define a distribution")
           | None -> Error ("Variable " ^ i ^ " is not defined")))

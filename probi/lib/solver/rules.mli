@@ -1,8 +1,6 @@
 (** This file contains rules for simplification of the goal *)
 
-open State
-
-type rule = context -> single_goal -> single_goal * bool
+type rule
 (** A rule operates on a single goal. First it checks for applicability (which
     may change the annotations in the state), and then if possible it fires. The
     additional boolean records whether the rule was fired or not. *)
@@ -17,3 +15,8 @@ val frame_cons : rule
 
 (** C-INTRO *)
 val c_intro : rule
+
+(** C-CONS
+
+    non invertible *)
+val c_cons : rule

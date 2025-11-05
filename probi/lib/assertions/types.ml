@@ -5,4 +5,4 @@ type variables_types = (Syntax.identifier * var_type) list
 type distribution_definitions = (Syntax.identifier * Syntax.distribution) list
 type assertion_definitions = (Syntax.identifier * Syntax.assertion) list
 
-type distribution_support = Boolean of (bool * bool) | Integer of int list
+type distribution_support = Boolean of (bool * bool) | IntegerB of int list | Integer | Real

@@ -4,7 +4,7 @@ open State
 open Solver_assertions
 open Assertions_utils
 
-type rule = context -> single_goal -> single_goal * bool
+type rule = context -> single_goal -> quantified_goal list * bool
 (** A rule operates on a single goal. First it checks for applicability (which
     may change the annotations in the state), and then if possible it fires. The
     additional boolean records whether the rule was fired or not. *)
@@ -20,9 +20,10 @@ let is_ignore (op : frame_operation) : bool =
 let frame_cons : rule =
  fun (_var_types, assertion_defs) old_state ->
   let gamma, p, q = old_state in
+  let untouched_output = ([ Goal old_state ], false) in
   (* Look for all frames f shared between p and q *)
   let frames = find_matching_star_conjunct (Fun.const true) p q in
-  if Option.is_none frames then (old_state, false)
+  if Option.is_none frames then untouched_output
   else
     let scrutinize_frame (p, q) (f : assertion) :
         (assertion * assertion) * frame_operation =
@@ -54,7 +55,7 @@ let frame_cons : rule =
     let new_frames = List.filter (fun op -> not (is_ignore op)) new_frames in
     if List.is_empty new_frames then
       (* If there are no frames to work on, just return old_state *)
-      (old_state, false)
+      untouched_output
     else
       (* Append the new frames *)
       let new_frames =
@@ -62,19 +63,20 @@ let frame_cons : rule =
           (fun op -> match op with ToGamma f -> Some f | _ -> None)
           new_frames
       in
-      ((new_frames @ gamma, newp, newq), true)
+      ([ Goal (new_frames @ gamma, newp, newq) ], true)
 
 (** C-INTRO *)
 let c_intro : rule =
  fun (_var_types, assertion_defs) old_state ->
-  let defs, p, q = old_state in
+  let gamma, p, q = old_state in
+  let untouched_output = ([ Goal old_state ], false) in
   (* Look for (a ~ mu) in both p and q *)
   let adistr =
     Option.bind
       (find_matching_star_conjunct (Fun.compose Option.is_some is_dist) p q)
       (fun l -> List.nth_opt l 0)
   in
-  if Option.is_none adistr then (old_state, false)
+  if Option.is_none adistr then untouched_output
   else
     (* Check that it has some variables in common *)
     let ai, mu = Option.get (Option.bind adistr is_dist) in
@@ -93,11 +95,34 @@ let c_intro : rule =
       (not (Properties.FVS.disjoint dist_fv pq_fv))
       && Properties.is_precise assertion_defs q'
     in
-    if not applicable then (old_state, false)
+    if not applicable then untouched_output
     else
       (* Apply the rule *)
       let fresh = fresh_name pq_fv in
       let put_cond (p : assertion) =
         Conditioning (mu, fresh, p) |> assertion_of_assertion_tree
       in
-      ((defs, put_cond p, put_cond q), true)
+      ([ Goal (gamma, put_cond p, put_cond q) ], true)
+
+(** C-CONS *)
+let c_cons : rule =
+ fun (var_types, _assertion_defs) old_state ->
+  let gamma, p, q = old_state in
+  let untouched_output = ([ Goal old_state ], false) in
+  (* Check that both p and q are conditioning with the same mu at top level *)
+  if Option.is_none (is_conditioning p) || Option.is_none (is_conditioning q)
+  then untouched_output
+  else
+    let mup, vp, p' = Option.get (is_conditioning p) in
+    let muq, vq, q' = Option.get (is_conditioning q) in
+    if mup != muq then untouched_output
+    else
+      (* Apply the rule *)
+      let q'' = rename_variable vq vp q' in
+      ( [
+          UniversalD
+            ( vp,
+              Assertions.Utils.support_of_distribution var_types mup,
+              Goal (gamma, p', q'') );
+        ],
+        true )

@@ -2,6 +2,7 @@
 
 open Solver_assertions
 module Syntax = Assertions.Syntax
+open Assertions.Rename
 
 let is_star (p : assertion) : assertion list option =
   match p.p with Star ps -> Some ps | _ -> None
@@ -44,3 +45,29 @@ let fresh_name (varset : Properties.FV.var_set) : identifier =
     if Properties.FVS.mem fresh varset then get_new (n + 1) else fresh
   in
   get_new 0
+
+(** Renaming of variables
+
+    Caveats: (1) assertion names are never renamed (even if they match), only
+    "regular" variables are (2) renaming doesn't go through named assertions,
+    all names in separately defined assertions are free. For instance, renaming
+    x to y in `(x ~ mu) * p` where `p := |(x = 0)<1>|` doesn't rename the x in
+    p. *)
+let rec rename_variable (oldx : identifier) (newx : identifier) (p : assertion)
+    : assertion =
+  let r = rename_variable oldx newx in
+  assertion_of_assertion_tree
+    (match p.p with
+    | Id _ -> p.p
+    | Pure b -> Pure (rename_var_bexpr oldx newx b)
+    | And ps -> And (List.map r ps)
+    | Star ps -> Star (List.map r ps)
+    | Exist (x, tau, p) -> Exist (x, tau, if x = oldx then p else r p)
+    | Dist (ia, mu) ->
+        Dist
+          ( rename_var_indexed_aexpr oldx newx ia,
+            rename_var_distribution oldx newx mu )
+    | Sure (b, i) -> Sure (rename_var_bexpr oldx newx b, i)
+    | Conditioning (mu, v, p) ->
+        Conditioning (mu, v, if v = oldx then p else r p)
+    | Relational ib -> Relational (rename_var_indexed_bexpr oldx newx ib))
