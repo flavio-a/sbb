@@ -1,4 +1,4 @@
-// one time pad unary spec
+// p is a bool but Ber p requires p to be a real
 p : Bool
 //
 mu := Ber(p)

@@ -77,12 +77,13 @@ let string_of_distribution (mu : distribution) : string =
   | Uniform n -> Format.sprintf "U(%n)" n
   | Id d -> d
 
-let rec string_of_var_type (t : var_type) : string =
+let string_of_basic_var_type (t : basic_var_type) : string =
+  match t with Boolean -> "Bool" | Integer -> "Int" | Real -> "Real"
+
+let string_of_var_type (t : var_type) : string =
   match t with
-  | Boolean -> "Bool"
-  | Integer -> "Int"
-  | Real -> "Real"
-  | Distribution t -> "Distr(" ^ string_of_var_type t ^ ")"
+  | Basic t -> string_of_basic_var_type t
+  | Distribution t -> "Distr(" ^ string_of_basic_var_type t ^ ")"
 
 let rec string_of_assertion (p : assertion) : string =
   match p with

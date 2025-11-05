@@ -7,7 +7,7 @@ val distribution_output_type :
   variables_types ->
   distribution_definitions ->
   distribution ->
-  (var_type, string) result
+  (basic_var_type, string) result
 
 val check_single_assertion_definitions :
   variables_types ->

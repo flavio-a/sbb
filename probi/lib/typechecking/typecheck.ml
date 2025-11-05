@@ -9,7 +9,7 @@ open Monadlib
     and some other distribution definitions, and compute its output type. *)
 let rec distribution_output_type (var_types : variables_types)
     (distr_defs : distribution_definitions) (mu : distribution) :
-    (var_type, string) result =
+    (basic_var_type, string) result =
   match mu with
   | BernoulliF p ->
       if 0.0 <= p && p <= 1.0 then Ok Boolean
@@ -19,11 +19,11 @@ let rec distribution_output_type (var_types : variables_types)
              (string_of_distribution mu))
   | BernoulliI i -> (
       try
-        if List.assoc i var_types == Real then Ok Boolean
+        if List.assoc i var_types = Basic Real then Ok Boolean
         else
           Error
             (Format.sprintf
-               "The probability %s of %s should be a float variable" i
+               "The probability %s of %s should be a real variable" i
                (string_of_distribution mu))
       with Not_found ->
         Error
@@ -35,7 +35,6 @@ let rec distribution_output_type (var_types : variables_types)
       | Some mu' -> distribution_output_type var_types distr_defs mu'
       | None -> (
           match List.assoc_opt i var_types with
-          | Some (Distribution (Distribution _)) -> Error ("Variable " ^ i ^ " defines a higher-order distribution, which is not supported")
           | Some (Distribution t) -> Ok t
           | Some _ -> Error ("Variable " ^ i ^ " does not define a distribution")
           | None -> Error ("Variable " ^ i ^ " is not defined")))
@@ -81,13 +80,13 @@ let rec check_single_assertion_definitions (var_types : variables_types)
           (Printf.sprintf
              "%s but (%s : %s) while (%s : %s) - they must have the same type"
              (string_of_assertion p) (string_of_aexpr a)
-             (string_of_var_type a_t)
+             (string_of_basic_var_type a_t)
              (string_of_distribution mu)
-             (string_of_var_type d_t))
+             (string_of_basic_var_type d_t))
   | Sure (b, _i) -> Bexp.typecheck var_types b
   | Conditioning (mu, v, p) ->
       let* v_type = distribution_output_type var_types distr_defs mu in
-      check_single_assertion_definitions ((v, v_type) :: var_types) distr_defs
+      check_single_assertion_definitions ((v, Basic v_type) :: var_types) distr_defs
         defs p
   | Relational bi -> Bexp.indexed_typecheck var_types bi
 

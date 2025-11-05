@@ -109,14 +109,18 @@ bexpr:
   | id = identifier
     { Syntax.Id id }
 
-%public var_type:
+%public basic_var_type:
   | BOOL_T
     { Syntax.Boolean }
   | INT_T
     { Syntax.Integer }
   | REAL_T
     { Syntax.Real }
-  | DISTR_T "(" t = var_type ")"
+
+%public var_type:
+  | basic_var_type
+    { Syntax.Basic $1 }
+  | DISTR_T "(" t = basic_var_type ")"
     { Syntax.Distribution t }
 
 index:

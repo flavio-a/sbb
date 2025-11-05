@@ -36,7 +36,8 @@ type distribution =
   | Uniform of int
   | Id of identifier
 
-type var_type = Boolean | Integer | Real | Distribution of var_type
+type basic_var_type = Boolean | Integer | Real
+type var_type = Basic of basic_var_type | Distribution of basic_var_type
 
 type indexed_aexpr = aexpr * int
 

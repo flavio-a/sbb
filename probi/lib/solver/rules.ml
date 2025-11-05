@@ -19,7 +19,7 @@ let is_ignore (op : frame_operation) : bool =
 (** FRAME-ELIM + FRAME-CONS *)
 let frame_cons : rule =
  fun (_var_types, assertion_defs) old_state ->
-  let gamma, p, q = old_state in
+  let p, q = (old_state.p, old_state.q) in
   let untouched_output = ([ Goal old_state ], false) in
   (* Look for all frames f shared between p and q *)
   let frames = find_matching_star_conjunct (Fun.const true) p q in
@@ -63,12 +63,13 @@ let frame_cons : rule =
           (fun op -> match op with ToGamma f -> Some f | _ -> None)
           new_frames
       in
-      ([ Goal (new_frames @ gamma, newp, newq) ], true)
+      ( [ Goal { gamma = new_frames @ old_state.gamma; p = newp; q = newq } ],
+        true )
 
 (** C-INTRO *)
 let c_intro : rule =
  fun (_var_types, assertion_defs) old_state ->
-  let gamma, p, q = old_state in
+  let p, q = (old_state.p, old_state.q) in
   let untouched_output = ([ Goal old_state ], false) in
   (* Look for (a ~ mu) in both p and q *)
   let adistr =
@@ -102,12 +103,13 @@ let c_intro : rule =
       let put_cond (p : assertion) =
         Conditioning (mu, fresh, p) |> assertion_of_assertion_tree
       in
-      ([ Goal (gamma, put_cond p, put_cond q) ], true)
+      ( [ Goal { gamma = old_state.gamma; p = put_cond p; q = put_cond q } ],
+        true )
 
 (** C-CONS *)
 let c_cons : rule =
  fun (var_types, _assertion_defs) old_state ->
-  let gamma, p, q = old_state in
+  let p, q = (old_state.p, old_state.q) in
   let untouched_output = ([ Goal old_state ], false) in
   (* Check that both p and q are conditioning with the same mu at top level *)
   if Option.is_none (is_conditioning p) || Option.is_none (is_conditioning q)
@@ -123,6 +125,6 @@ let c_cons : rule =
           UniversalD
             ( vp,
               Assertions.Utils.support_of_distribution var_types mup,
-              Goal (gamma, p', q'') );
+              Goal { gamma = old_state.gamma; p = p'; q = q'' } );
         ],
         true )
