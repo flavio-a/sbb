@@ -92,8 +92,8 @@ let rec string_of_assertion (p : assertion) : string =
   | And ps -> "(" ^ String.concat " ∧ " (List.map string_of_assertion ps) ^ ")"
   | Star ps -> String.concat " * " (List.map string_of_assertion ps)
   | Exist (x, t, p) ->
-      Format.sprintf "∃ %s : %s . (%s)" x (string_of_assertion p)
-        (string_of_var_type t)
+      Format.sprintf "∃ %s : %s . (%s)" x (string_of_var_type t)
+        (string_of_assertion p)
   | Dist (ei, mu) ->
       Format.sprintf "%s ~ %s"
         (string_of_indexed_aexpr ei)

@@ -152,6 +152,8 @@ indexed_bexpr:
     { Syntax.BOr ($1, $3) }
 
 %public assertion:
+  | p = assertion EOL
+    { p }
   | LPAREN p = assertion RPAREN
     { p }
   | p = identifier

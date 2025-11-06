@@ -42,13 +42,13 @@ distribution_definitions:
 assertion_definitions:
   | comment
     { [] }
-  | id = IDENTIFIER ":=" p = assertion eol rest = assertion_definitions
+  | id = IDENTIFIER ":=" p = assertion rest = assertion_definitions
     { (id, p) :: rest }
 
 entailment:
   | p = assertion "|-" q = assertion 
     { (p, q) }
-  | p = assertion eol "|-" eol q = assertion 
+  | p = assertion "|-" eol q = assertion 
     { (p, q) }
 
 file:
@@ -56,11 +56,7 @@ file:
     { let (p, q) = pq in (dd, { variables_types = vt; assertion_definitions = ad; p = p; q = q}) }
 
 main:
-  | eol res = file eol EOF
-    { res }
   | eol res = file EOF
-    { res }
-  | res = file eol EOF
     { res }
   | res = file EOF
     { res }
