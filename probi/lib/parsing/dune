@@ -1,6 +1,6 @@
 (library
  (name parsing)
-  (libraries assertions typechecking))
+ (libraries assertions typechecking))
 
 (ocamllex lexer)
 

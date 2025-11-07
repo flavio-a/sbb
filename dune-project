@@ -19,7 +19,11 @@
  (name probi)
  (synopsis "A short synopsis")
  (description "A longer description")
- (depends ocaml menhir)
+ (depends
+  ocaml
+  menhir
+  (z3 (>= 4.15))
+ )
  (tags
   ("add topics" "to describe" your project)))
 

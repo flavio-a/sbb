@@ -1,7 +1,22 @@
 {
     "name": "probabilistic-biabd",
-    "build": {
-        "dockerfile": "Dockerfile"
-    }
+    "image": "mcr.microsoft.com/devcontainers/base:jammy",
+    "features": {
+        "ghcr.io/devcontainers-extra/features/ocaml-opam:1": {}
+    },
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "ocamllabs.ocaml-platform"
+            ]
+        }
+    },
+    // "build": {
+    //     "dockerfile": "Dockerfile"
+    // },
     // "containerUser": "vscode"
+    "runArgs": [
+        "--name",
+        "probi_devcontainer"
+    ]
 }
