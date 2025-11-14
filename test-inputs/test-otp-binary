@@ -1,14 +1,14 @@
 // one time pad binary spec
-xk : Bool
-xm : Bool
-xc : Bool
-p : Real
-//
+k : Bool
+m : Bool
+c : Bool
+p : Real    @universal
+%
 flip := Ber(0.5)
-//
+%
 
-//
+%
 
-(xk<1> ~ flip) * (xm<1> ~ Ber(p)) * (xc<2> ~ flip) * |(xc = xk ^ xm)<1>|
+(k<1> ~ flip) * (m<1> ~ Ber(p)) * (c<2> ~ flip) * |(c = k ^ m)<1>|
 |-
-|_ xc<1> = xc<2> _|
+|_ c<1> = c<2> _|

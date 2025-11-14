@@ -2,12 +2,11 @@
 
 open Syntax
 
-(** Static distinction between program and logical variables *)
-let is_program_variable (id : identifier) : bool =
-  String.starts_with ~prefix:"x" id
-  || String.starts_with ~prefix:"y" id
-  || String.starts_with ~prefix:"z" id
-  || String.starts_with ~prefix:"w" id
+let is_program_variable (context : Types.variables_types) (id : identifier) :
+    bool =
+  match List.assoc_opt id context with
+  | None -> false
+  | Some t -> not t.universal
 
 let and_to_list (p : assertion) : assertion list =
   match p with And ps -> ps | _ -> [ p ]
@@ -45,4 +44,4 @@ let support_of_distribution (context : Types.variables_types)
   | BernoulliF p -> Boolean (p < 1.0, p > 0.0)
   | BernoulliI _ -> Boolean (true, true)
   | Uniform n -> IntegerB (List.init n (fun x -> x + 1))
-  | Id x -> support_of_distribution_type (List.assoc x context)
+  | Id x -> support_of_distribution_type (List.assoc x context).var_type

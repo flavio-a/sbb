@@ -2,6 +2,7 @@
 %token DEFINED ":="
 %token SECTIONEND "%"
 %token ENTAILS "|-"
+%token VAR_UNIVERSAL "@universal"
 
 %type <Assertions.Types.variables_types> variables_types
 %type <Assertions.Types.distribution_definitions> distribution_definitions
@@ -27,20 +28,30 @@ eol:
   | EOL eol
     {}
 
+separator:
+  | SECTIONEND eol
+    {}
+  | SECTIONEND eol comment
+    {}
+
+var_annotation:
+  | { false }
+  | "@universal" { true }
+
 variables_types:
-  | comment
+  | separator
     { [] }
-  | id = IDENTIFIER ":" t = var_type eol rest = variables_types
-    { (id, t) :: rest }
+  | id = IDENTIFIER ":" t = var_type an = var_annotation eol rest = variables_types
+    { (id, { var_type = t; universal = an }) :: rest }
 
 distribution_definitions:
-  | comment
+  | separator
     { [] }
   | id = IDENTIFIER ":=" mu = distribution eol rest = distribution_definitions
     { (id, mu) :: rest }
 
 assertion_definitions:
-  | comment
+  | separator
     { [] }
   | id = IDENTIFIER ":=" p = assertion rest = assertion_definitions
     { (id, p) :: rest }

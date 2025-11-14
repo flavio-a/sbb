@@ -49,6 +49,7 @@
 %type <(Syntax.bexpr)> bexpr
 %type <(Syntax.distribution)> distribution
 %type <(Syntax.indexed_aexpr)> indexed_aexpr
+%type <(Syntax.var_type)> var_type
 %type <(Syntax.assertion)> assertion
 
 // %start assertion

@@ -1,10 +1,10 @@
 // p is a bool but Ber p requires p to be a real
-p : Bool
-//
+p : Bool  @universal
+%
 mu := Ber(p)
-//
+%
 
-//
+%
 
 (p<1> ~ mu)
 |-

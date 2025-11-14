@@ -10,7 +10,7 @@ let newline = '\n'
 let alpha = ['a'-'z' 'A'-'Z']
 let id = ('_')?('_' | alpha | ['0'-'9'])*
 
-let commtext = alpha | whitespace | ['0'-'9'] | "_"
+let commtext = alpha | whitespace | ['0'-'9'] | '_' | '(' | ')' | "'" | ','
 
 rule next_token = parse
   | whitespace                            { next_token lexbuf }
@@ -30,6 +30,7 @@ rule next_token = parse
   | "->"                                  { PUTS }
   | ":="                                  { DEFINED }
   | "%"                                   { SECTIONEND }
+  | "@universal"                          { VAR_UNIVERSAL }
 
   | '='                                   { EQUAL }
   | "!="                                  { NOTEQUAL }

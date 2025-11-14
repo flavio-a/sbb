@@ -13,10 +13,10 @@ let rec typecheck (var_types : variables_types) (a : aexpr) :
   match a with
   | Id x -> (
       match List.assoc_opt x var_types with
-      | Some (Basic t) -> Ok t
+      | Some ({ var_type = Basic t; universal = _}) -> Ok t
       | Some t ->
           Error
-            ("Variable " ^ x ^ " has type " ^ string_of_var_type t
+            ("Variable " ^ x ^ " has type " ^ string_of_annotated_var_type t
            ^ " (not a basic type) in arithmetic expression")
       | None ->
           Error ("Variable " ^ x ^ " is not defined in arithmetic expression"))
