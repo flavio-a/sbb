@@ -33,7 +33,7 @@ let%expect_test _ =
 let%expect_test _ =
   (try make_pstate mber |> print_pspace
    with Failure s -> print ("Failure: " ^ s));
-  [%expect {| Failure: aaaaaaaaaaa |}]
+  [%expect {| Failure: Probabilities of BernoulliI not implemented |}]
 
 (* Probability space for a simple Dist assertion: m<1> ~ Ber(0.7) *)
 let%expect_test _ =

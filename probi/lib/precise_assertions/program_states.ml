@@ -105,6 +105,9 @@ let rec eval_bexpr (b : bexpr) (st : state_t) : bool =
 let probability_of_outcome (mu : distribution) (v : value) : float =
   match (mu, v) with
   | BernoulliF p, BooleanV b -> if b then p else 1.0 -. p
-  | BernoulliI _, BooleanV _b -> raise (Failure "aaaaaaaaaaa")
-  | Uniform n, IntegerV v -> if 0 <= v && v < n then 1. /. Float.of_int n else 0.0
-  | _ -> raise (Failure "bbbbbbbbb")
+  | BernoulliI _, BooleanV _b ->
+      raise (Failure "Probabilities of BernoulliI not implemented")
+  | Uniform n, IntegerV v ->
+      if 0 <= v && v < n then 1. /. Float.of_int n else 0.0
+  | _ ->
+      raise (Failure "Probabilities of unspecified distributions not implemented")

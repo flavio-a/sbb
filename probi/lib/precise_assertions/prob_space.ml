@@ -63,7 +63,7 @@ let rec probspace_of_precise_assertion (ctx : Z3.context)
       | _ ->
           raise (Match_failure ("This shouldn't happen: prob_space.ml", 64, 8)))
   | Sure (b, i) ->
-      let salg = sigmaalg_of_sure vars b i in
+      let salg = sigmaalg_of_sure b i in
       return { salg; mu = mu_sure }
   | Star ps ->
       let* probspaces =
@@ -75,7 +75,7 @@ let rec probspace_of_precise_assertion (ctx : Z3.context)
              salg =
                probspaces
                |> List.map (fun ps -> ps.salg)
-               |> sigmaalg_of_star vars;
+               |> sigmaalg_of_star;
              mu = mu_star probspaces;
            }
   | Conditioning _ -> raise (Invalid_argument "Conditioning not supported")
