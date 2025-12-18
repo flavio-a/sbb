@@ -3,7 +3,7 @@
 open Assertions.Syntax
 open Assertions.Types
 open Assertions.Printer
-open Monadlib
+open Utils.Result_monad
 
 (** Check that one distribution is correctly defined given some variable typings
     and some other distribution definitions, and compute its output type. *)

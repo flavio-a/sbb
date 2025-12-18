@@ -1,16 +1,26 @@
 (* Type checking for arithmetic expressions *)
 
+open Assertions.Syntax
+
 val typecheck :
-  Assertions.Types.variables_types -> Assertions.Syntax.aexpr -> (Assertions.Syntax.basic_var_type, string) result
+  Assertions.Types.variables_types -> aexpr -> (basic_var_type, string) result
 (** Check that an arithmetic expression is correctly defined given some variable
     typings. *)
 
 val check_subexpr_types :
   Assertions.Types.variables_types ->
-  Assertions.Syntax.basic_var_type list ->
+  basic_var_type list ->
   string ->
-  Assertions.Syntax.aexpr ->
-  Assertions.Syntax.aexpr ->
-  (Assertions.Syntax.basic_var_type, string) result
+  aexpr ->
+  aexpr ->
+  (basic_var_type, string) result
 (** Check that the two given aexpr have the same type and that such type is in
     the allowed list *)
+
+val typecheck_operation :
+  aexpr_bin_op ->
+  basic_var_type ->
+  basic_var_type ->
+  (basic_var_type, string) result
+(** Given an operation and the types of the two operands, computes the type of
+    the result *)

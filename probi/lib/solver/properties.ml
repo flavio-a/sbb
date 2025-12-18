@@ -13,26 +13,26 @@ let rec is_precise (context : context) (p : assertion) : bool =
   match p.p with
   | Id q -> is_precise context (List.assoc q context)
   | Pure _ -> true
-  | And _ -> false (* conservative approximation *)
+  | And _ -> false
   | Star ps -> List.for_all (is_precise context) ps
-  | Exist _ -> false (* conservative approximation *)
+  | Exist _ -> false
   | Dist _ -> true
   | Sure _ -> true
-  | Conditioning (_mu, _x, _p) -> false (* conservative approximation *)
-  | Relational _ -> false (* conservative approximation *)
+  | Conditioning (_mu, _x, _p) -> false (* TODO: change *)
+  | Relational _ -> false (* TODO: check *)
 
 (** Check if an assertion is persistent (conservative approximation) *)
 let rec is_persistent (context : context) (p : assertion) : bool =
   match p.p with
   | Id q -> is_persistent context (List.assoc q context)
   | Pure _ -> true
-  | And _ -> false (* TODO check *)
+  | And _ -> false (* TODO: check, but probably true *)
   | Star ps -> List.for_all (is_persistent context) ps
   | Exist (_x, _t, p) -> is_persistent context p
   | Dist _ -> false
   | Sure _ -> true
-  | Conditioning (_mu, _x, _p) -> false (* conservative approximation *)
-  | Relational _ -> false (* conservative approximation *)
+  | Conditioning (_mu, _x, _p) -> false (* TODO check *)
+  | Relational _ -> false (* TODO check *)
 
 (** Compute the set of free variables of an assertion *)
 let rec fv (context : context) (p : assertion) : FV.var_set =
