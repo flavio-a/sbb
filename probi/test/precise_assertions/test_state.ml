@@ -1,0 +1,35 @@
+(** Values used to define tests *)
+
+open Assertions.Types
+open Assertions.Syntax
+
+let ctx = Z3.mk_context []
+
+let vars : variables_types =
+  [
+    ("k", { var_type = Basic Boolean; universal = false });
+    ("m", { var_type = Basic Boolean; universal = false });
+    ("c", { var_type = Basic Boolean; universal = false });
+    ("p", { var_type = Basic Real; universal = true });
+  ]
+
+(* (k<1> ~ flip) * (m<1> ~ Ber(p)) * |(c = k ^ m)<1>|   |-   (m<1> ~ Ber(p)) * (c<1> ~ flip) *)
+
+(** k<1> ~ flip *)
+let kflip : assertion = Dist ((Id "k", 1), BernoulliF 0.5)
+
+(** m<1> ~ Ber(p) *)
+let mber : assertion = Dist ((Id "m", 1), BernoulliI "p")
+
+(** m<1> ~ Ber(0.7) *)
+let mber7 : assertion = Dist ((Id "m", 1), BernoulliF 0.7)
+
+(** |(c = k ^ m)<1>| *)
+let csure : assertion =
+  Sure (Comparison (Equal, Id "c", Binop (Xor, Id "k", Id "m")), 1)
+
+(** c<1> ~ flip *)
+let cflip : assertion = Dist ((Id "c", 1), BernoulliF 0.5)
+
+(** |(k = m)<1>| *)
+let kmequal : assertion = Sure (Comparison (Equal, Id "k", Id "m"), 1)

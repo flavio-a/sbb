@@ -1,0 +1,5 @@
+(library
+ (name test_precise_assertions)
+ (libraries z3 precise_assertions)
+ (inline_tests)
+ (preprocess (pps ppx_expect)))

@@ -24,6 +24,8 @@
   menhir
   (z3 (>= 4.15))
   base
+  ppx_expect
+  ppx_deriving
  )
  (tags
   ("add topics" "to describe" your project)))

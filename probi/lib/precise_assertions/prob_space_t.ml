@@ -1,7 +1,7 @@
 (** Type of probability spaces *)
 
 (* An atom is just an index or a sequence (pair or list) of atoms *)
-type atom = Base of int | Pair of atom * atom | List of atom list
+type atom = Base of int | Pair of atom * atom | List of atom list [@@deriving show { with_path = false }]
 
 (* An atoms_set describes how a valid atom looks like *)
 type atoms_set =

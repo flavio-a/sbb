@@ -85,20 +85,18 @@ let sigmaalg_of_sure (_vars : Assertions.Types.variables_types)
     (b : Assertions.Syntax.bexpr) (i : int) : sigma_alg =
   if i <> 1 then raise (Invalid_argument "Relational stuff not supported")
   else
-    let encode_b ctx accessors st =
-      Smtencoding.Encode_expr.eval_bexpr ctx accessors st b
-    in
-    let add_b_equal ctx solver accessors st (e : Z3.Expr.expr) =
-      Z3.Solver.add solver
-        [ Z3.Boolean.mk_eq ctx e (encode_b ctx accessors st) ]
-    in
     {
       atoms = FiniteS 2;
       (* atoms_sort = Z3.FiniteDomain.mk_sort_s ctx "AtomSure" 2L; *)
+      (* I can directly add b or not b as state constraints *)
       add_state_constraints =
         (fun ctx solver accessors st ->
-          match_atom_bool (fun b ->
-              add_b_equal ctx solver accessors st (Z3.Boolean.mk_val ctx b)));
+          match_atom_bool (fun b' ->
+              let b_enc =
+                Smtencoding.Encode_expr.eval_bexpr ctx accessors st b
+              in
+              Z3.Solver.add solver
+                [ (if b' then b_enc else Z3.Boolean.mk_not ctx b_enc) ]));
     }
 
 let sigmaalg_of_star (_vars : Assertions.Types.variables_types)

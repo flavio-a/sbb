@@ -1,3 +1,5 @@
 (library
  (name precise_assertions)
- (libraries utils assertions solver z3 smtencoding))
+ (libraries utils assertions solver z3 smtencoding)
+ (preprocess
+  (pps ppx_deriving.show ppx_expect)))

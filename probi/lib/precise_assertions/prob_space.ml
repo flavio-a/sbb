@@ -51,23 +51,23 @@ let mu_star (probspaces : prob_space list) (at : atom) : float =
         |> List.fold_left Stdlib.( *. ) 1.0
   | _ -> raise invalid_atom
 
-let rec probspace_of_assertion (ctx : Z3.context)
+let rec probspace_of_precise_assertion (ctx : Z3.context)
     (vars : Assertions.Types.variables_types) (qualifier : string)
     (p : Solver.Solver_assertions.assertion) : resource =
   match p.p with
-  | Pure b -> return { salg = sigmaalg_of_pure vars b; mu = mu_pure 0.0 }
+  | Pure b -> return { salg = sigmaalg_of_pure vars b; mu = mu_pure (raise (Failure "Not implemented")) }
   | Dist (ai, mu) -> (
       let salg = sigmaalg_of_dist vars ai mu in
       match salg.atoms with
       | FiniteS _ -> return { salg; mu = mu_dist vars ai mu }
       | _ ->
-          raise (Match_failure ("This shouldn't happen: prob_space.ml", 43, 8)))
+          raise (Match_failure ("This shouldn't happen: prob_space.ml", 64, 8)))
   | Sure (b, i) ->
       let salg = sigmaalg_of_sure vars b i in
       return { salg; mu = mu_sure }
   | Star ps ->
       let* probspaces =
-        mapM (probspace_of_assertion ctx vars (qualifier ^ "*")) ps
+        mapM (probspace_of_precise_assertion ctx vars (qualifier ^ "*")) ps
       in
       guard (Check_independency.are_independent ctx vars probspaces)
       >> return
