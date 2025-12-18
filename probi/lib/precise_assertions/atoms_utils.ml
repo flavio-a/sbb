@@ -1,10 +1,19 @@
 (** Utility functions for atoms *)
 
-open Base
-
 (* open Base.Sequence *)
 (* open Generator *)
 open Prob_space_t
+
+module AtomHelpers = struct
+  type t = atom
+
+  let equal = equal_atom
+  let compare = compare_atom
+  let sexp_of_t = sexp_of_atom
+  let hash = Hashtbl.hash
+end
+
+open Base
 
 let rec all_atoms_of (atoms_set : atoms_set) : atom list =
   match atoms_set with
@@ -12,7 +21,7 @@ let rec all_atoms_of (atoms_set : atoms_set) : atom list =
   | PairS (as1, as2) ->
       List.cartesian_product (all_atoms_of as1) (all_atoms_of as2)
       |> List.map ~f:(fun (at1, at2) -> Pair (at1, at2))
-  | ListS [] -> [List []]
+  | ListS [] -> [ List [] ]
   | ListS (atoms1 :: atoms_set') ->
       List.concat_map (all_atoms_of atoms1) ~f:(fun at ->
           List.map (all_atoms_of (ListS atoms_set')) ~f:(fun at' ->

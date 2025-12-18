@@ -16,9 +16,10 @@ open Sigma_algebra
 open Prob_space_t
 open Utils.Option_monad
 open Atoms_utils
+open Base
 
 let mu_pure (p : float) (at : atom) : float =
-  if at = Base 0 then p else raise invalid_atom
+  if equal_atom at (Base 0) then p else raise invalid_atom
 
 let mu_dist (vars : Assertions.Types.variables_types)
     (_ai : Assertions.Syntax.indexed_aexpr)
@@ -35,7 +36,8 @@ let mu_dist (vars : Assertions.Types.variables_types)
       | Base v ->
           if v = len then 0.0
           else if v < len then
-            Program_states.probability_of_outcome mu (IntegerV (List.nth vs v))
+            Program_states.probability_of_outcome mu
+              (IntegerV (List.nth_exn vs v))
           else raise invalid_atom
       | _ -> raise invalid_atom)
   | Integer | Real -> raise (Invalid_argument "Infinite support distribution")
@@ -47,15 +49,20 @@ let mu_star (probspaces : prob_space list) (at : atom) : float =
   | List ats ->
       if List.length ats <> List.length probspaces then raise invalid_atom
       else
-        List.map2 (fun at ps -> ps.mu at) ats probspaces
-        |> List.fold_left Stdlib.( *. ) 1.0
+        List.map2_exn ~f:(fun at ps -> ps.mu at) ats probspaces
+        |> List.fold_left ~f:Stdlib.( *. ) ~init:1.0
   | _ -> raise invalid_atom
 
 let rec probspace_of_precise_assertion (ctx : Z3.context)
     (vars : Assertions.Types.variables_types) (qualifier : string)
     (p : Solver.Solver_assertions.assertion) : resource =
   match p.p with
-  | Pure b -> return { salg = sigmaalg_of_pure vars b; mu = mu_pure (raise (Failure "Not implemented")) }
+  | Pure b ->
+      return
+        {
+          salg = sigmaalg_of_pure vars b;
+          mu = mu_pure (raise (Failure "Not implemented"));
+        }
   | Dist (ai, mu) -> (
       let salg = sigmaalg_of_dist vars ai mu in
       match salg.atoms with
@@ -73,9 +80,7 @@ let rec probspace_of_precise_assertion (ctx : Z3.context)
       >> return
            {
              salg =
-               probspaces
-               |> List.map (fun ps -> ps.salg)
-               |> sigmaalg_of_star;
+               probspaces |> List.map ~f:(fun ps -> ps.salg) |> sigmaalg_of_star;
              mu = mu_star probspaces;
            }
   | Conditioning _ -> raise (Invalid_argument "Conditioning not supported")

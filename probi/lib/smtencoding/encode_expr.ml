@@ -6,7 +6,7 @@ open Program_states
 
 (** Returns a Z3 expression encoding the aexpr evaluated on state st (with given
     accessors) *)
-let eval_aexpr (ctx : Z3.context) (accessors : accessors_association)
+let encode_aexpr (ctx : Z3.context) (accessors : accessors_association)
     (st : Z3.Expr.expr) =
   let rec go (a : aexpr) : Z3.Expr.expr * Z3.Sort.sort =
     match a with
@@ -38,13 +38,13 @@ let eval_aexpr (ctx : Z3.context) (accessors : accessors_association)
 
 (** Returns a Z3 expression encoding the bexpr evaluated on state st (with given
     accessors) *)
-let eval_bexpr (ctx : Z3.context) (accessors : accessors_association)
+let encode_bexpr (ctx : Z3.context) (accessors : accessors_association)
     (st : Z3.Expr.expr) =
   let rec go (b : bexpr) : Z3.Expr.expr =
     match b with
     | Comparison (op, a1, a2) -> (
-        let e1, t1 = eval_aexpr ctx accessors st a1 in
-        let e2, t2 = eval_aexpr ctx accessors st a2 in
+        let e1, t1 = encode_aexpr ctx accessors st a1 in
+        let e2, t2 = encode_aexpr ctx accessors st a2 in
         if not (Z3.Sort.equal t1 t2) then
           raise (Invalid_argument "Should not happen if typechecks")
         else

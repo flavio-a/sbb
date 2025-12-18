@@ -15,14 +15,14 @@ let is_real (v : value) : bool = match v with RealV _ -> true | _ -> false
 
 type state_t = (string * value) list *)
 
-module IntHash = struct
+(* module IntHash = struct
   type t = int
 
   let equal i j = i = j
   let hash i = i land max_int
 end
 
-module IntHashtbl = Hashtbl.Make (IntHash)
+module IntHashtbl = Hashtbl.Make (IntHash) *)
 
 (* type indexed_state_t = state_t IntHashtbl.t *)
 

@@ -1,7 +1,10 @@
 (** Type of probability spaces *)
 
+open Sexplib.Std
+
 (* An atom is just an index or a sequence (pair or list) of atoms *)
-type atom = Base of int | Pair of atom * atom | List of atom list [@@deriving show { with_path = false }]
+type atom = Base of int | Pair of atom * atom | List of atom list
+[@@deriving show { with_path = false }, eq, ord, sexp]
 
 (* An atoms_set describes how a valid atom looks like *)
 type atoms_set =
@@ -9,20 +12,19 @@ type atoms_set =
   | FiniteS of int
   | PairS of atoms_set * atoms_set
   | ListS of atoms_set list
+[@@deriving eq]
 
 (* A σ-algebra is described by the set of atoms and a function from states to atoms *)
 type sigma_alg = {
   atoms : atoms_set;
-  add_state_constraints :
+  make_state_in_atom :
     Z3.context ->
-    Z3.Solver.solver ->
     Smtencoding.Program_states.accessors_association ->
     Z3.Expr.expr ->
     atom ->
-    unit;
-      (** Given an expression (representing the state) and an atom for current
-          σ-algebra, adds to the SMT solver constraints forcing the state to be
-          in that atom *)
+    Z3.Expr.expr;
+      (** Given an expression (the state) and an atom for the current σ-algebra,
+          returns a Z3 expression encoding that the state is in the atom *)
 }
 
 type prob_measure = atom -> float
