@@ -1,0 +1,3 @@
+(library
+ (name precise_assertions)
+ (libraries utils assertions solver z3 smtencoding))

@@ -1,0 +1,38 @@
+(** Utility functions for atoms *)
+
+open Base
+
+(* open Base.Sequence *)
+(* open Generator *)
+open Prob_space_t
+
+let rec all_atoms_of (atoms_set : atoms_set) : atom list =
+  match atoms_set with
+  | FiniteS n -> List.init n ~f:(fun i -> Base i)
+  | PairS (as1, as2) ->
+      List.cartesian_product (all_atoms_of as1) (all_atoms_of as2)
+      |> List.map ~f:(fun (at1, at2) -> Pair (at1, at2))
+  | ListS [] -> []
+  | ListS (atoms1 :: atoms_set') ->
+      List.concat_map (all_atoms_of atoms1) ~f:(fun at ->
+          List.map (all_atoms_of (ListS atoms_set')) ~f:(fun at' ->
+              match at' with
+              | List at'' -> List (at :: at'')
+              | _ -> raise (Failure "Doesn't happen")))
+
+(** Matches an atom to be a boolean and apply f on the boolean it represents.
+    Raise if the atom is invalid *)
+let match_atom_bool (f : bool -> 'a) (at : atom) : 'a =
+  match at with Base 0 -> f false | Base 1 -> f true | _ -> raise invalid_atom
+
+(** Matches an atom to be in a finite domain (from 0 to n-1) and apply f on the
+    index of the atom. Raise if the atom is invalid *)
+let match_atom_finite (n : int) (f : int -> 'a) (at : atom) : 'a =
+  match at with
+  | Base v -> if 0 <= v && v < n then f v else raise invalid_atom
+  | _ -> raise invalid_atom
+
+(** Matches an atom to be a list of atoms and apply f on the resulting list.
+    Raise if the atom is invalid *)
+let match_atom_list (f : atom list -> 'a) (at : atom) : 'a =
+  match at with List ats -> f ats | _ -> raise invalid_atom
