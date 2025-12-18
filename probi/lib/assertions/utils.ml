@@ -43,5 +43,5 @@ let support_of_distribution (context : Types.variables_types)
   match mu with
   | BernoulliF p -> Boolean (p < 1.0, p > 0.0)
   | BernoulliI _ -> Boolean (true, true)
-  | Uniform n -> IntegerB (List.init n (fun x -> x + 1))
+  | Uniform n -> IntegerB (List.init n (fun x -> x))
   | Id x -> support_of_distribution_type (List.assoc x context).var_type

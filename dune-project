@@ -23,6 +23,7 @@
   ocaml
   menhir
   (z3 (>= 4.15))
+  base
  )
  (tags
   ("add topics" "to describe" your project)))

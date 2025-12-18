@@ -2,7 +2,7 @@
 
 type var_type = Syntax.var_type
 type annotated_var_type = {
-  var_type: Syntax.var_type;
+  var_type: var_type;
   universal: bool;
 }
 type variables_types = (Syntax.identifier * annotated_var_type) list
