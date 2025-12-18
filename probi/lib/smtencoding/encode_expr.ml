@@ -1,0 +1,73 @@
+(** Utils to encode an Assertions.Syntax.aexpr in the SMT *)
+
+open Base
+open Assertions.Syntax
+open Program_states
+
+(** Returns a Z3 expression encoding the aexpr evaluated on state st (with given
+    accessors) *)
+let eval_aexpr (ctx : Z3.context) (accessors : accessors_association)
+    (st : Z3.Expr.expr) =
+  let rec go (a : aexpr) : Z3.Expr.expr * Z3.Sort.sort =
+    match a with
+    | Id x ->
+        let acc_x = Base.Hashtbl.find_exn accessors x in
+        (Z3.FuncDecl.apply acc_x [ st ], Z3.FuncDecl.get_range acc_x)
+    | Val v ->
+        ( Z3.Arithmetic.Integer.mk_numeral_i ctx v,
+          Z3.Arithmetic.Integer.mk_sort ctx )
+    | Binop (op, a1, a2) -> (
+        let e1, t1 = go a1 in
+        let e2, t2 = go a2 in
+        if not (Z3.Sort.equal t1 t2) then
+          raise (Invalid_argument "Should not happen if typechecks")
+        else
+          match (op, Z3.Sort.get_sort_kind t1) with
+          | Plus, Z3enums.INT_SORT | Plus, Z3enums.REAL_SORT ->
+              (Z3.Arithmetic.mk_add ctx [ e1; e2 ], t1)
+          | Plus, Z3enums.BOOL_SORT -> (Z3.Boolean.mk_or ctx [ e1; e2 ], t1)
+          | Minus, Z3enums.INT_SORT | Minus, Z3enums.REAL_SORT ->
+              (Z3.Arithmetic.mk_sub ctx [ e1; e2 ], t1)
+          | Times, Z3enums.INT_SORT | Times, Z3enums.REAL_SORT ->
+              (Z3.Arithmetic.mk_mul ctx [ e1; e2 ], t1)
+          | Times, Z3enums.BOOL_SORT -> (Z3.Boolean.mk_and ctx [ e1; e2 ], t1)
+          | Xor, Z3enums.BOOL_SORT -> (Z3.Boolean.mk_xor ctx e1 e2, t1)
+          | _ -> raise (Invalid_argument "Invalid type of operands"))
+  in
+  go
+
+(** Returns a Z3 expression encoding the bexpr evaluated on state st (with given
+    accessors) *)
+let eval_bexpr (ctx : Z3.context) (accessors : accessors_association)
+    (st : Z3.Expr.expr) =
+  let rec go (b : bexpr) : Z3.Expr.expr =
+    match b with
+    | Comparison (op, a1, a2) -> (
+        let e1, t1 = eval_aexpr ctx accessors st a1 in
+        let e2, t2 = eval_aexpr ctx accessors st a2 in
+        if not (Z3.Sort.equal t1 t2) then
+          raise (Invalid_argument "Should not happen if typechecks")
+        else
+          match (op, Z3.Sort.get_sort_kind t1) with
+          | Equal, _ -> Z3.Boolean.mk_eq ctx e1 e2
+          | NotEqual, _ -> Z3.Boolean.mk_distinct ctx [ e1; e2 ]
+          | LessOrEqual, Z3enums.INT_SORT | LessOrEqual, Z3enums.REAL_SORT ->
+              Z3.Arithmetic.mk_le ctx e1 e2
+          | LessThan, Z3enums.INT_SORT | LessThan, Z3enums.REAL_SORT ->
+              Z3.Arithmetic.mk_lt ctx e1 e2
+          | GreaterOrEqual, Z3enums.INT_SORT | GreaterOrEqual, Z3enums.REAL_SORT
+            ->
+              Z3.Arithmetic.mk_ge ctx e1 e2
+          | GreaterThan, Z3enums.INT_SORT | GreaterThan, Z3enums.REAL_SORT ->
+              Z3.Arithmetic.mk_gt ctx e1 e2
+          | _ -> raise (Invalid_argument "Invalid type of operands"))
+    | BAnd (b1, b2) ->
+        let e1 = go b1 in
+        let e2 = go b2 in
+        Z3.Boolean.mk_and ctx [ e1; e2 ]
+    | BOr (b1, b2) ->
+        let e1 = go b1 in
+        let e2 = go b2 in
+        Z3.Boolean.mk_or ctx [ e1; e2 ]
+  in
+  go

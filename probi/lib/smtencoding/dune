@@ -1,0 +1,3 @@
+(library
+ (name smtencoding)
+ (libraries utils base solver typechecking z3))
