@@ -1,2 +1,4 @@
 (library
- (name assertions))
+ (name assertions)
+ (preprocess
+  (pps ppx_deriving.eq)))

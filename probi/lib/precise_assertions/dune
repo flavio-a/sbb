@@ -1,5 +1,5 @@
 (library
  (name precise_assertions)
- (libraries sexplib lib assertions solver z3 smtencoding)
+ (libraries sexplib assertions solver z3 smtencoding)
  (preprocess
   (pps ppx_deriving.show ppx_deriving.eq ppx_deriving.ord ppx_sexp_conv)))

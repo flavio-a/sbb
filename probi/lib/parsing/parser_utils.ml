@@ -1,21 +1,20 @@
 (** Parsing utilities *)
 
 open Typechecking.Typecheck
-open Lib.Result_monad
+open Base.Or_error
 open Assertions.Types
 open Parsed_file
 
 let typecheck_parsed_file (dd : distribution_definitions) (f : parsed_file) :
-    ok_or_error =
+    unit Base.Or_error.t =
   let vt = f.variables_types in
-  check_distribution_definitions vt dd
-  >> check_assertion_definitions vt dd f.assertion_definitions
-  >> Result.map_error
-       (fun e -> "Error in definition of p: " ^ e)
-       (check_single_assertion_definitions vt dd f.assertion_definitions f.p)
-  >> Result.map_error
-       (fun e -> "Error in definition of q: " ^ e)
-       (check_single_assertion_definitions vt dd f.assertion_definitions f.q)
+  check_distribution_definitions vt dd >>= fun _ ->
+  check_assertion_definitions vt dd f.assertion_definitions >>= fun _ ->
+  tag ~tag:"Error in definition of p"
+    (check_single_assertion_definitions vt dd f.assertion_definitions f.p)
+  >>= fun _ ->
+  tag ~tag:"Error in definition of q"
+    (check_single_assertion_definitions vt dd f.assertion_definitions f.q)
 
 let preprocess_parsed_file (dd : distribution_definitions) (pf : parsed_file) :
     parsed_file =
@@ -40,7 +39,8 @@ let parse_content lexer lexbuf : parsed_file =
     let dd, f = File_parser.main lexer lexbuf in
     let typecheck = typecheck_parsed_file dd f in
     if Result.is_error typecheck then (
-      Printf.printf "Type error: %s\n" (Result.get_error typecheck);
+      iter_error typecheck ~f:(fun e ->
+          Printf.printf "Type error: %s\n" (Base.Error.to_string_mach e));
       exit 1)
     else preprocess_parsed_file dd f
   with

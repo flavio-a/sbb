@@ -2,8 +2,8 @@
 
 open Prob_space_t
 open Atoms_utils
-open Lib.Option_monad
 open Base
+open Option.Let_syntax
 
 (*
   The definition is (F1, 𝜇1) <= (F2, 𝜇2) iff F1 ⊆ F2 ∧ 𝜇1 = 𝜇2|F1
@@ -54,11 +54,10 @@ let get_inclusion_map (ctx : Z3.context)
         check_imply_valid ctx solver st_in_at2 st_in_at1)
   in
   let pair_with_containing_atom (at2 : atom) : (atom * atom) option =
-    let* at1 = get_containing_atom at2 in
-    return (at2, at1)
+    get_containing_atom at2 >>= fun at1 -> return (at2, at1)
   in
   let source_atoms = all_atoms_of p2.salg.atoms in
-  source_atoms |> mapM pair_with_containing_atom
+  source_atoms |> List.map ~f:pair_with_containing_atom |> Option.all
 
 (* <= between probability spaces: checks p1 <= p2 *)
 let le (ctx : Z3.context) (vars : Assertions.Types.variables_types)

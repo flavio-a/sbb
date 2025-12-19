@@ -14,10 +14,10 @@ respectively).
 
 open Sigma_algebra
 open Prob_space_t
-open Lib.Option_monad
 open Atoms_utils
 open Assertions
 open Base
+open Base.Option.Let_syntax
 
 let mu_pure (p : float) (at : atom) : float =
   if equal_atom at (Base 0) then p else raise invalid_atom
@@ -72,17 +72,25 @@ let rec probspace_of_precise_assertion (ctx : Z3.context)
   | Sure (b, i) ->
       let salg = sigmaalg_of_sure b i in
       return { salg; mu = mu_sure }
-  | Star ps ->
-      let* probspaces =
-        mapM (probspace_of_precise_assertion ctx vars (qualifier ^ "*")) ps
-      in
-      guard (Check_independency.are_independent ctx vars probspaces)
-      >> return
-           {
-             salg =
-               probspaces |> List.map ~f:(fun ps -> ps.salg) |> sigmaalg_of_star;
-             mu = mu_star probspaces;
-           }
+  | Star ps -> (
+      match
+        ps
+        |> List.map
+             ~f:(probspace_of_precise_assertion ctx vars (qualifier ^ "*"))
+        |> Option.all
+      with
+      | None -> None
+      | Some probspaces ->
+          if Check_independency.are_independent ctx vars probspaces then
+            return
+              {
+                salg =
+                  probspaces
+                  |> List.map ~f:(fun ps -> ps.salg)
+                  |> sigmaalg_of_star;
+                mu = mu_star probspaces;
+              }
+          else None)
   | Conditioning _ -> raise (Invalid_argument "Conditioning not supported")
   | Relational _ -> raise (Invalid_argument "Relational not supported")
   | Id _ -> raise (Invalid_argument "formulae identifiers unsupported")

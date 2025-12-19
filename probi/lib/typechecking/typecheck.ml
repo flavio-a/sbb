@@ -3,85 +3,89 @@
 open Assertions.Syntax
 open Assertions.Types
 open Assertions.Printer
-open Lib.Result_monad
+open Base
+open Base.Or_error
+
+let sprintf = Stdlib.Format.sprintf
 
 (** Check that one distribution is correctly defined given some variable typings
     and some other distribution definitions, and compute its output type. *)
 let rec distribution_output_type (var_types : variables_types)
     (distr_defs : distribution_definitions) (mu : distribution) :
-    (basic_var_type, string) result =
+    basic_var_type t =
   match mu with
   | BernoulliF p ->
-      if 0.0 <= p && p <= 1.0 then Ok Boolean
+      if Float.between ~low:0.0 ~high:1.0 p then Ok Boolean
       else
-        Error
-          (Format.sprintf "The probability of %s should be between 0 and 1"
+        error_string
+          (sprintf "The probability of %s should be between 0 and 1"
              (string_of_distribution mu))
   | BernoulliI i -> (
-      match List.assoc_opt i var_types with
+      match List.Assoc.find ~equal:String.equal var_types i with
       | Some { var_type = Basic Real; qualifier = VarUniversal } -> Ok Boolean
       | Some { var_type = Basic Real; qualifier = _ } ->
-          Error ("Variable " ^ i ^ " must be a universally quantified variable")
+          error_string
+            ("Variable " ^ i ^ " must be a universally quantified variable")
       | Some _ ->
-          Error
-            (Format.sprintf "The probability %s of %s should be a real variable"
-               i
+          error_string
+            (sprintf "The probability %s of %s should be a real variable" i
                (string_of_distribution mu))
       | None ->
-          Error
-            (Format.sprintf "Variable %s is not declared in distribution %s" i
+          error_string
+            (sprintf "Variable %s is not declared in distribution %s" i
                (string_of_distribution mu)))
   | Uniform _ -> Ok Integer
   | Id i -> (
-      match List.assoc_opt i distr_defs with
+      match List.Assoc.find ~equal:String.equal distr_defs i with
       | Some mu' -> distribution_output_type var_types distr_defs mu'
       | None -> (
-          match List.assoc_opt i var_types with
+          match List.Assoc.find ~equal:String.equal var_types i with
           | Some { var_type = Distribution t; _ } -> Ok t
-          | Some _ -> Error ("Variable " ^ i ^ " does not define a distribution")
-          | None -> Error ("Variable " ^ i ^ " is not defined")))
+          | Some _ ->
+              error_string ("Variable " ^ i ^ " does not define a distribution")
+          | None -> error_string ("Variable " ^ i ^ " is not defined")))
 
 (** Checks that a list of distribution definitions works with respect to a given
     variable typing (non-recursive definitions only, must be sorted) *)
 let check_distribution_definitions (var_types : variables_types)
-    (defs : distribution_definitions) : ok_or_error =
-  let fold_fun prev_defs (i, mu) =
-    let* prev_defs' = prev_defs in
-    Result.map_error
-      (fun e -> "Error in definition of distribution " ^ i ^ ": " ^ e)
-      (distribution_output_type var_types prev_defs' mu)
-    >> Ok ((i, mu) :: prev_defs')
+    (defs : distribution_definitions) : unit Or_error.t =
+  let fold_fun prev_defs (i, mu) : 'a t =
+    prev_defs >>= fun prev_defs ->
+    tag
+      ~tag:("Error in definition of distribution " ^ i)
+      (distribution_output_type var_types prev_defs mu)
+    >>= fun _ -> Ok ((i, mu) :: prev_defs)
   in
-  List.fold_left fold_fun (Ok []) defs |> Result.map (fun _ -> ())
+  List.fold ~f:fold_fun ~init:(Ok []) defs |> Result.map ~f:(Base.Fn.const ())
 
 (** Check that one assertion is correctly defined given some variable typings,
     some distribution definitions and some other assertion definitions. *)
 let rec check_single_assertion_definitions (var_types : variables_types)
     (distr_defs : distribution_definitions) (defs : assertion_definitions)
-    (p : assertion) : ok_or_error =
+    (p : assertion) : unit Or_error.t =
   let check_one_recursive =
     check_single_assertion_definitions var_types distr_defs defs
   in
   match p with
   | Id q -> (
-      match List.assoc_opt q defs with
+      match List.Assoc.find ~equal:String.equal defs q with
       | Some qa -> check_one_recursive qa
       | None ->
-          Error ("Variable " ^ q ^ " is not defined, should be an assertion"))
+          error_string
+            ("Variable " ^ q ^ " is not defined, should be an assertion"))
   | Pure b -> Bexp.typecheck var_types b
-  | And ps -> monad_iter check_one_recursive ps
-  | Star ps -> monad_iter check_one_recursive ps
+  | And ps | Star ps -> combine_errors_unit (List.map ~f:check_one_recursive ps)
   | Exist (x, t, p) ->
       check_single_assertion_definitions
         ((x, { var_type = t; qualifier = VarExistential }) :: var_types)
         distr_defs defs p
   | Dist ((a, _i), mu) ->
-      let* a_t = Aexp.typecheck var_types a in
-      let* d_t = distribution_output_type var_types distr_defs mu in
-      if a_t == d_t then Ok ()
+      Aexp.typecheck var_types a >>= fun a_t ->
+      distribution_output_type var_types distr_defs mu >>= fun d_t ->
+      if equal_basic_var_type a_t d_t then Ok ()
       else
-        Error
-          (Format.sprintf
+        error_string
+          (sprintf
              "%s but (%s : %s) while (%s : %s) - they must have the same type"
              (string_of_assertion var_types p)
              (string_of_aexpr a)
@@ -90,7 +94,7 @@ let rec check_single_assertion_definitions (var_types : variables_types)
              (string_of_basic_var_type d_t))
   | Sure (b, _i) -> Bexp.typecheck var_types b
   | Conditioning (mu, v, p) ->
-      let* v_type = distribution_output_type var_types distr_defs mu in
+      distribution_output_type var_types distr_defs mu >>= fun v_type ->
       check_single_assertion_definitions
         ((v, { var_type = Basic v_type; qualifier = VarConditioning })
         :: var_types)
@@ -102,12 +106,12 @@ let rec check_single_assertion_definitions (var_types : variables_types)
     only, must be sorted) *)
 let check_assertion_definitions (var_types : variables_types)
     (distr_defs : distribution_definitions) (defs : assertion_definitions) :
-    ok_or_error =
+    unit Or_error.t =
   let fold_fun prev_defs (i, d) =
-    let* prev_defs' = prev_defs in
-    Result.map_error
-      (fun e -> "Error in definition of assertion " ^ i ^ ": " ^ e)
-      (check_single_assertion_definitions var_types distr_defs prev_defs' d)
-    >> Ok ((i, d) :: prev_defs')
+    prev_defs >>= fun prev_defs ->
+    tag
+      ~tag:("Error in definition of assertion " ^ i)
+      (check_single_assertion_definitions var_types distr_defs prev_defs d)
+    >>= fun _ -> Ok ((i, d) :: prev_defs)
   in
-  List.fold_left fold_fun (Ok []) defs |> Result.map (fun _ -> ())
+  List.fold ~f:fold_fun ~init:(Ok []) defs |> Result.map ~f:(Base.Fn.const ())
