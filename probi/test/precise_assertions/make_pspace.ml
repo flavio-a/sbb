@@ -3,14 +3,7 @@
 open Base
 open Precise_assertions
 open Precise_assertions.Prob_space_t
-open Test_state
-
-let make_pstate =
-  Fn.compose
-    (Prob_space.probspace_of_precise_assertion ctx vars "test")
-    Solver.Solver_assertions.solver_of_syntax
-
-let print = Stdio.print_string
+open Test_utils
 
 let print_pspace (pspace : resource) : unit =
   match pspace with
@@ -23,7 +16,7 @@ let print_pspace (pspace : resource) : unit =
 
 (* Probability space for a simple Dist assertion: k<1> ~ flip *)
 let%expect_test _ =
-  make_pstate kflip |> print_pspace;
+  make_pspace kflip |> print_pspace;
   [%expect {|
     mu(Base 0) = 0.50
     mu(Base 1) = 0.50
@@ -31,13 +24,13 @@ let%expect_test _ =
 
 (* m<1> ~ Ber(p), should break right now *)
 let%expect_test _ =
-  (try make_pstate mber |> print_pspace
+  (try make_pspace mber |> print_pspace
    with Failure s -> print ("Failure: " ^ s));
   [%expect {| Failure: Probabilities of BernoulliI not implemented |}]
 
 (* Probability space for a simple Dist assertion: m<1> ~ Ber(0.7) *)
 let%expect_test _ =
-  make_pstate mber7 |> print_pspace;
+  make_pspace mber7 |> print_pspace;
   [%expect {|
     mu(Base 0) = 0.30
     mu(Base 1) = 0.70
@@ -45,7 +38,7 @@ let%expect_test _ =
 
 (* Probability space for Pure assertion: |(c = k ^ m)<1>| *)
 let%expect_test _ =
-  make_pstate csure |> print_pspace;
+  make_pspace csure |> print_pspace;
   [%expect {|
     mu(Base 0) = 0.00
     mu(Base 1) = 1.00
@@ -53,7 +46,7 @@ let%expect_test _ =
 
 (* (k<1> ~ flip) * (m<1> ~ Ber(0.7)) * |(c = k ^ m)<1>| *)
 let%expect_test _ =
-  make_pstate (Star [ kflip; mber7; csure ]) |> print_pspace;
+  make_pspace (Star [ kflip; mber7; csure ]) |> print_pspace;
   [%expect
     {|
     mu(List [(Base 0); (Base 0); (Base 0)]) = 0.00
@@ -68,5 +61,5 @@ let%expect_test _ =
 
 (* (k<1> ~ flip) * (m<1> ~ Ber(0.7)) * |(k = m)<1>| *)
 let%expect_test _ =
-  make_pstate (Star [ kflip; mber7; kmequal ]) |> print_pspace;
+  make_pspace (Star [ kflip; mber7; kmequal ]) |> print_pspace;
   [%expect {| invalid resource |}]

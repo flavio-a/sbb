@@ -1,5 +1,6 @@
 (** Values used to define tests *)
 
+open! Base
 open Assertions.Types
 open Assertions.Syntax
 
@@ -33,3 +34,11 @@ let cflip : assertion = Dist ((Id "c", 1), BernoulliF 0.5)
 
 (** |(k = m)<1>| *)
 let kmequal : assertion = Sure (Comparison (Equal, Id "k", Id "m"), 1)
+
+let print = Stdio.print_string
+
+let make_pspace =
+  Fn.compose
+    (Precise_assertions.Prob_space.probspace_of_precise_assertion ctx vars
+       "test")
+    Solver.Solver_assertions.solver_of_syntax

@@ -21,11 +21,9 @@ let sigmaalg_of_dist (vars : variables_types) ((a, i) : indexed_aexpr)
     (mu : distribution) : sigma_alg =
   if i <> 1 then raise (Invalid_argument "Relational stuff not supported")
   else
-    let encode_a ctx accessors st =
-      fst (Smtencoding.Encode_expr.encode_aexpr ctx accessors st a)
-    in
     let make_a_equal ctx accessors st (e : Z3.Expr.expr) =
-      Z3.Boolean.mk_eq ctx e (encode_a ctx accessors st)
+      Smtencoding.Encode_expr.encode_aexpr ctx accessors st a
+      |> fst |> Z3.Boolean.mk_eq ctx e
     in
     match Assertions.Utils.support_of_distribution vars mu with
     | Boolean _ ->
