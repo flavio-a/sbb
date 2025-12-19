@@ -32,6 +32,9 @@ let csure : assertion =
 (** c<1> ~ flip *)
 let cflip : assertion = Dist ((Id "c", 1), BernoulliF 0.5)
 
+(** c<1> ~ Ber(0.6) *)
+let cber6 : assertion = Dist ((Id "c", 1), BernoulliF 0.6)
+
 (** |(k = m)<1>| *)
 let kmequal : assertion = Sure (Comparison (Equal, Id "k", Id "m"), 1)
 

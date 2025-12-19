@@ -19,7 +19,8 @@ open Base
   is redundant.
 *)
 
-type 'a atom_hashtbl = (atom, 'a) Base.Hashtbl.t
+(** Precision of the comparison between probabilities *)
+let epsilon_prob_comparison = 1.0e-15
 
 (* Checks if p => q is valid.
   
@@ -36,8 +37,9 @@ let check_imply_valid (ctx : Z3.context) (solver : Z3.Solver.solver)
 
 (* Returns a map from atoms of p2 to atoms of p1 corresponding to inclusion.
    If any atom of p2 is not included in an atom of p1, returns None *)
-let inclusion_map (ctx : Z3.context) (vars : Assertions.Types.variables_types)
-    (p1 : prob_space) (p2 : prob_space) : atom atom_hashtbl option =
+let get_inclusion_map (ctx : Z3.context)
+    (vars : Assertions.Types.variables_types) (p1 : prob_space)
+    (p2 : prob_space) : (atom * atom) list option =
   let solver = Z3.Solver.mk_solver ctx None in
   let state_sort = Smtencoding.Program_states.make_state_sort ctx vars in
   let accessors = Smtencoding.Program_states.get_accessors state_sort in
@@ -56,10 +58,29 @@ let inclusion_map (ctx : Z3.context) (vars : Assertions.Types.variables_types)
     return (at2, at1)
   in
   let source_atoms = all_atoms_of p2.salg.atoms in
-  let mk_hashtable =
-    Fn.compose Or_error.ok
-      (Hashtbl.of_alist_or_error ~growth_allowed:false
-         ~size:(List.length source_atoms)
-         (module AtomHelpers))
-  in
-  source_atoms |> mapM pair_with_containing_atom >>= mk_hashtable
+  source_atoms |> mapM pair_with_containing_atom
+
+(* <= between probability spaces: checks p1 <= p2 *)
+let le (ctx : Z3.context) (vars : Assertions.Types.variables_types)
+    (p1 : prob_space) (p2 : prob_space) : bool =
+  (* If p1 <= p2 then there is a map from atoms of p2 to atoms of p1 *)
+  match get_inclusion_map ctx vars p1 p2 with
+  | None -> false
+  | Some map_2_to_1 ->
+      (* For every atom in p1, we compute the sum of probabilities of atoms in
+         p2 mapped to it *)
+      let combined_probs : (atom, float) Hashtbl.t =
+        Hashtbl.group ~growth_allowed:false ~size:(List.length map_2_to_1)
+          (module AtomHelpers)
+          map_2_to_1
+          ~get_key:(fun (_at2, at1) -> at1)
+          ~get_data:(fun (at2, _at1) -> p2.mu at2)
+          ~combine:Float.( + )
+      in
+      (* Checks (2) *)
+      Hashtbl.to_alist combined_probs
+      |> List.for_all ~f:(fun (at1, prob) ->
+          let muat1 = p1.mu at1 in
+          Float.( < )
+            (Float.abs (Float.( - ) muat1 prob))
+            epsilon_prob_comparison)

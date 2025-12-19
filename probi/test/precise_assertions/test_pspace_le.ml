@@ -1,0 +1,35 @@
+(** Tests for computation of probability spaces of precise assertions *)
+
+open Base
+open Precise_assertions
+open Test_utils
+
+let print_le_wrapped p q =
+  let p_pspace = Option.value_exn (make_pspace p) in
+  let q_pspace = Option.value_exn (make_pspace q) in
+  Pspace_ordering.le ctx vars p_pspace q_pspace |> Bool.to_string |> print
+
+(* Reflexivity *)
+let%expect_test _ =
+  print_le_wrapped kflip kflip;
+  [%expect {| true |}]
+
+(* Unrelated spaces *)
+let%expect_test _ =
+  print_le_wrapped kflip cflip;
+  [%expect {| false |}]
+
+(* Trivial inclusion *)
+let%expect_test _ =
+  print_le_wrapped kflip (Star [ kflip; cflip ]);
+  [%expect {| true |}]
+
+(* Actually involved example *)
+let%expect_test _ =
+  print_le_wrapped (Star [ mber7; cflip ]) (Star [ kflip; mber7; csure ]);
+  [%expect {| true |}]
+
+(* Same as above but the probabilities don't match *)
+let%expect_test _ =
+  print_le_wrapped (Star [ mber7; cber6 ]) (Star [ kflip; mber7; csure ]);
+  [%expect {| false |}]
