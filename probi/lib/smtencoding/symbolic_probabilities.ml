@@ -1,0 +1,67 @@
+(* Utils to work with symbolic expression representing probabilities *)
+
+open Base
+open Base.Option.Let_syntax
+open Assertions.Types
+
+let mk_real_of_float (ctx : Z3.context) (p : float) : Z3.Expr.expr =
+  Z3.Arithmetic.Real.mk_numeral_s ctx (Float.to_string p)
+
+let z3_0f ctx = mk_real_of_float ctx 0.0
+let z3_1f ctx = mk_real_of_float ctx 1.0
+let z3_simplify_expr (e : Z3.Expr.expr) : Z3.Expr.expr = Z3.Expr.simplify e None
+
+let prob_of_bernoulli (ctx : Z3.context) (p : Z3.Expr.expr) (b : bool) :
+    Z3.Expr.expr =
+  if b then p else Z3.Arithmetic.mk_sub ctx [ z3_1f ctx; p ] |> z3_simplify_expr
+
+(** Computes the probability of a given outcome for a given distribution *)
+let probability_of_outcome (ctx : Z3.context)
+    (_vars : Assertions.Types.variables_types)
+    (mu : Assertions.Syntax.distribution) (v : Assertions.Program_states.value)
+    : Z3.Expr.expr =
+  match (mu, v) with
+  | BernoulliF p, BooleanV b ->
+      let p = mk_real_of_float ctx p in
+      prob_of_bernoulli ctx p b
+  | BernoulliI x, BooleanV b ->
+      let p = Z3.Arithmetic.Real.mk_const_s ctx x in
+      prob_of_bernoulli ctx p b
+  | Uniform n, IntegerV v ->
+      if 0 <= v && v < n then
+        Z3.Arithmetic.mk_div ctx (z3_1f ctx)
+          (mk_real_of_float ctx (Float.of_int n))
+      else z3_0f ctx
+  | _ ->
+      raise
+        (Failure "Probabilities of unspecified distributions not implemented")
+
+(** Checks whether two given symbolic expressions are equal for every value of
+    universally quantified variables. *)
+let equal_expr_forall (ctx : Z3.context)
+    (vars : Assertions.Types.variables_types) (e1 : Z3.Expr.expr)
+    (e2 : Z3.Expr.expr) : bool =
+  (* This may be terrible performance idk *)
+  let solver = Z3.Solver.mk_solver ctx None in
+  let uvars =
+    vars
+    |> List.filter_map ~f:(fun (v, v_type) ->
+        match v_type with
+        | { qualifier = VarUniversal; var_type } ->
+            Program_states.get_variable_sort ctx var_type >>= fun s ->
+            return (v, s)
+        | _ -> None)
+    |> List.map ~f:(fun (v, s) -> Z3.Expr.mk_const_s ctx v s)
+  in
+  Z3.Solver.add solver
+    [
+      Z3.Quantifier.expr_of_quantifier
+        (Z3.Quantifier.mk_forall_const ctx uvars
+           (Z3.Boolean.mk_eq ctx e1 e2)
+           None [] [] None None);
+    ];
+  Utils.is_sat solver
+
+let equal_0_expr_forall (ctx : Z3.context)
+    (vars : Assertions.Types.variables_types) (e : Z3.Expr.expr) : bool =
+  equal_expr_forall ctx vars e (z3_0f ctx)

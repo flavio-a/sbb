@@ -2,6 +2,15 @@
 
 open Base
 open Assertions
+open Base.Option.Let_syntax
+
+let get_variable_sort (ctx : Z3.context) (v_type : Types.var_type) :
+    Z3.Sort.sort option =
+  match v_type with
+  | Syntax.Distribution _ -> None
+  | Syntax.Basic Boolean -> Some (Z3.Boolean.mk_sort ctx)
+  | Syntax.Basic Integer -> Some (Z3.Arithmetic.Integer.mk_sort ctx)
+  | Syntax.Basic Real -> Some (Z3.Arithmetic.Real.mk_sort ctx)
 
 (** Create the sort of States given variables_types *)
 let make_state_sort (ctx : Z3.context) (vars : Types.variables_types) :
@@ -11,13 +20,8 @@ let make_state_sort (ctx : Z3.context) (vars : Types.variables_types) :
     List.filter_map
       ~f:(fun (v, t) ->
         match t with
-        | { qualifier = VarProgram; var_type = Syntax.Distribution _ } -> None
-        | { qualifier = VarProgram; var_type = Syntax.Basic Boolean } ->
-            Some (v, Z3.Boolean.mk_sort ctx)
-        | { qualifier = VarProgram; var_type = Syntax.Basic Integer } ->
-            Some (v, Z3.Arithmetic.Integer.mk_sort ctx)
-        | { qualifier = VarProgram; var_type = Syntax.Basic Real } ->
-            Some (v, Z3.Arithmetic.Real.mk_sort ctx)
+        | { qualifier = VarProgram; var_type } ->
+            get_variable_sort ctx var_type >>= fun s -> return (v, s)
         | { qualifier = _; _ } -> None)
       vars
   in

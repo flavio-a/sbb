@@ -1,5 +1,5 @@
 # TODO list
-- support `Ber(p)` for universally quantified `p`
+- [ ] implement equality for var_qualifier and remove `phys_equal` from Assertions.Utils
 - support for `pure`
   - "existential" variables (eg. `∃ v . P` then `v` is existentially quantified in `P`)
   - "constant" variables (eg. `C v <- mu . P` then `v` is a constant in `P`)

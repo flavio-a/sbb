@@ -16,41 +16,47 @@ open Sigma_algebra
 open Prob_space_t
 open Atoms_utils
 open Assertions
+open Smtencoding.Symbolic_probabilities
 open Base
 open Base.Option.Let_syntax
 
-let mu_pure (p : float) (at : atom) : float =
+let mu_pure (p : Z3.Expr.expr) (at : atom) : Z3.Expr.expr =
   if equal_atom at (Base 0) then p else raise invalid_atom
 
-let mu_dist (vars : Types.variables_types) (_ai : Syntax.indexed_aexpr)
-    (mu : Syntax.distribution) (at : atom) : float =
+let mu_dist (ctx : Z3.context) (vars : Types.variables_types)
+    (_ai : Syntax.indexed_aexpr) (mu : Syntax.distribution) (at : atom) :
+    Z3.Expr.expr =
   let support = Utils.support_of_distribution vars mu in
   match support with
   | Boolean _ ->
       match_atom_bool
-        (fun b -> Utils.probability_of_outcome mu (Program_states.BooleanV b))
+        (fun b ->
+          probability_of_outcome ctx vars mu (Program_states.BooleanV b))
         at
   | IntegerB vs -> (
       let len = List.length vs in
       match at with
       | Base v ->
-          if v = len then 0.0
+          if v = len then z3_0f ctx
           else if v < len then
-            Utils.probability_of_outcome mu
+            probability_of_outcome ctx vars mu
               (Program_states.IntegerV (List.nth_exn vs v))
           else raise invalid_atom
       | _ -> raise invalid_atom)
   | Integer | Real -> raise (Invalid_argument "Infinite support distribution")
 
-let mu_sure : prob_measure = match_atom_bool (fun b -> if b then 1.0 else 0.0)
+let mu_sure (ctx : Z3.context) : prob_measure =
+  match_atom_bool (fun b -> if b then z3_1f ctx else z3_0f ctx)
 
-let mu_star (probspaces : prob_space list) (at : atom) : float =
+let mu_star (ctx : Z3.context) (probspaces : prob_space list) (at : atom) :
+    Z3.Expr.expr =
   match at with
   | List ats ->
       if List.length ats <> List.length probspaces then raise invalid_atom
       else
         List.map2_exn ~f:(fun at ps -> ps.mu at) ats probspaces
-        |> List.fold_left ~f:Stdlib.( *. ) ~init:1.0
+        |> Z3.Arithmetic.mk_mul ctx
+        |> z3_simplify_expr
   | _ -> raise invalid_atom
 
 let rec probspace_of_precise_assertion (ctx : Z3.context)
@@ -66,12 +72,12 @@ let rec probspace_of_precise_assertion (ctx : Z3.context)
   | Dist (ai, mu) -> (
       let salg = sigmaalg_of_dist vars ai mu in
       match salg.atoms with
-      | FiniteS _ -> return { salg; mu = mu_dist vars ai mu }
+      | FiniteS _ -> return { salg; mu = mu_dist ctx vars ai mu }
       | _ ->
           raise (Match_failure ("This shouldn't happen: prob_space.ml", 64, 8)))
   | Sure (b, i) ->
       let salg = sigmaalg_of_sure b i in
-      return { salg; mu = mu_sure }
+      return { salg; mu = mu_sure ctx }
   | Star ps -> (
       match
         ps
@@ -88,7 +94,7 @@ let rec probspace_of_precise_assertion (ctx : Z3.context)
                   probspaces
                   |> List.map ~f:(fun ps -> ps.salg)
                   |> sigmaalg_of_star;
-                mu = mu_star probspaces;
+                mu = mu_star ctx probspaces;
               }
           else None)
   | Conditioning _ -> raise (Invalid_argument "Conditioning not supported")

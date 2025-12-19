@@ -40,7 +40,10 @@ let are_independent (ctx : Z3.context) (vars : Assertions.Types.variables_types)
     | prob_space :: prob_spaces' ->
         all_atoms_of prob_space.salg.atoms
         |> List.for_all ~f:(fun at ->
-            if Float.( = ) (prob_space.mu at) 0.0 then true
+            if
+              Smtencoding.Symbolic_probabilities.equal_0_expr_forall ctx vars
+                (prob_space.mu at)
+            then true
             else (
               Z3.Solver.push solver;
               Sigma_algebra.add_state_constraints ctx solver accessors st

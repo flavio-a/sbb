@@ -19,9 +19,6 @@ open Option.Let_syntax
   is redundant.
 *)
 
-(** Precision of the comparison between probabilities *)
-let epsilon_prob_comparison = 1.0e-15
-
 (* Checks if p => q is valid.
   
   Validity is checked by unsatisfiability of the negation. Doesn't modify the
@@ -68,18 +65,17 @@ let le (ctx : Z3.context) (vars : Assertions.Types.variables_types)
   | Some map_2_to_1 ->
       (* For every atom in p1, we compute the sum of probabilities of atoms in
          p2 mapped to it *)
-      let combined_probs : (atom, float) Hashtbl.t =
+      let combined_probs : (atom, Z3.Expr.expr) Hashtbl.t =
         Hashtbl.group ~growth_allowed:false ~size:(List.length map_2_to_1)
           (module AtomHelpers)
           map_2_to_1
           ~get_key:(fun (_at2, at1) -> at1)
           ~get_data:(fun (at2, _at1) -> p2.mu at2)
-          ~combine:Float.( + )
+          ~combine:(fun ats1 ats2 -> Z3.Arithmetic.mk_add ctx [ ats1; ats2 ])
       in
       (* Checks (2) *)
       Hashtbl.to_alist combined_probs
       |> List.for_all ~f:(fun (at1, prob) ->
           let muat1 = p1.mu at1 in
-          Float.( < )
-            (Float.abs (Float.( - ) muat1 prob))
-            epsilon_prob_comparison)
+          Smtencoding.Symbolic_probabilities.equal_expr_forall ctx vars muat1
+            prob)

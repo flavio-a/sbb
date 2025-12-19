@@ -27,7 +27,9 @@ type sigma_alg = {
           returns a Z3 expression encoding that the state is in the atom *)
 }
 
-type prob_measure = atom -> float
+type prob_measure = atom -> Z3.Expr.expr
+(** A probability measure returns a Z3 expression of real sort, so that it can
+    contain uninterpreted variables *)
 
 (* A probability space is described by a σ-algebra and a function from atoms to
    probabilities *)

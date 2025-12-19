@@ -11,52 +11,71 @@ let print_pspace (pspace : resource) : unit =
   | Some pspace ->
       Atoms_utils.all_atoms_of pspace.salg.atoms
       |> List.iter ~f:(fun at ->
-          Printf.sprintf "mu%s = %.2f" (show_atom at) (pspace.mu at)
+          Printf.sprintf "mu%s = %s" (show_atom at)
+            (Z3.Expr.to_string (pspace.mu at))
           |> Stdio.print_endline)
 
 (* Probability space for a simple Dist assertion: k<1> ~ flip *)
 let%expect_test _ =
   make_pspace kflip |> print_pspace;
   [%expect {|
-    mu(Base 0) = 0.50
-    mu(Base 1) = 0.50
+    mu(Base 0) = (/ 1.0 2.0)
+    mu(Base 1) = (/ 1.0 2.0)
   |}]
 
 (* m<1> ~ Ber(p), should break right now *)
 let%expect_test _ =
   (try make_pspace mber |> print_pspace
    with Failure s -> print ("Failure: " ^ s));
-  [%expect {| Failure: Probabilities of BernoulliI not implemented |}]
+  [%expect {|
+    mu(Base 0) = (+ 1.0 (* (- 1.0) p))
+    mu(Base 1) = p
+  |}]
 
 (* Probability space for a simple Dist assertion: m<1> ~ Ber(0.7) *)
 let%expect_test _ =
   make_pspace mber7 |> print_pspace;
   [%expect {|
-    mu(Base 0) = 0.30
-    mu(Base 1) = 0.70
+    mu(Base 0) = (/ 3.0 10.0)
+    mu(Base 1) = (/ 7.0 10.0)
   |}]
 
 (* Probability space for Pure assertion: |(c = k ^ m)<1>| *)
 let%expect_test _ =
   make_pspace csure |> print_pspace;
   [%expect {|
-    mu(Base 0) = 0.00
-    mu(Base 1) = 1.00
+    mu(Base 0) = 0.0
+    mu(Base 1) = 1.0
   |}]
 
-(* (k<1> ~ flip) * (m<1> ~ Ber(0.7)) * |(c = k ^ m)<1>| *)
+(* More involved example: (k<1> ~ flip) * (m<1> ~ Ber(0.7)) * |(c = k ^ m)<1>| *)
 let%expect_test _ =
   make_pspace (Star [ kflip; mber7; csure ]) |> print_pspace;
   [%expect
     {|
-    mu(List [(Base 0); (Base 0); (Base 0)]) = 0.00
-    mu(List [(Base 0); (Base 0); (Base 1)]) = 0.15
-    mu(List [(Base 0); (Base 1); (Base 0)]) = 0.00
-    mu(List [(Base 0); (Base 1); (Base 1)]) = 0.35
-    mu(List [(Base 1); (Base 0); (Base 0)]) = 0.00
-    mu(List [(Base 1); (Base 0); (Base 1)]) = 0.15
-    mu(List [(Base 1); (Base 1); (Base 0)]) = 0.00
-    mu(List [(Base 1); (Base 1); (Base 1)]) = 0.35
+    mu(List [(Base 0); (Base 0); (Base 0)]) = 0.0
+    mu(List [(Base 0); (Base 0); (Base 1)]) = (/ 3.0 20.0)
+    mu(List [(Base 0); (Base 1); (Base 0)]) = 0.0
+    mu(List [(Base 0); (Base 1); (Base 1)]) = (/ 7.0 20.0)
+    mu(List [(Base 1); (Base 0); (Base 0)]) = 0.0
+    mu(List [(Base 1); (Base 0); (Base 1)]) = (/ 3.0 20.0)
+    mu(List [(Base 1); (Base 1); (Base 0)]) = 0.0
+    mu(List [(Base 1); (Base 1); (Base 1)]) = (/ 7.0 20.0)
+    |}]
+
+(* Same but symbolic: (k<1> ~ flip) * (m<1> ~ Ber(p)) * |(c = k ^ m)<1>| *)
+let%expect_test _ =
+  make_pspace (Star [ kflip; mber; csure ]) |> print_pspace;
+  [%expect
+    {|
+    mu(List [(Base 0); (Base 0); (Base 0)]) = 0.0
+    mu(List [(Base 0); (Base 0); (Base 1)]) = (+ (/ 1.0 2.0) (* (- (/ 1.0 2.0)) p))
+    mu(List [(Base 0); (Base 1); (Base 0)]) = 0.0
+    mu(List [(Base 0); (Base 1); (Base 1)]) = (* (/ 1.0 2.0) p)
+    mu(List [(Base 1); (Base 0); (Base 0)]) = 0.0
+    mu(List [(Base 1); (Base 0); (Base 1)]) = (+ (/ 1.0 2.0) (* (- (/ 1.0 2.0)) p))
+    mu(List [(Base 1); (Base 1); (Base 0)]) = 0.0
+    mu(List [(Base 1); (Base 1); (Base 1)]) = (* (/ 1.0 2.0) p)
     |}]
 
 (* (k<1> ~ flip) * (m<1> ~ Ber(0.7)) * |(k = m)<1>| *)

@@ -33,3 +33,8 @@ let%expect_test _ =
 let%expect_test _ =
   print_le_wrapped (Star [ mber7; cber6 ]) (Star [ kflip; mber7; csure ]);
   [%expect {| false |}]
+
+(* Same as above but symbolic (m ~ Ber(p) *)
+let%expect_test _ =
+  print_le_wrapped (Star [ mber; cflip ]) (Star [ kflip; mber; csure ]);
+  [%expect {| true |}]
