@@ -8,10 +8,10 @@ let ctx = Z3.mk_context []
 
 let vars : variables_types =
   [
-    ("k", { var_type = Basic Boolean; universal = false });
-    ("m", { var_type = Basic Boolean; universal = false });
-    ("c", { var_type = Basic Boolean; universal = false });
-    ("p", { var_type = Basic Real; universal = true });
+    ("k", { var_type = Basic Boolean; qualifier = VarProgram });
+    ("m", { var_type = Basic Boolean; qualifier = VarProgram });
+    ("c", { var_type = Basic Boolean; qualifier = VarProgram });
+    ("p", { var_type = Basic Real; qualifier = VarUniversal });
   ]
 
 (* (k<1> ~ flip) * (m<1> ~ Ber(p)) * |(c = k ^ m)<1>|   |-   (m<1> ~ Ber(p)) * (c<1> ~ flip) *)

@@ -3,12 +3,12 @@
 open Assertions.Syntax
 open Assertions.Printer
 open Assertions.Types
-open Utils.Result_monad
+open Lib.Result_monad
 
 let get_var_type (var_types : variables_types) (x : identifier) :
     (basic_var_type, string) result =
   match List.assoc_opt x var_types with
-  | Some { var_type = Basic t; universal = _ } -> Ok t
+  | Some { var_type = Basic t; qualifier = _ } -> Ok t
   | Some t ->
       Error
         ("Variable " ^ x ^ " has type "

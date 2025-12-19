@@ -3,7 +3,7 @@
 open Assertions.Syntax
 open Assertions.Types
 open Assertions.Printer
-open Utils.Result_monad
+open Lib.Result_monad
 
 (** Check that one distribution is correctly defined given some variable typings
     and some other distribution definitions, and compute its output type. *)
@@ -19,8 +19,8 @@ let rec distribution_output_type (var_types : variables_types)
              (string_of_distribution mu))
   | BernoulliI i -> (
       match List.assoc_opt i var_types with
-      | Some { var_type = Basic Real; universal = true } -> Ok Boolean
-      | Some { var_type = Basic Real; universal = false } ->
+      | Some { var_type = Basic Real; qualifier = VarUniversal } -> Ok Boolean
+      | Some { var_type = Basic Real; qualifier = _ } ->
           Error ("Variable " ^ i ^ " must be a universally quantified variable")
       | Some _ ->
           Error
@@ -54,9 +54,6 @@ let check_distribution_definitions (var_types : variables_types)
   in
   List.fold_left fold_fun (Ok []) defs |> Result.map (fun _ -> ())
 
-let make_var_type (t : var_type) : annotated_var_type =
-  { var_type = t; universal = false }
-
 (** Check that one assertion is correctly defined given some variable typings,
     some distribution definitions and some other assertion definitions. *)
 let rec check_single_assertion_definitions (var_types : variables_types)
@@ -76,7 +73,7 @@ let rec check_single_assertion_definitions (var_types : variables_types)
   | Star ps -> monad_iter check_one_recursive ps
   | Exist (x, t, p) ->
       check_single_assertion_definitions
-        ((x, make_var_type t) :: var_types)
+        ((x, { var_type = t; qualifier = VarExistential }) :: var_types)
         distr_defs defs p
   | Dist ((a, _i), mu) ->
       let* a_t = Aexp.typecheck var_types a in
@@ -95,7 +92,8 @@ let rec check_single_assertion_definitions (var_types : variables_types)
   | Conditioning (mu, v, p) ->
       let* v_type = distribution_output_type var_types distr_defs mu in
       check_single_assertion_definitions
-        ((v, make_var_type (Basic v_type)) :: var_types)
+        ((v, { var_type = Basic v_type; qualifier = VarConditioning })
+        :: var_types)
         distr_defs defs p
   | Relational bi -> Bexp.indexed_typecheck var_types bi
 

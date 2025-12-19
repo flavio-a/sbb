@@ -1,7 +1,7 @@
 (* Basic type-checking: makes sure all definitions are bound enough *)
 open Assertions.Types
 open Assertions.Syntax
-open Utils.Result_monad
+open Lib.Result_monad
 
 val distribution_output_type :
   variables_types ->

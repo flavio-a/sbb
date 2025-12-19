@@ -1,8 +1,5 @@
 (* Description and utilities of SMT-solver states. *)
 
-open Assertions.Syntax
-(* open Assertions.Types *)
-
 type value = BooleanV of bool | IntegerV of int | RealV of float
 
 (* let is_boolean (v : value) : bool =
@@ -100,14 +97,3 @@ let rec eval_bexpr (b : bexpr) (st : state_t) : bool =
       let b1 = eval_bexpr b1 st in
       let b2 = eval_bexpr b2 st in
       b1 || b2 *)
-
-(** Computes the probability of a given outcome for a given distribution *)
-let probability_of_outcome (mu : distribution) (v : value) : float =
-  match (mu, v) with
-  | BernoulliF p, BooleanV b -> if b then p else 1.0 -. p
-  | BernoulliI _, BooleanV _b ->
-      raise (Failure "Probabilities of BernoulliI not implemented")
-  | Uniform n, IntegerV v ->
-      if 0 <= v && v < n then 1. /. Float.of_int n else 0.0
-  | _ ->
-      raise (Failure "Probabilities of unspecified distributions not implemented")

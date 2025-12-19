@@ -1,6 +1,6 @@
 open Assertions.Syntax
 open Assertions.Types
-open Utils.Result_monad
+open Lib.Result_monad
 
 (** Check that a boolean expression is correctly defined given some variable
     typings. *)

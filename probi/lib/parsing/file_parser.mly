@@ -35,14 +35,14 @@ separator:
     {}
 
 var_annotation:
-  | { false }
-  | "@universal" { true }
+  | { VarProgram }
+  | "@universal" { VarUniversal }
 
 variables_types:
   | separator
     { [] }
   | id = IDENTIFIER ":" t = var_type an = var_annotation eol rest = variables_types
-    { (id, { var_type = t; universal = an }) :: rest }
+    { (id, { var_type = t; qualifier = an }) :: rest }
 
 distribution_definitions:
   | separator

@@ -1,7 +1,7 @@
 (** Parsing utilities *)
 
 open Typechecking.Typecheck
-open Utils.Result_monad
+open Lib.Result_monad
 open Assertions.Types
 open Parsed_file
 

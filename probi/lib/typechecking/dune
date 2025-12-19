@@ -1,3 +1,3 @@
 (library
  (name typechecking)
- (libraries assertions utils))
+ (libraries assertions lib))

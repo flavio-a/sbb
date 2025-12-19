@@ -2,7 +2,7 @@
 
 open Prob_space_t
 open Atoms_utils
-open Utils.Option_monad
+open Lib.Option_monad
 open Base
 
 (*

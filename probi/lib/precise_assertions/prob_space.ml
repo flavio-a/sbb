@@ -14,21 +14,21 @@ respectively).
 
 open Sigma_algebra
 open Prob_space_t
-open Utils.Option_monad
+open Lib.Option_monad
 open Atoms_utils
+open Assertions
 open Base
 
 let mu_pure (p : float) (at : atom) : float =
   if equal_atom at (Base 0) then p else raise invalid_atom
 
-let mu_dist (vars : Assertions.Types.variables_types)
-    (_ai : Assertions.Syntax.indexed_aexpr)
-    (mu : Assertions.Syntax.distribution) (at : atom) : float =
-  let support = Assertions.Utils.support_of_distribution vars mu in
+let mu_dist (vars : Types.variables_types) (_ai : Syntax.indexed_aexpr)
+    (mu : Syntax.distribution) (at : atom) : float =
+  let support = Utils.support_of_distribution vars mu in
   match support with
   | Boolean _ ->
       match_atom_bool
-        (fun b -> Program_states.probability_of_outcome mu (BooleanV b))
+        (fun b -> Utils.probability_of_outcome mu (Program_states.BooleanV b))
         at
   | IntegerB vs -> (
       let len = List.length vs in
@@ -36,8 +36,8 @@ let mu_dist (vars : Assertions.Types.variables_types)
       | Base v ->
           if v = len then 0.0
           else if v < len then
-            Program_states.probability_of_outcome mu
-              (IntegerV (List.nth_exn vs v))
+            Utils.probability_of_outcome mu
+              (Program_states.IntegerV (List.nth_exn vs v))
           else raise invalid_atom
       | _ -> raise invalid_atom)
   | Integer | Real -> raise (Invalid_argument "Infinite support distribution")
@@ -54,7 +54,7 @@ let mu_star (probspaces : prob_space list) (at : atom) : float =
   | _ -> raise invalid_atom
 
 let rec probspace_of_precise_assertion (ctx : Z3.context)
-    (vars : Assertions.Types.variables_types) (qualifier : string)
+    (vars : Types.variables_types) (qualifier : string)
     (p : Solver.Solver_assertions.assertion) : resource =
   match p.p with
   | Pure b ->
