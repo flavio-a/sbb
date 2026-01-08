@@ -9,6 +9,8 @@ type var_qualifier =
   | VarExistential
   | VarConditioning
   | VarConstant of Program_states.value
+  [@@deriving eq]
+
 
 type annotated_var_type = { var_type : var_type; qualifier : var_qualifier }
 type variables_types = (Syntax.identifier * annotated_var_type) list

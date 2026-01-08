@@ -1,6 +1,8 @@
 (* Description and utilities of SMT-solver states. *)
 
 type value = BooleanV of bool | IntegerV of int | RealV of float
+[@@deriving eq]
+
 
 (* let is_boolean (v : value) : bool =
   match v with BooleanV _ -> true | _ -> false

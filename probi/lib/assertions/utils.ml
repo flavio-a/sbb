@@ -8,10 +8,10 @@ let is_program_variable (context : Types.variables_types) (id : identifier) :
     bool =
   match List.Assoc.find ~equal:String.equal context id with
   | None -> false
-  | Some t -> phys_equal t.qualifier VarProgram
+  | Some t -> equal_var_qualifier t.qualifier VarProgram
 
 let get_universal_variables : Types.variables_types -> Types.variables_types =
-  List.filter ~f:(fun (_, v) -> phys_equal v.qualifier VarUniversal)
+  List.filter ~f:(fun (_, v) -> equal_var_qualifier v.qualifier VarUniversal)
 
 let and_to_list (p : assertion) : assertion list =
   match p with And ps -> ps | _ -> [ p ]
