@@ -25,6 +25,9 @@ let mber : assertion = Dist ((Id "m", 1), BernoulliI "p")
 (** m<1> ~ Ber(0.7) *)
 let mber7 : assertion = Dist ((Id "m", 1), BernoulliF 0.7)
 
+(** m<1> ~ flip *)
+let mflip : assertion = Dist ((Id "m", 1), BernoulliF 0.5)
+
 (** |(c = k ^ m)<1>| *)
 let csure : assertion =
   Sure (Comparison (Equal, Id "c", Binop (Xor, Id "k", Id "m")), 1)

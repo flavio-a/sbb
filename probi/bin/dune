@@ -1,4 +1,4 @@
 (executable
  (public_name probi)
  (name main)
- (libraries probi))
+ (libraries my_parser solver precise_assertions z3))

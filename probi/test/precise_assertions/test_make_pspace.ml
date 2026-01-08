@@ -78,7 +78,7 @@ let%expect_test _ =
     mu(List [(Base 1); (Base 1); (Base 1)]) = (* (/ 1.0 2.0) p)
     |}]
 
-(* (k<1> ~ flip) * (m<1> ~ Ber(0.7)) * |(k = m)<1>| *)
+(* (k<1> ~ flip) * (m<1> ~ flip) * |(k = m)<1>| *)
 let%expect_test _ =
-  make_pspace (Star [ kflip; mber7; kmequal ]) |> print_pspace;
+  make_pspace (Star [ kflip; mflip; kmequal ]) |> print_pspace;
   [%expect {| invalid resource |}]
