@@ -19,7 +19,7 @@ let rec distribution_output_type (var_types : variables_types)
       else
         error_string
           (sprintf "The probability of %s should be between 0 and 1"
-             (string_of_distribution mu))
+             (show_distribution mu))
   | BernoulliI i -> (
       match List.Assoc.find ~equal:String.equal var_types i with
       | Some { var_type = Basic Real; qualifier = VarUniversal } -> Ok Boolean
@@ -29,11 +29,11 @@ let rec distribution_output_type (var_types : variables_types)
       | Some _ ->
           error_string
             (sprintf "The probability %s of %s should be a real variable" i
-               (string_of_distribution mu))
+               (show_distribution mu))
       | None ->
           error_string
             (sprintf "Variable %s is not declared in distribution %s" i
-               (string_of_distribution mu)))
+               (show_distribution mu)))
   | Uniform _ -> Ok Integer
   | Id i -> (
       match List.Assoc.find ~equal:String.equal distr_defs i with
@@ -88,10 +88,10 @@ let rec check_single_assertion_definitions (var_types : variables_types)
           (sprintf
              "%s but (%s : %s) while (%s : %s) - they must have the same type"
              (string_of_assertion var_types p)
-             (string_of_aexpr a)
-             (string_of_basic_var_type a_t)
-             (string_of_distribution mu)
-             (string_of_basic_var_type d_t))
+             (show_aexpr a)
+             (show_basic_var_type a_t)
+             (show_distribution mu)
+             (show_basic_var_type d_t))
   | Sure (b, _i) -> Bexp.typecheck var_types b
   | Conditioning (mu, v, p) ->
       distribution_output_type var_types distr_defs mu >>= fun v_type ->

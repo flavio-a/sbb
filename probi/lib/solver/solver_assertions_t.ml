@@ -1,10 +1,10 @@
 (** Description of the internal representation of the solver's state *)
 
-type identifier = Assertions.Syntax.identifier
+type identifier = Assertions.Syntax.identifier [@@deriving eq, show]
 
 (* Expressions |E<i> = v| that partitions a conditioning. We only store the E<i>
    (v must be the conditioning variable) *)
-type partition_expression = Assertions.Syntax.indexed_aexpr
+type partition_expression = Assertions.Syntax.indexed_aexpr [@@deriving eq]
 
 type assertion = { p : assertion_tree }
 (** Decorated assertions *)
@@ -26,3 +26,4 @@ and assertion_tree =
   | Sure of Assertions.Syntax.bexpr * int
   | Conditioning of decorated_conditioning
   | Relational of Assertions.Syntax.indexed_bexpr
+[@@deriving eq]

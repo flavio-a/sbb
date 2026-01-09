@@ -1,51 +1,86 @@
-(* Identifiers *)
-type identifier = string
+open Base
 
-(* Bionary operators between arithmetic expressions *)
+(* Identifiers *)
+type identifier = string [@@deriving eq, show { with_path = false }]
+
+(* Binary operators between arithmetic expressions *)
 type aexpr_bin_op =
-  | Plus
-  | Minus
-  | Times
-  | Xor
+  | Plus [@printer fun fmt () -> fprintf fmt "+"]
+  | Minus [@printer fun fmt () -> fprintf fmt "-"]
+  | Times [@printer fun fmt () -> fprintf fmt "*"]
+  | Xor [@printer fun fmt () -> fprintf fmt "⊕"]
+[@@deriving eq, show { with_path = false }]
 
 (* Arithmetic expressions *)
 type aexpr =
-  | Id of identifier
-  | Val of int
+  | Id of identifier [@printer fun fmt id -> fprintf fmt "%s" id]
+  | Val of int [@printer fun fmt n -> fprintf fmt "%d" n]
   | Binop of aexpr_bin_op * aexpr * aexpr
+      [@printer
+        fun fmt (op, a1, a2) ->
+          fprintf fmt "%s %s %s" (show_aexpr a1) (show_aexpr_bin_op op)
+            (show_aexpr a2)]
+[@@deriving eq, show { with_path = false }]
 
 (* Comparison operators between arithmetic expressions *)
 type aexpr_comp_op =
-  | Equal
-  | NotEqual
-  | LessOrEqual
-  | LessThan
-  | GreaterOrEqual
-  | GreaterThan
+  | Equal [@printer fun fmt () -> fprintf fmt "="]
+  | NotEqual [@printer fun fmt () -> fprintf fmt "≠"]
+  | LessOrEqual [@printer fun fmt () -> fprintf fmt "≤"]
+  | LessThan [@printer fun fmt () -> fprintf fmt "<"]
+  | GreaterOrEqual [@printer fun fmt () -> fprintf fmt "≥"]
+  | GreaterThan [@printer fun fmt () -> fprintf fmt ">"]
+[@@deriving eq, show { with_path = false }]
 
 (* Boolean expressions *)
 type bexpr =
   | Comparison of aexpr_comp_op * aexpr * aexpr
+      [@printer
+        fun fmt (op, a1, a2) ->
+          fprintf fmt "%s %s %s" (show_aexpr a1) (show_aexpr_comp_op op)
+            (show_aexpr a2)]
   | BAnd of bexpr * bexpr
+      [@printer
+        fun fmt (b1, b2) ->
+          fprintf fmt "%s ∧ %s" (show_bexpr b1) (show_bexpr b2)]
   | BOr of bexpr * bexpr
+      [@printer
+        fun fmt (b1, b2) ->
+          fprintf fmt "%s ∨ %s" (show_bexpr b1) (show_bexpr b2)]
+[@@deriving eq, show { with_path = false }]
 
 (* Distributions *)
 type distribution =
-  | BernoulliF of float
-  | BernoulliI of identifier
-  | Uniform of int
-  | Id of identifier
+  | BernoulliF of float [@printer fun fmt p -> fprintf fmt "Ber(%.2f)" p]
+  | BernoulliI of identifier [@printer fun fmt x -> fprintf fmt "Ber(%s)" x]
+  | Uniform of int [@printer fun fmt n -> fprintf fmt "U(%n)" n]
+  | Id of identifier [@printer fun fmt d -> fprintf fmt "%s" d]
+[@@deriving eq, show { with_path = false }]
 
-type basic_var_type = Boolean | Integer | Real [@@deriving eq]
-type var_type = Basic of basic_var_type | Distribution of basic_var_type
+type basic_var_type =
+  | Boolean [@printer fun fmt () -> fprintf fmt "Bool"]
+  | Integer [@printer fun fmt () -> fprintf fmt "Int"]
+  | Real [@printer fun fmt () -> fprintf fmt "Real"]
+[@@deriving eq, show { with_path = false }]
 
-type indexed_aexpr = aexpr * int
+type var_type =
+  | Basic of basic_var_type [@printer fun fmt t -> pp_basic_var_type fmt t]
+  | Distribution of basic_var_type
+      [@printer
+        fun fmt t ->
+          fprintf fmt "Distr(";
+          pp_basic_var_type fmt t;
+          fprintf fmt ")"]
+[@@deriving eq, show { with_path = false }]
+
+type indexed_aexpr = aexpr * int [@@deriving eq]
 
 (* Boolean expressions that can contain indexed sub-expressions *)
-type indexed_bexpr = 
+type indexed_bexpr =
   | Comparison of aexpr_comp_op * indexed_aexpr * indexed_aexpr
   | BAnd of indexed_bexpr * indexed_bexpr
   | BOr of indexed_bexpr * indexed_bexpr
+[@@deriving eq]
 
 (* Assertions *)
 type assertion =
@@ -58,3 +93,4 @@ type assertion =
   | Sure of bexpr * int
   | Conditioning of distribution * identifier * assertion
   | Relational of indexed_bexpr
+[@@deriving eq]

@@ -1,7 +1,6 @@
 (* Type checking for arithmetic expressions *)
 
 open Assertions.Syntax
-open Assertions.Printer
 open Assertions.Types
 open Base
 open Base.Or_error
@@ -13,7 +12,7 @@ let get_var_type (var_types : variables_types) (x : identifier) :
   | Some t ->
       error_string
         ("Variable " ^ x ^ " has type "
-        ^ string_of_annotated_var_type t
+        ^ show_annotated_var_type t
         ^ " (not a basic type) in arithmetic expression")
   | None ->
       error_string ("Variable " ^ x ^ " is not defined in arithmetic expression")
@@ -27,13 +26,13 @@ let typecheck_operation (op : aexpr_bin_op) (t1 : basic_var_type)
     if not (equal_basic_var_type t1 t2) then
       error_string
         (Printf.sprintf "Sub-expressions have different types (%s and %s)"
-           (string_of_basic_var_type t1)
-           (string_of_basic_var_type t2))
+           (show_basic_var_type t1)
+           (show_basic_var_type t2))
     else if List.mem ~equal:equal_basic_var_type allowed_types t1 then Ok t1
     else
       error_string
         (Printf.sprintf "Trying to %s sub-expressions of type %s" op
-           (string_of_basic_var_type t1))
+           (show_basic_var_type t1))
   in
   match op with
   | Plus -> check_binop [ Integer; Real; Boolean ] "sum" t1 t2
@@ -61,12 +60,12 @@ let check_subexpr_types (var_types : variables_types)
     error_string
       (Printf.sprintf
          "Sub-expressions (%s : %s) and (%s : %s) have different types"
-         (string_of_aexpr a1)
-         (string_of_basic_var_type t1)
-         (string_of_aexpr a2)
-         (string_of_basic_var_type t2))
+         (show_aexpr a1)
+         (show_basic_var_type t1)
+         (show_aexpr a2)
+         (show_basic_var_type t2))
   else if List.mem ~equal:equal_basic_var_type allowed_types t1 then Ok t1
   else
     error_string
       (Printf.sprintf "Trying to %s sub-expressions of type %s" op
-         (string_of_basic_var_type t1))
+         (show_basic_var_type t1))

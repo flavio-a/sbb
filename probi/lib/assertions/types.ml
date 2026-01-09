@@ -1,5 +1,7 @@
 (** OCaml types to store the type of stuff appearing in assertions *)
 
+open Syntax
+
 type basic_var_type = Syntax.basic_var_type
 type var_type = Syntax.var_type
 
@@ -9,9 +11,9 @@ type var_qualifier =
   | VarExistential
   | VarConditioning
   | VarConstant of Program_states.value
-[@@deriving eq]
+[@@deriving eq, show]
 
-type annotated_var_type = { var_type : var_type; qualifier : var_qualifier }
+type annotated_var_type = { var_type : var_type; qualifier : var_qualifier } [@@deriving eq, show]
 type variables_types = (Syntax.identifier * annotated_var_type) list
 type distribution_definitions = (Syntax.identifier * Syntax.distribution) list
 type assertion_definitions = (Syntax.identifier * Syntax.assertion) list
