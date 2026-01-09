@@ -1,6 +1,6 @@
 (** Utility functions to compute some simple properties of assertions *)
 
-open Solver_assertions
+open Solver_assertions_t
 module FV = Assertions.Freevars
 module FVS = Assertions.Freevars.VarSet
 module IDX = Assertions.Indices
@@ -18,7 +18,7 @@ let rec is_precise (context : context) (p : assertion) : bool =
   | Exist _ -> false
   | Dist _ -> true
   | Sure _ -> true
-  | Conditioning (_mu, _x, _p) -> false (* TODO: change *)
+  | Conditioning _ -> false (* TODO: change *)
   | Relational _ -> false
 
 (** Check if an assertion is persistent (conservative approximation) *)
@@ -31,7 +31,7 @@ let rec is_persistent (context : context) (p : assertion) : bool =
   | Exist (_x, _t, p) -> is_persistent context p
   | Dist _ -> false
   | Sure _ -> true
-  | Conditioning (_mu, _x, _p) -> false (* TODO check *)
+  | Conditioning _ -> false (* TODO check *)
   | Relational _ -> false (* TODO check *)
 
 (** Compute the set of free variables of an assertion *)
@@ -44,8 +44,8 @@ let rec fv (context : context) (p : assertion) : FV.var_set =
   | Exist (x, _t, p) -> FVS.remove x (fv context p)
   | Dist ((a, _), mu) -> FVS.union (FV.fv_aexpr a) (FV.fv_distribution mu)
   | Sure (b, _i) -> FV.fv_bexpr b
-  | Conditioning (mu, x, p) ->
-      FVS.union (FV.fv_distribution mu) (FVS.remove x (fv context p))
+  | Conditioning { eta; v; p; exprs = _ } ->
+      FVS.union (FV.fv_distribution eta) (FVS.remove v (fv context p))
   | Relational bi -> FV.fv_indexed_bexpr bi
 
 (** Compute the set of indices of an assertion (syntactic approximation) *)
@@ -57,5 +57,5 @@ let rec indices (context : context) (p : assertion) : IDXS.t =
       List.map (indices context) ps |> List.fold_left IDXS.union IDXS.empty
   | Exist (_x, _t, p) -> indices context p
   | Dist ((_, i), _) | Sure (_, i) -> IDXS.singleton i
-  | Conditioning (_mu, _x, p) -> indices context p
+  | Conditioning { eta = _; _ } -> indices context p
   | Relational ib -> IDX.indices_indexed_bexpr ib

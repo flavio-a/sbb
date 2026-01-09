@@ -1,7 +1,7 @@
 (** This file contains rules for simplification of the goal *)
 
 open State
-open Solver_assertions
+open Solver_assertions_t
 open Assertions_utils
 
 type rule = context -> single_goal -> quantified_goal list * bool
@@ -101,7 +101,14 @@ let c_intro : rule =
       (* Apply the rule *)
       let fresh = fresh_name pq_fv in
       let put_cond (p : assertion) =
-        Conditioning (mu, fresh, p) |> assertion_of_assertion_tree
+        Conditioning
+          {
+            eta = mu;
+            v = fresh;
+            p;
+            exprs = raise (Failure "put the expression here");
+          }
+        |> assertion_of_assertion_tree
       in
       ( [ Goal { gamma = old_state.gamma; p = put_cond p; q = put_cond q } ],
         true )
@@ -115,8 +122,12 @@ let c_cons : rule =
   if Option.is_none (is_conditioning p) || Option.is_none (is_conditioning q)
   then untouched_output
   else
-    let mup, vp, p' = Option.get (is_conditioning p) in
-    let muq, vq, q' = Option.get (is_conditioning q) in
+    let { eta = mup; v = vp; p = p'; exprs = _exprsp } =
+      Option.get (is_conditioning p)
+    in
+    let { eta = muq; v = vq; p = q'; exprs = _exprsq } =
+      Option.get (is_conditioning q)
+    in
     if mup != muq then untouched_output
     else
       (* Apply the rule *)

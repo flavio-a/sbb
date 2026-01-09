@@ -47,4 +47,4 @@ let make_pspace =
   Fn.compose
     (Precise_assertions.Prob_space.probspace_of_precise_assertion ctx vars
        "test")
-    Solver.Solver_assertions.solver_of_syntax
+    Solver.Assertions_utils.solver_of_syntax

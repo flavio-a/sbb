@@ -64,7 +64,7 @@ let mu_star (ctx : Z3.context) (probspaces : prob_space list) (at : atom) :
 
 let rec probspace_of_precise_assertion (ctx : Z3.context)
     (vars : Types.variables_types) (qualifier : string)
-    (p : Solver.Solver_assertions.assertion) : resource =
+    (p : Solver.Solver_assertions_t.assertion) : resource =
   match p.p with
   | Pure b ->
       return

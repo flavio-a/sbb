@@ -1,6 +1,6 @@
 (** Description of the internal representation of the solver's state *)
 
-open Solver_assertions
+open Solver_assertions_t
 open Assertions.Types
 
 type context = variables_types * (identifier * assertion) list

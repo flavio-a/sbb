@@ -10,11 +10,11 @@ let () =
        parsed_file.q)
   |> Stdlib.print_endline;
   let context =
-    List.Assoc.map ~f:Solver.Solver_assertions.solver_of_syntax
+    List.Assoc.map ~f:Solver.Assertions_utils.solver_of_syntax
       parsed_file.assertion_definitions
   in
-  let p_solver = Solver.Solver_assertions.solver_of_syntax parsed_file.p in
-  let q_solver = Solver.Solver_assertions.solver_of_syntax parsed_file.q in
+  let p_solver = Solver.Assertions_utils.solver_of_syntax parsed_file.p in
+  let q_solver = Solver.Assertions_utils.solver_of_syntax parsed_file.q in
   let is_precise_p : bool = Solver.Properties.is_precise context p_solver in
   let is_precise_q : bool = Solver.Properties.is_precise context q_solver in
   if not (is_precise_p && is_precise_q) then Stdlib.print_endline "not precise"
