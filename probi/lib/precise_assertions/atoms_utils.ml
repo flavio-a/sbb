@@ -18,8 +18,10 @@ open Base
 let rec all_atoms_of (atoms_set : atoms_set) : atom list =
   match atoms_set with
   | FiniteS n -> List.init n ~f:(fun i -> Base i)
-  | PairS (as1, as2) ->
-      List.cartesian_product (all_atoms_of as1) (all_atoms_of as2)
+  | PairS (ds, as2) ->
+      List.cartesian_product
+        (Assertions.Utils.all_support ds)
+        (all_atoms_of as2)
       |> List.map ~f:(fun (at1, at2) -> Pair (at1, at2))
   | ListS [] -> [ List [] ]
   | ListS (atoms1 :: atoms_set') ->

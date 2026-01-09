@@ -36,7 +36,7 @@ let rec flatten_and_star (p : assertion) : assertion =
   | Relational _ -> p
 
 (** Guesses the support of a distribution given its type *)
-let support_of_distribution_type (tau : var_type) : Types.distribution_support =
+let support_of_distribution_type (tau : var_type) : distribution_support =
   match tau with
   | Distribution Boolean -> Boolean (true, true)
   | Distribution Integer -> Integer
@@ -44,8 +44,8 @@ let support_of_distribution_type (tau : var_type) : Types.distribution_support =
   | _ -> raise (Invalid_argument "Didn't this type check???")
 
 (** The support of a distribution *)
-let support_of_distribution (context : Types.variables_types)
-    (mu : distribution) : Types.distribution_support =
+let support_of_distribution (context : variables_types) (mu : distribution) :
+    distribution_support =
   match mu with
   | BernoulliF p -> Boolean (Float.( < ) p 1.0, Float.( > ) p 0.0)
   | BernoulliI _ -> Boolean (true, true)
@@ -53,3 +53,15 @@ let support_of_distribution (context : Types.variables_types)
   | Id x ->
       support_of_distribution_type
         (List.Assoc.find_exn ~equal:String.equal context x).var_type
+
+(** The list of all values in a distribution support. Throws if it's infinite *)
+let all_support (supp : distribution_support) : Program_states.value list =
+  match supp with
+  | Boolean (t, f) ->
+      [
+        Option.some_if t (Program_states.BooleanV true);
+        Option.some_if f (Program_states.BooleanV false);
+      ]
+      |> List.concat_map ~f:Option.to_list
+  | IntegerB is -> List.map is ~f:(fun v -> Program_states.IntegerV v)
+  | Integer | Real -> raise (Failure "can't enumerate support of an infinite-support distribution")

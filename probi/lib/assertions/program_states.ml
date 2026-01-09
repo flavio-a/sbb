@@ -1,7 +1,9 @@
 (* Description and utilities of SMT-solver states. *)
 
+open Base
+
 type value = BooleanV of bool | IntegerV of int | RealV of float
-[@@deriving eq]
+[@@deriving show { with_path = false }, eq, ord, sexp]
 
 
 (* let is_boolean (v : value) : bool =

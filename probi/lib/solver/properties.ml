@@ -19,7 +19,7 @@ let rec is_precise (context : context) (p : assertion) : bool =
   | Dist _ -> true
   | Sure _ -> true
   | Conditioning (_mu, _x, _p) -> false (* TODO: change *)
-  | Relational _ -> false (* TODO: check *)
+  | Relational _ -> false
 
 (** Check if an assertion is persistent (conservative approximation) *)
 let rec is_persistent (context : context) (p : assertion) : bool =

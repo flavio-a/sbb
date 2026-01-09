@@ -50,13 +50,13 @@ let%expect_test _ =
   |> print_hashtbl;
   [%expect
     {|
-    ((List [(Base 0); (Base 0); (Base 0)]), (List [(Base 0); (Base 1)]))
+    ((List [(Base 0); (Base 0); (Base 0)]), Null)
     ((List [(Base 0); (Base 0); (Base 1)]), (List [(Base 0); (Base 0)]))
-    ((List [(Base 0); (Base 1); (Base 0)]), (List [(Base 1); (Base 0)]))
+    ((List [(Base 0); (Base 1); (Base 0)]), Null)
     ((List [(Base 0); (Base 1); (Base 1)]), (List [(Base 1); (Base 1)]))
-    ((List [(Base 1); (Base 0); (Base 0)]), (List [(Base 0); (Base 0)]))
+    ((List [(Base 1); (Base 0); (Base 0)]), Null)
     ((List [(Base 1); (Base 0); (Base 1)]), (List [(Base 0); (Base 1)]))
-    ((List [(Base 1); (Base 1); (Base 0)]), (List [(Base 1); (Base 1)]))
+    ((List [(Base 1); (Base 1); (Base 0)]), Null)
     ((List [(Base 1); (Base 1); (Base 1)]), (List [(Base 1); (Base 0)]))
     |}]
 

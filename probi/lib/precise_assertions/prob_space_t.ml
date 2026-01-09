@@ -1,16 +1,18 @@
 (** Type of probability spaces *)
 
 open Sexplib.Std
+open Assertions.Program_states
 
-(* An atom is just an index or a sequence (pair or list) of atoms *)
-type atom = Base of int | Pair of atom * atom | List of atom list
+(** We represent atoms as either the special value Null (the only atom of
+    probability 0), an index or a compound of other atoms *)
+type atom = Null | Base of int | Pair of value * atom | List of atom list
 [@@deriving show { with_path = false }, eq, ord, sexp]
 
 (* An atoms_set describes how a valid atom looks like *)
 type atoms_set =
   (* A valid atom for (FiniteS n) is (Base j) for 0 <= j < n *)
   | FiniteS of int
-  | PairS of atoms_set * atoms_set
+  | PairS of Assertions.Types.distribution_support * atoms_set
   | ListS of atoms_set list
 [@@deriving eq]
 

@@ -53,15 +53,24 @@ let equal_expr_forall (ctx : Z3.context)
         | _ -> None)
     |> List.map ~f:(fun (v, s) -> Z3.Expr.mk_const_s ctx v s)
   in
-  Z3.Solver.add solver
+  Utils.is_sat solver
     [
       Z3.Quantifier.expr_of_quantifier
         (Z3.Quantifier.mk_forall_const ctx uvars
            (Z3.Boolean.mk_eq ctx e1 e2)
            None [] [] None None);
-    ];
-  Utils.is_sat solver
+    ]
 
+(** Checks whether the given symbolic expressions is 0 for every value of
+    universally quantified variables. *)
 let equal_0_expr_forall (ctx : Z3.context)
     (vars : Assertions.Types.variables_types) (e : Z3.Expr.expr) : bool =
   equal_expr_forall ctx vars e (z3_0f ctx)
+
+(** Checks if p => q is valid (for p, q expressions).
+
+    Validity is checked by unsatisfiability of the negation. *)
+let check_imply_valid (ctx : Z3.context) (solver : Z3.Solver.solver)
+    (p : Z3.Expr.expr) (q : Z3.Expr.expr) : bool =
+  Utils.is_unsat solver
+    [ Z3.Boolean.mk_not ctx (Z3.Boolean.mk_implies ctx p q) ]

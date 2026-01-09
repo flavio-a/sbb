@@ -20,7 +20,11 @@ open Smtencoding.Symbolic_probabilities
 open Base
 open Base.Option.Let_syntax
 
-let mu_pure (p : Z3.Expr.expr) (at : atom) : Z3.Expr.expr =
+let mu_null_wrapper (ctx : Z3.context) (mu : prob_measure) (at : atom) :
+    Z3.Expr.expr =
+  if equal_atom at Null then z3_0f ctx else mu at
+
+let mu_pure (_ctx : Z3.context) (p : Z3.Expr.expr) (at : atom) : Z3.Expr.expr =
   if equal_atom at (Base 0) then p else raise invalid_atom
 
 let mu_dist (ctx : Z3.context) (vars : Types.variables_types)
@@ -55,8 +59,7 @@ let mu_star (ctx : Z3.context) (probspaces : prob_space list) (at : atom) :
       if List.length ats <> List.length probspaces then raise invalid_atom
       else
         List.map2_exn ~f:(fun at ps -> ps.mu at) ats probspaces
-        |> Z3.Arithmetic.mk_mul ctx
-        |> z3_simplify_expr
+        |> Z3.Arithmetic.mk_mul ctx |> z3_simplify_expr
   | _ -> raise invalid_atom
 
 let rec probspace_of_precise_assertion (ctx : Z3.context)
@@ -67,17 +70,20 @@ let rec probspace_of_precise_assertion (ctx : Z3.context)
       return
         {
           salg = sigmaalg_of_pure vars b;
-          mu = mu_pure (raise (Failure "Not implemented"));
+          mu =
+            mu_pure ctx (raise (Failure "Not implemented"))
+            |> mu_null_wrapper ctx;
         }
   | Dist (ai, mu) -> (
       let salg = sigmaalg_of_dist vars ai mu in
       match salg.atoms with
-      | FiniteS _ -> return { salg; mu = mu_dist ctx vars ai mu }
+      | FiniteS _ ->
+          return { salg; mu = mu_dist ctx vars ai mu |> mu_null_wrapper ctx }
       | _ ->
           raise (Match_failure ("This shouldn't happen: prob_space.ml", 64, 8)))
   | Sure (b, i) ->
       let salg = sigmaalg_of_sure b i in
-      return { salg; mu = mu_sure ctx }
+      return { salg; mu = mu_sure ctx |> mu_null_wrapper ctx }
   | Star ps -> (
       match
         ps
@@ -94,7 +100,7 @@ let rec probspace_of_precise_assertion (ctx : Z3.context)
                   probspaces
                   |> List.map ~f:(fun ps -> ps.salg)
                   |> sigmaalg_of_star;
-                mu = mu_star ctx probspaces;
+                mu = mu_star ctx probspaces |> mu_null_wrapper ctx;
               }
           else None)
   | Conditioning _ -> raise (Invalid_argument "Conditioning not supported")

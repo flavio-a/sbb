@@ -36,7 +36,7 @@ let are_independent (ctx : Z3.context) (vars : Assertions.Types.variables_types)
   let st = Z3.Expr.mk_const_s ctx "st" state_sort in
   let rec go (prob_spaces : prob_space list) : bool =
     match prob_spaces with
-    | [] -> Smtencoding.Utils.is_sat solver
+    | [] -> Smtencoding.Utils.is_sat solver []
     | prob_space :: prob_spaces' ->
         all_atoms_of prob_space.salg.atoms
         |> List.for_all ~f:(fun at ->
