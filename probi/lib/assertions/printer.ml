@@ -1,15 +1,16 @@
 (* Printing functions for Ast *)
 open Syntax
+open Base
 
 let rec string_of_aexpr_indexed (context : Types.variables_types) (a : aexpr)
     (i : int) : string =
   match a with
   | Id id ->
-      if Utils.is_program_variable context id then Format.sprintf "%s<%n>" id i
+      if Utils.is_program_variable context id then Printf.sprintf "%s<%n>" id i
       else id
-  | Val n -> string_of_int n
+  | Val n -> Int.to_string n
   | Binop (op, a1, a2) ->
-      Format.sprintf "%s %s %s"
+      Printf.sprintf "%s %s %s"
         (string_of_aexpr_indexed context a1 i)
         (show_aexpr_bin_op op)
         (string_of_aexpr_indexed context a2 i)
@@ -18,7 +19,7 @@ let rec string_of_bexpr_indexed (context : Types.variables_types) (b : bexpr)
     (i : int) : string =
   match b with
   | Comparison (op, a1, a2) ->
-      Format.sprintf "%s %s %s"
+      Printf.sprintf "%s %s %s"
         (string_of_aexpr_indexed context a1 i)
         (show_aexpr_comp_op op)
         (string_of_aexpr_indexed context a2 i)
@@ -39,7 +40,7 @@ let rec string_of_indexed_bexpr (context : Types.variables_types)
     (bi : indexed_bexpr) : string =
   match bi with
   | Comparison (op, a1, a2) ->
-      Format.sprintf "%s %s %s"
+      Printf.sprintf "%s %s %s"
         (string_of_indexed_aexpr context a1)
         (show_aexpr_comp_op op)
         (string_of_indexed_aexpr context a2)
@@ -59,19 +60,20 @@ let rec string_of_assertion (context : Types.variables_types) (p : assertion) :
   | Pure b -> "[" ^ show_bexpr b ^ "]"
   | And ps ->
       "("
-      ^ String.concat " ∧ " (List.map (string_of_assertion context) ps)
+      ^ String.concat ~sep:" ∧ " (List.map ~f:(string_of_assertion context) ps)
       ^ ")"
-  | Star ps -> String.concat " * " (List.map (string_of_assertion context) ps)
+  | Star ps ->
+      String.concat ~sep:" * " (List.map ~f:(string_of_assertion context) ps)
   | Exist (x, t, p) ->
-      Format.sprintf "∃ %s : %s . (%s)" x (show_var_type t)
+      Printf.sprintf "∃ %s : %s . (%s)" x (show_var_type t)
         (string_of_assertion context p)
   | Dist (ei, mu) ->
-      Format.sprintf "%s ~ %s"
+      Printf.sprintf "%s ~ %s"
         (string_of_indexed_aexpr context ei)
         (show_distribution mu)
-  | Sure (b, i) -> Format.sprintf "|%s|" (string_of_bexpr_indexed context b i)
+  | Sure (b, i) -> Printf.sprintf "|%s|" (string_of_bexpr_indexed context b i)
   | Conditioning (mu, v, p) ->
-      Format.sprintf "C %s -> %s . (%s)" (show_distribution mu) v
+      Printf.sprintf "C %s -> %s . (%s)" (show_distribution mu) v
         (string_of_assertion context p)
   | Relational bi ->
-      Format.sprintf "|_ %s _|" (string_of_indexed_bexpr context bi)
+      Printf.sprintf "|_ %s _|" (string_of_indexed_bexpr context bi)

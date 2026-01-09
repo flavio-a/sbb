@@ -1,6 +1,6 @@
 (** Description of the internal representation of the solver's state *)
 
-type identifier = Assertions.Syntax.identifier [@@deriving eq, show]
+type identifier = Assertions.Syntax.identifier [@@deriving eq]
 
 (* Expressions |E<i> = v| that partitions a conditioning. We only store the E<i>
    (v must be the conditioning variable) *)
