@@ -32,6 +32,7 @@ let encode_aexpr (ctx : Z3.context) (accessors : accessors_association)
               (Z3.Arithmetic.mk_mul ctx [ e1; e2 ], t1)
           | Times, Z3enums.BOOL_SORT -> (Z3.Boolean.mk_and ctx [ e1; e2 ], t1)
           | Xor, Z3enums.BOOL_SORT -> (Z3.Boolean.mk_xor ctx e1 e2, t1)
+          | Mod, Z3enums.INT_SORT -> (Z3.Arithmetic.Integer.mk_mod ctx e1 e2, t1)
           | _ -> raise (Invalid_argument "Invalid type of operands"))
   in
   go

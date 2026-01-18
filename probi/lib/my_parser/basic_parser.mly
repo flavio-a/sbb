@@ -1,7 +1,7 @@
 %token <int> INT
 %token <float> PROB
 %token <string> IDENTIFIER
-%token PLUS MINUS TIMES XOR
+%token PLUS MINUS TIMES XOR MOD
 %token EQUAL NOTEQUAL
 %token LANGLE "<"
 %token RANGLE ">"
@@ -79,6 +79,8 @@ aexpr:
     { Syntax.Binop (Syntax.Times, a1, a2) }
   | a1 = aexpr XOR a2 = aexpr
     { Syntax.Binop (Syntax.Xor, a1, a2) }
+  | a1 = aexpr MOD a2 = aexpr
+    { Syntax.Binop (Syntax.Mod, a1, a2) }
 
 bexpr:
   | LPAREN e = bexpr RPAREN

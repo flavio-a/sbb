@@ -24,12 +24,13 @@ rule next_token = parse
   | '-'                                   { MINUS }
   | '*'                                   { TIMES }
   | '^'                                   { XOR }
+  | '%'                                   { MOD }
   (* | '/'                                   { Parser.DIV } *)
 
   | "<-"                                  { TAKES }
   | "->"                                  { PUTS }
   | ":="                                  { DEFINED }
-  | "%"                                   { SECTIONEND }
+  (* | "%"                                   { SECTIONEND } *)
   | "@universal"                          { VAR_UNIVERSAL }
 
   | '='                                   { EQUAL }

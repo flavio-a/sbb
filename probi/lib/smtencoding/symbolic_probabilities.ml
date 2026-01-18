@@ -43,6 +43,7 @@ let equal_expr_forall (ctx : Z3.context)
     (e2 : Z3.Expr.expr) : bool =
   (* This may be terrible performance idk *)
   let solver = Z3.Solver.mk_solver ctx None in
+  let e1_e2_eq = Z3.Boolean.mk_eq ctx e1 e2 in
   let uvars =
     vars
     |> List.filter_map ~f:(fun (v, v_type) ->
@@ -53,13 +54,13 @@ let equal_expr_forall (ctx : Z3.context)
         | _ -> None)
     |> List.map ~f:(fun (v, s) -> Z3.Expr.mk_const_s ctx v s)
   in
-  Utils.is_sat solver
-    [
-      Z3.Quantifier.expr_of_quantifier
-        (Z3.Quantifier.mk_forall_const ctx uvars
-           (Z3.Boolean.mk_eq ctx e1 e2)
-           None [] [] None None);
-    ]
+  if List.is_empty uvars then Utils.is_sat solver [ e1_e2_eq ]
+  else
+    Utils.is_sat solver
+      [
+        Z3.Quantifier.expr_of_quantifier
+          (Z3.Quantifier.mk_forall_const ctx uvars e1_e2_eq None [] [] None None);
+      ]
 
 (** Checks whether the given symbolic expressions is 0 for every value of
     universally quantified variables. *)

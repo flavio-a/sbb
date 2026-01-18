@@ -38,7 +38,8 @@ let typecheck_operation (op : aexpr_bin_op) (t1 : basic_var_type)
   | Plus -> check_binop [ Integer; Real; Boolean ] "sum" t1 t2
   | Minus -> check_binop [ Integer; Real ] "subtract" t1 t2
   | Times -> check_binop [ Integer; Real; Boolean ] "multiply" t1 t2
-  | Xor -> check_binop [ Boolean ] "multiply" t1 t2
+  | Xor -> check_binop [ Boolean ] "xor" t1 t2
+  | Mod -> check_binop [ Integer ] "modulus" t1 t2
 
 (** Check that an arithmetic expression is correctly defined given some variable
     typings. *)

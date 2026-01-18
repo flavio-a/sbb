@@ -9,6 +9,7 @@ type aexpr_bin_op =
   | Minus [@printer fun fmt () -> fprintf fmt "-"]
   | Times [@printer fun fmt () -> fprintf fmt "*"]
   | Xor [@printer fun fmt () -> fprintf fmt "⊕"]
+  | Mod [@printer fun fmt () -> fprintf fmt "%%"]
 [@@deriving eq, show { with_path = false }]
 
 (* Arithmetic expressions *)

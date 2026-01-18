@@ -4,7 +4,7 @@ type identifier = string [@@deriving eq, show]
 (** Identifiers *)
 
 (** Binary operators between arithmetic expressions *)
-type aexpr_bin_op = Plus | Minus | Times | Xor [@@deriving eq, show]
+type aexpr_bin_op = Plus | Minus | Times | Xor | Mod [@@deriving eq, show]
 
 (** Arithmetic expressions *)
 type aexpr =

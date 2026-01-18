@@ -1,6 +1,6 @@
 %token COMMENT
 %token DEFINED ":="
-%token SECTIONEND "%"
+// %token SECTIONEND "%"
 %token ENTAILS "|-"
 %token VAR_UNIVERSAL "@universal"
 
@@ -29,9 +29,9 @@ eol:
     {}
 
 separator:
-  | SECTIONEND eol
+  | MOD eol
     {}
-  | SECTIONEND eol comment
+  | MOD eol comment
     {}
 
 var_annotation:
