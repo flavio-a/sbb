@@ -11,6 +11,7 @@
 open Base
 open Assertions.Types
 open Assertions.Syntax
+open Assertions.Program_states
 open Prob_space_t
 
 val add_state_constraints :
@@ -32,3 +33,6 @@ val sigmaalg_of_dist :
 
 val sigmaalg_of_sure : bexpr -> int -> sigma_alg
 val sigmaalg_of_star : sigma_alg list -> sigma_alg
+
+val sigmaalg_of_cond :
+  distribution -> (value, sigma_alg) List.Assoc.t -> sigma_alg

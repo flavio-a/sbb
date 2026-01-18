@@ -2,6 +2,7 @@
 
 open Sexplib.Std
 open Assertions.Program_states
+open Assertions.Types
 
 (** We represent atoms as either the special value Null (the only atom of
     probability 0), an index or a compound of other atoms *)
@@ -12,9 +13,8 @@ type atom = Null | Base of int | Pair of value * atom | List of atom list
 type atoms_set =
   (* A valid atom for (FiniteS n) is (Base j) for 0 <= j < n *)
   | FiniteS of int
-  | PairS of Assertions.Types.distribution_support * atoms_set
+  | PairS of finite_distribution_support * (value, atoms_set) Base.List.Assoc.t
   | ListS of atoms_set list
-[@@deriving eq]
 
 (* A σ-algebra is described by the set of atoms and a function from states to atoms *)
 type sigma_alg = {

@@ -127,3 +127,7 @@ let rec solver_of_syntax (p : Assertions.Syntax.assertion) : assertion =
             }
       | Relational ib -> Relational ib);
   }
+
+let instantiate_var_in_p (_p : assertion) (_x : identifier)
+    (_v : Assertions.Program_states.value) : assertion =
+  raise (Failure "Not implemented")

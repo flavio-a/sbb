@@ -1,5 +1,6 @@
 open Assertions.Types
 open Assertions.Syntax
+open Assertions.Program_states
 open Prob_space_t
 open Atoms_utils
 open Base
@@ -17,7 +18,7 @@ let sigmaalg_of_pure (_vars : variables_types) (_b : bexpr) : sigma_alg =
       (fun _ctx _accessors _st _at -> raise (Failure "Not implemented"));
   }
 
-let sigmaalg_of_dist (vars : variables_types) ((a, i) : indexed_aexpr)
+let sigmaalg_of_dist (_vars : variables_types) ((a, i) : indexed_aexpr)
     (mu : distribution) : sigma_alg =
   if i <> 1 then raise (Invalid_argument "Relational stuff not supported")
   else
@@ -25,7 +26,7 @@ let sigmaalg_of_dist (vars : variables_types) ((a, i) : indexed_aexpr)
       Smtencoding.Encode_expr.encode_aexpr ctx accessors st a
       |> fst |> Z3.Boolean.mk_eq ctx e
     in
-    match Assertions.Utils.support_of_distribution vars mu with
+    match Assertions.Utils.support_of_finite_distribution mu with
     | Boolean _ ->
         {
           atoms = FiniteS 2;
@@ -34,7 +35,7 @@ let sigmaalg_of_dist (vars : variables_types) ((a, i) : indexed_aexpr)
               match_atom_bool (fun b ->
                   make_a_equal ctx accessors st (Z3.Boolean.mk_val ctx b)));
         }
-    | IntegerB vs ->
+    | IntegerF vs ->
         let cardinality = List.length vs + 1 in
         {
           atoms = FiniteS cardinality;
@@ -47,7 +48,6 @@ let sigmaalg_of_dist (vars : variables_types) ((a, i) : indexed_aexpr)
                        | Some v -> v
                        | None -> cardinality - 1))));
         }
-    | Integer | Real -> raise (Invalid_argument "Infinite support distribution")
 
 let sigmaalg_of_sure (b : bexpr) (i : int) : sigma_alg =
   if i <> 1 then raise (Invalid_argument "Relational stuff not supported")
@@ -76,4 +76,19 @@ let sigmaalg_of_star (sigma_algs : sigma_alg list) : sigma_alg =
                    salgi.make_state_in_atom ctx accessort st ai)
                  sigma_algs
             |> Z3.Boolean.mk_and ctx));
+  }
+
+(* The associative list of sigma algebras should match the support of eta *)
+let sigmaalg_of_cond (eta : Assertions.Syntax.distribution)
+    (sigma_algs_p : (value, sigma_alg) List.Assoc.t) : sigma_alg =
+  {
+    atoms =
+      PairS
+        ( Assertions.Utils.support_of_finite_distribution eta,
+          List.Assoc.map sigma_algs_p ~f:(fun sa -> sa.atoms) );
+    make_state_in_atom =
+      (fun ctx accessors st ->
+        match_atom_pair (fun v at ->
+            (List.Assoc.find_exn sigma_algs_p v ~equal:equal_value)
+              .make_state_in_atom ctx accessors st at));
   }

@@ -21,11 +21,17 @@ type assertion_definitions = (Syntax.identifier * Syntax.assertion) list
 (** Explanation:
     - for Boolean, first is whether true is in the support, second is whether
       false is
-    - for IntegerB, the list contains all integers in the support
-    - Integer and Real represents unknown Integer/Real supports *)
-type distribution_support =
+    - for IntegerB, the list contains all integers in the support *)
+type finite_distribution_support =
   | Boolean of (bool * bool)
-  | IntegerB of int list
-  | Integer
-  | Real
+  | IntegerF of int list
+[@@deriving eq]
+
+type infinite_distribution_support =
+  | IntegerI | RealI
+[@@deriving eq]
+
+type distribution_support =
+  | Finite of finite_distribution_support
+  | Infinite of infinite_distribution_support
 [@@deriving eq]

@@ -2,6 +2,7 @@
 
 (* open Base.Sequence *)
 (* open Generator *)
+open Assertions.Program_states
 open Prob_space_t
 
 module AtomHelpers = struct
@@ -19,10 +20,10 @@ let rec all_atoms_of (atoms_set : atoms_set) : atom list =
   match atoms_set with
   | FiniteS n -> List.init n ~f:(fun i -> Base i)
   | PairS (ds, as2) ->
-      List.cartesian_product
-        (Assertions.Utils.all_support ds)
-        (all_atoms_of as2)
-      |> List.map ~f:(fun (at1, at2) -> Pair (at1, at2))
+      List.bind (Assertions.Utils.all_support ds) ~f:(fun v ->
+          List.Assoc.find_exn as2 v ~equal:equal_value
+          |> all_atoms_of
+          |> List.map ~f:(fun at -> Pair (v, at)))
   | ListS [] -> [ List [] ]
   | ListS (atoms1 :: atoms_set') ->
       List.concat_map (all_atoms_of atoms1) ~f:(fun at ->
@@ -47,3 +48,8 @@ let match_atom_finite (n : int) (f : int -> 'a) (at : atom) : 'a =
     Raise if the atom is invalid *)
 let match_atom_list (f : atom list -> 'a) (at : atom) : 'a =
   match at with List ats -> f ats | _ -> raise invalid_atom
+
+(** Matches an atom to be a pair of value, atom and apply f on the resulting
+    pair. Raise if the atom is invalid *)
+let match_atom_pair (f : value -> atom -> 'a) (at : atom) : 'a =
+  match at with Pair (v, at) -> f v at | _ -> raise invalid_atom

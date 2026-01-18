@@ -38,24 +38,33 @@ let rec flatten_and_star (p : assertion) : assertion =
 (** Guesses the support of a distribution given its type *)
 let support_of_distribution_type (tau : var_type) : distribution_support =
   match tau with
-  | Distribution Boolean -> Boolean (true, true)
-  | Distribution Integer -> Integer
-  | Distribution Real -> Real
+  | Distribution Boolean -> Finite (Boolean (true, true))
+  | Distribution Integer -> Infinite IntegerI
+  | Distribution Real -> Infinite RealI
   | _ -> raise (Invalid_argument "Didn't this type check???")
 
 (** The support of a distribution *)
 let support_of_distribution (context : variables_types) (mu : distribution) :
     distribution_support =
   match mu with
-  | BernoulliF p -> Boolean (Float.( < ) p 1.0, Float.( > ) p 0.0)
-  | BernoulliI _ -> Boolean (true, true)
-  | Uniform n -> IntegerB (List.init n ~f:(fun x -> x))
+  | BernoulliF p -> Finite (Boolean (Float.( < ) p 1.0, Float.( > ) p 0.0))
+  | BernoulliI _ -> Finite (Boolean (true, true))
+  | Uniform n -> Finite (IntegerF (List.init n ~f:(fun x -> x)))
   | Id x ->
       support_of_distribution_type
         (List.Assoc.find_exn ~equal:String.equal context x).var_type
 
-(** The list of all values in a distribution support. Throws if it's infinite *)
-let all_support (supp : distribution_support) : Program_states.value list =
+(** The support of a distribution that is known to be finite *)
+let support_of_finite_distribution (mu : distribution) :
+    finite_distribution_support =
+  match mu with
+  | BernoulliF p -> Boolean (Float.( < ) p 1.0, Float.( > ) p 0.0)
+  | BernoulliI _ -> Boolean (true, true)
+  | Uniform n -> IntegerF (List.init n ~f:(fun x -> x))
+  | Id _ -> raise (Failure "Identifier distribution can't be (known) finite support")
+
+(** The list of all values in a finite distribution support *)
+let all_support (supp : finite_distribution_support) : Program_states.value list =
   match supp with
   | Boolean (t, f) ->
       [
@@ -63,5 +72,4 @@ let all_support (supp : distribution_support) : Program_states.value list =
         Option.some_if f (Program_states.BooleanV false);
       ]
       |> List.concat_map ~f:Option.to_list
-  | IntegerB is -> List.map is ~f:(fun v -> Program_states.IntegerV v)
-  | Integer | Real -> raise (Failure "can't enumerate support of an infinite-support distribution")
+  | IntegerF is -> List.map is ~f:(fun v -> Program_states.IntegerV v)
