@@ -15,7 +15,7 @@ let%expect_test _ =
   Star
     [
       Id "P";
-      Pure (Comparison (NotEqual, Val 0, Id "c"));
+      Pure (Comparison (NotEqual, ValI 0, Id "c"));
       And
         [
           Dist ((Id "k", 1), BernoulliF 0.5);
@@ -35,7 +35,7 @@ let%expect_test _ =
         "v",
         Star
           [
-            Pure (Comparison (NotEqual, Val 0, Id "c"));
+            Pure (Comparison (NotEqual, ValI 0, Id "c"));
             Sure (Comparison (Equal, Id "c", Binop (Xor, Id "k", Id "v")), 1);
             And
               [

@@ -38,3 +38,16 @@ let%expect_test _ =
 let%expect_test _ =
   print_le_wrapped (Star [ mber; cflip ]) (Star [ kflip; mber; csure ]);
   [%expect {| true |}]
+
+(* (k<1> ~ flip) * (m<1> ~ Ber(p)) * |(c = k ^ m)<1>|
+    ⊣⊢
+   C flip -> mv . (k<1> ~ flip) * |(m = mv)<1>| * |(c = k ^ m)<1>|   *)
+let%expect_test _ =
+  let p : Assertions.Syntax.assertion = Star [ kflip; mber; csure ] in
+  let q : Assertions.Syntax.assertion =
+    Conditioning (BernoulliI "p", "mv", Star [ kflip; mvequal; csure ])
+  in
+  print_le_wrapped p q;
+  print " ";
+  print_le_wrapped q p;
+  [%expect {| true true |}]

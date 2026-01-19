@@ -18,7 +18,12 @@ let rec is_precise (context : context) (p : assertion) : bool =
   | Exist _ -> false
   | Dist _ -> true
   | Sure _ -> true
-  | Conditioning _ -> false (* TODO: change *)
+  | Conditioning { exprs; eta; _ } ->
+      (match eta with
+        | Id _ -> false
+        | BernoulliF _ | BernoulliI _ | Uniform _ -> true)
+      && not (List.is_empty exprs)
+      (* TODO check that p is precise *)
   | Relational _ -> false
 
 (** Check if an assertion is persistent (conservative approximation) *)

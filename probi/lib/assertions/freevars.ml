@@ -10,7 +10,7 @@ open VarSet
 let rec fv_aexpr (a : aexpr) : var_set =
   match a with
   | Id x -> singleton x
-  | Val _ -> empty
+  | ValI _ | ValB _ | ValR _ -> empty
   | Binop (_, a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
 
 let rec fv_bexpr (b : bexpr) : var_set =

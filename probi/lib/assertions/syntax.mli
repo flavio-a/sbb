@@ -9,7 +9,9 @@ type aexpr_bin_op = Plus | Minus | Times | Xor | Mod [@@deriving eq, show]
 (** Arithmetic expressions *)
 type aexpr =
   | Id of identifier
-  | Val of int
+  | ValI of int
+  | ValB of bool
+  | ValR of float
   | Binop of aexpr_bin_op * aexpr * aexpr
 [@@deriving eq, show]
 

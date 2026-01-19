@@ -82,3 +82,27 @@ let%expect_test _ =
 let%expect_test _ =
   make_pspace (Star [ kflip; mflip; kmequal ]) |> print_pspace;
   [%expect {| invalid resource |}]
+
+(* C flip -> mv . (k<1> ~ flip) * |(m = mv)<1>| * |(c = k ^ m)<1>| *)
+let%expect_test _ =
+  Conditioning (BernoulliI "p", "mv", Star [ kflip; mvequal; csure ])
+  |> make_pspace |> print_pspace;
+  [%expect
+    {|
+    mu(Pair ((BooleanV true), (List [(Base 0); (Base 0); (Base 0)]))) = 0.0
+    mu(Pair ((BooleanV true), (List [(Base 0); (Base 0); (Base 1)]))) = 0.0
+    mu(Pair ((BooleanV true), (List [(Base 0); (Base 1); (Base 0)]))) = 0.0
+    mu(Pair ((BooleanV true), (List [(Base 0); (Base 1); (Base 1)]))) = (* (/ 1.0 2.0) p)
+    mu(Pair ((BooleanV true), (List [(Base 1); (Base 0); (Base 0)]))) = 0.0
+    mu(Pair ((BooleanV true), (List [(Base 1); (Base 0); (Base 1)]))) = 0.0
+    mu(Pair ((BooleanV true), (List [(Base 1); (Base 1); (Base 0)]))) = 0.0
+    mu(Pair ((BooleanV true), (List [(Base 1); (Base 1); (Base 1)]))) = (* (/ 1.0 2.0) p)
+    mu(Pair ((BooleanV false), (List [(Base 0); (Base 0); (Base 0)]))) = 0.0
+    mu(Pair ((BooleanV false), (List [(Base 0); (Base 0); (Base 1)]))) = 0.0
+    mu(Pair ((BooleanV false), (List [(Base 0); (Base 1); (Base 0)]))) = 0.0
+    mu(Pair ((BooleanV false), (List [(Base 0); (Base 1); (Base 1)]))) = (+ (/ 1.0 2.0) (* (- (/ 1.0 2.0)) p))
+    mu(Pair ((BooleanV false), (List [(Base 1); (Base 0); (Base 0)]))) = 0.0
+    mu(Pair ((BooleanV false), (List [(Base 1); (Base 0); (Base 1)]))) = 0.0
+    mu(Pair ((BooleanV false), (List [(Base 1); (Base 1); (Base 0)]))) = 0.0
+    mu(Pair ((BooleanV false), (List [(Base 1); (Base 1); (Base 1)]))) = (+ (/ 1.0 2.0) (* (- (/ 1.0 2.0)) p))
+    |}]

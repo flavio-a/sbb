@@ -2,6 +2,7 @@
 
 open Solver_assertions_t
 module Syntax = Assertions.Syntax
+open Base
 
 val is_star : assertion -> assertion list option
 val is_and : assertion -> assertion list option
@@ -35,7 +36,12 @@ val rename_variable : identifier -> identifier -> assertion -> assertion
     p. *)
 
 val instantiate_var_in_p :
-  assertion -> identifier -> Assertions.Program_states.value -> assertion
+  Assertions.Types.variables_types ->
+  Assertions.Types.basic_var_type ->
+  assertion ->
+  identifier ->
+  Assertions.Program_states.value ->
+  assertion Or_error.t
 (** Instantiate a variable in assertion p with a value.
 
     Does not go through named assertions (see docs of rename_variable) *)

@@ -112,18 +112,20 @@ let rec probspace_of_precise_assertion (ctx : Z3.context)
         else
           Utils.all_support (Utils.support_of_finite_distribution eta)
           |> List.map ~f:(fun v ->
-              Solver.Assertions_utils.instantiate_var_in_p p v_name v
-              |> rec_call "C"
-              >>= fun ps -> return (v, ps))
+              Solver.Assertions_utils.instantiate_var_in_p vars
+                (Utils.output_type_of_distribution vars eta)
+                p v_name v
+              |> Or_error.ok_exn |> rec_call "C"
+              >>| fun ps -> (v, ps))
           |> Option.all
-          >>= fun all_prob_spaces ->
+          >>| fun all_prob_spaces ->
           let salg =
             sigmaalg_of_cond eta
               (List.Assoc.map all_prob_spaces ~f:(fun ps -> ps.salg))
           in
-          return { salg; mu = mu_cond ctx vars eta all_prob_spaces }
+          { salg; mu = mu_cond ctx vars eta all_prob_spaces }
     | Relational _ -> raise (Invalid_argument "Relational not supported")
     | Id _ -> raise (Invalid_argument "formulae identifiers unsupported")
     | And _ -> raise (Invalid_argument "And is not precise")
     | Exist _ -> raise (Invalid_argument "Exist is not precise"))
-  >>= fun { salg; mu } -> return { salg; mu = mu_null_wrapper ctx mu }
+  >>| fun { salg; mu } -> { salg; mu = mu_null_wrapper ctx mu }

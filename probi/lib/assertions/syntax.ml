@@ -15,7 +15,9 @@ type aexpr_bin_op =
 (* Arithmetic expressions *)
 type aexpr =
   | Id of identifier [@printer fun fmt id -> fprintf fmt "%s" id]
-  | Val of int [@printer fun fmt n -> fprintf fmt "%d" n]
+  | ValI of int [@printer fun fmt n -> fprintf fmt "%d" n]
+  | ValB of bool [@printer fun fmt b -> fprintf fmt "%b" b]
+  | ValR of float [@printer fun fmt v -> fprintf fmt "%.2f" v]
   | Binop of aexpr_bin_op * aexpr * aexpr
       [@printer
         fun fmt (op, a1, a2) ->

@@ -13,9 +13,13 @@ let encode_aexpr (ctx : Z3.context) (accessors : accessors_association)
     | Id x ->
         let acc_x = Base.Hashtbl.find_exn accessors x in
         (Z3.FuncDecl.apply acc_x [ st ], Z3.FuncDecl.get_range acc_x)
-    | Val v ->
+    | ValI v ->
         ( Z3.Arithmetic.Integer.mk_numeral_i ctx v,
           Z3.Arithmetic.Integer.mk_sort ctx )
+    | ValB b -> (Utils.mk_bool_const ctx b, Z3.Boolean.mk_sort ctx)
+    | ValR v ->
+        ( Z3.Arithmetic.Real.mk_numeral_s ctx (Float.to_string v),
+          Z3.Arithmetic.Real.mk_sort ctx )
     | Binop (op, a1, a2) -> (
         let e1, t1 = go a1 in
         let e2, t2 = go a2 in

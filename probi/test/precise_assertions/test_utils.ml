@@ -41,6 +41,9 @@ let cber6 : assertion = Dist ((Id "c", 1), BernoulliF 0.6)
 (** |(k = m)<1>| *)
 let kmequal : assertion = Sure (Comparison (Equal, Id "k", Id "m"), 1)
 
+(** |(m = mv)<1>| *)
+let mvequal : assertion = Sure (Comparison (Equal, Id "m", Id "mv"), 1)
+
 let print = Stdio.print_string
 
 let make_pspace =

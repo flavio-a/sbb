@@ -26,22 +26,33 @@ open Option.Let_syntax
 
 (* Returns a map from atoms of p2 to atoms of p1 corresponding to inclusion,
    ignoring atoms with prob 0. If any atom of p2 with prob > 0 is not included
-   in an atom of p1, returns None *)
+   in an atom of p1 with prob > 0, returns None *)
 let get_inclusion_map (ctx : Z3.context)
     (vars : Assertions.Types.variables_types) (p1 : prob_space)
-    (p2 : prob_space) : (atom * atom) list option =
+    (p2 : prob_space) : (atom, atom) List.Assoc.t option =
   let solver = Z3.Solver.mk_solver ctx None in
   let state_sort = Smtencoding.Program_states.make_state_sort ctx vars in
   let accessors = Smtencoding.Program_states.get_accessors state_sort in
   let st = Z3.Expr.mk_const_s ctx "st" state_sort in
-  let target_atoms = all_atoms_of p1.salg.atoms in
+  (* We only keep atoms of p1 with prob > 0. This is sound because all of them
+     should be unified in Null anyway. If an atom at2 of p2 should be included
+     in an atom at1 of prob 0, then it must have prob 0 itself, so it gets
+     mapped to Null anyway. Therefore, if the atom at2 has prob > 0 and would
+     be mapped in an atom of prob 0, it doesn't find a match and returns None.
+    *)
+  let target_atoms =
+    all_atoms_of p1.salg.atoms
+    |> List.filter ~f:(fun at1 ->
+        not (Symbolic_probabilities.equal_0_expr_forall ctx vars (p1.mu at1)))
+  in
   let get_containing_atom (at2 : atom) : atom option =
     (* First we check if at2 has prob 0. In that case, just map it to Null *)
     if Symbolic_probabilities.equal_0_expr_forall ctx vars (p2.mu at2) then
       Option.Some Null
     else
-      (* To get the containing atom, it inspects all the atoms a1 ∈ F1 and asks
-       the SMT-solver if the implication st ∈ a2 => st ∈ a1 is valid. *)
+      (* To get the containing atom, it inspects all the atoms a1 ∈ F1 with
+         probability > 0 and asks the SMT-solver if the implication
+         st ∈ a2 => st ∈ a1 is valid. *)
       let st_in_at2 = p2.salg.make_state_in_atom ctx accessors st at2 in
       List.find target_atoms ~f:(fun at1 ->
           let st_in_at1 = p1.salg.make_state_in_atom ctx accessors st at1 in
@@ -49,7 +60,7 @@ let get_inclusion_map (ctx : Z3.context)
             st_in_at1)
   in
   let pair_with_containing_atom (at2 : atom) : (atom * atom) option =
-    get_containing_atom at2 >>= fun at1 -> return (at2, at1)
+    get_containing_atom at2 >>| fun at1 -> (at2, at1)
   in
   let source_atoms = all_atoms_of p2.salg.atoms in
   source_atoms |> List.map ~f:pair_with_containing_atom |> Option.all

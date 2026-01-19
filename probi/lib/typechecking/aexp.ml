@@ -47,7 +47,9 @@ let rec typecheck (var_types : variables_types) (a : aexpr) :
     basic_var_type Or_error.t =
   match a with
   | Id x -> get_var_type var_types x
-  | Val _ -> Ok Integer
+  | ValI _ -> Ok Integer
+  | ValB _ -> Ok Boolean
+  | ValR _ -> Ok Real
   | Binop (op, a1, a2) ->
       typecheck var_types a1 >>= fun t1 ->
       typecheck var_types a2 >>= fun t2 -> typecheck_operation op t1 t2

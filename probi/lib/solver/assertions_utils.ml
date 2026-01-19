@@ -4,6 +4,7 @@ open Solver_assertions_t
 module Syntax = Assertions.Syntax
 open Assertions.Rename
 open Base
+open Base.Or_error.Let_syntax
 
 let is_star (p : assertion) : assertion list option =
   match p.p with Star ps -> Some ps | _ -> None
@@ -75,7 +76,7 @@ let rec rename_variable (oldx : identifier) (newx : identifier) (p : assertion)
             rename_var_distribution oldx newx mu )
     | Sure (b, i) -> Sure (rename_var_bexpr oldx newx b, i)
     | Conditioning { eta; v; p; exprs } ->
-        if equal_identifier v oldx then Conditioning { eta; v; p; exprs }
+        if equal_identifier v oldx then p.p
         else
           Conditioning
             {
@@ -128,6 +129,32 @@ let rec solver_of_syntax (p : Assertions.Syntax.assertion) : assertion =
       | Relational ib -> Relational ib);
   }
 
-let instantiate_var_in_p (_p : assertion) (_x : identifier)
-    (_v : Assertions.Program_states.value) : assertion =
-  raise (Failure "Not implemented")
+let instantiate_var_in_p (vars : Assertions.Types.variables_types)
+    (tau : Assertions.Types.basic_var_type) (p : assertion) (x : identifier)
+    (v : Assertions.Program_states.value) : assertion Or_error.t =
+  let vars : Assertions.Types.variables_types =
+    (x, { var_type = Basic tau; qualifier = VarConditioning }) :: vars
+  in
+  let rec go (p : assertion) =
+    (match p.p with
+      | Id _ -> return p.p
+      | Pure b -> replace_var_bexpr vars x v b >>| fun b -> Pure b
+      | And ps -> List.map ~f:go ps |> Or_error.all >>| fun ps -> And ps
+      | Star ps -> List.map ~f:go ps |> Or_error.all >>| fun ps -> Star ps
+      | Exist (x, tau, p) -> go p >>| fun p -> Exist (x, tau, p)
+      | Dist (ia, mu) ->
+          replace_var_indexed_aexpr vars x v ia >>= fun ia ->
+          replace_var_distribution vars x v mu >>| fun mu -> Dist (ia, mu)
+      | Sure (b, i) -> replace_var_bexpr vars x v b >>| fun b -> Sure (b, i)
+      | Conditioning { eta; v = v_cond; p; exprs } ->
+          if equal_identifier v_cond x then return p.p
+          else
+            go p >>= fun p ->
+            List.map ~f:(replace_var_indexed_aexpr vars x v) exprs
+            |> Or_error.all
+            >>| fun exprs -> Conditioning { eta; v = v_cond; p; exprs }
+      | Relational ib ->
+          replace_var_indexed_bexpr vars x v ib >>| fun ib -> Relational ib)
+    >>| assertion_of_assertion_tree
+  in
+  go p

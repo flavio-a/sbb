@@ -61,10 +61,12 @@ let support_of_finite_distribution (mu : distribution) :
   | BernoulliF p -> Boolean (Float.( < ) p 1.0, Float.( > ) p 0.0)
   | BernoulliI _ -> Boolean (true, true)
   | Uniform n -> IntegerF (List.init n ~f:(fun x -> x))
-  | Id _ -> raise (Failure "Identifier distribution can't be (known) finite support")
+  | Id _ ->
+      raise (Failure "Identifier distribution can't be (known) finite support")
 
 (** The list of all values in a finite distribution support *)
-let all_support (supp : finite_distribution_support) : Program_states.value list =
+let all_support (supp : finite_distribution_support) : Program_states.value list
+    =
   match supp with
   | Boolean (t, f) ->
       [
@@ -73,3 +75,18 @@ let all_support (supp : finite_distribution_support) : Program_states.value list
       ]
       |> List.concat_map ~f:Option.to_list
   | IntegerF is -> List.map is ~f:(fun v -> Program_states.IntegerV v)
+
+(** The output type of a distribution, without doing all the typecheck. *)
+let output_type_of_distribution (var_types : variables_types)
+    (mu : distribution) : basic_var_type =
+  match mu with
+  | BernoulliF _ | BernoulliI _ -> Boolean
+  | Uniform _ -> Integer
+  | Id i -> (
+      match
+        (List.Assoc.find_exn var_types i ~equal:equal_identifier).var_type
+      with
+      | Distribution t -> t
+      | _ ->
+          raise
+            (Failure "Distribution variables doesn't have distribution type"))

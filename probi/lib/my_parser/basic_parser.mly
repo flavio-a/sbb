@@ -68,7 +68,7 @@ aexpr:
   | id = identifier
     { Syntax.Id id }
   | v = INT
-    { Syntax.Val v }
+    { Syntax.ValI v }
   | LPAREN e = aexpr RPAREN
     { e }
   | aexpr PLUS aexpr
