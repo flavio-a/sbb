@@ -6,9 +6,10 @@ open Base
 
 let is_program_variable (context : Types.variables_types) (id : identifier) :
     bool =
-  match List.Assoc.find ~equal:String.equal context id with
+  match List.Assoc.find ~equal:equal_identifier context id with
+  | Some { qualifier = VarProgram; _ } -> true
+  | Some { qualifier = _; _ } -> false
   | None -> false
-  | Some t -> equal_var_qualifier t.qualifier VarProgram
 
 let get_universal_variables : Types.variables_types -> Types.variables_types =
   List.filter ~f:(fun (_, v) -> equal_var_qualifier v.qualifier VarUniversal)
@@ -34,6 +35,11 @@ let rec flatten_and_star (p : assertion) : assertion =
       Star
         (ps |> List.map ~f:flatten_and_star |> List.concat_map ~f:star_to_list)
   | Relational _ -> p
+
+let is_distribution_id (mu : distribution) : bool =
+  match mu with
+  | Id _ -> true
+  | BernoulliF _ | BernoulliI _ | Uniform _ -> false
 
 (** Guesses the support of a distribution given its type *)
 let support_of_distribution_type (tau : var_type) : distribution_support =

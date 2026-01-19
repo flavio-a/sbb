@@ -1,8 +1,7 @@
 # TODO list
 - support for `conditioning`
-  - check if conditioning is precise
-  - compute the minimal sigma-algebra
   - split by cases (?)
+  - simplify the resulting sigma-algebra (?)
 - support for `pure`
   - "existential" variables (eg. `∃ v . P` then `v` is existentially quantified in `P`)
   - "constant" variables (eg. `C v <- mu . P` then `v` is a constant in `P`)
