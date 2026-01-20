@@ -73,7 +73,7 @@ let rec check_single_assertion_definitions (var_types : variables_types)
       | None ->
           error_string
             ("Variable " ^ q ^ " is not defined, should be an assertion"))
-  | Pure b -> Bexp.typecheck var_types b
+  | Pure b -> Bexp.typecheck ~disallowed_qualifiers:[ VarProgram ] var_types b
   | And ps | Star ps -> combine_errors_unit (List.map ~f:check_one_recursive ps)
   | Exist (x, t, p) ->
       check_single_assertion_definitions
@@ -112,4 +112,4 @@ let check_assertion_definitions (var_types : variables_types)
       (check_single_assertion_definitions var_types distr_defs prev_defs d)
     >>= fun _ -> Ok ((i, d) :: prev_defs)
   in
-  List.fold ~f:fold_fun ~init:(Ok []) defs |> Result.map ~f:(Base.Fn.const ())
+  List.fold ~f:fold_fun ~init:(Ok []) defs |> Or_error.ignore_m

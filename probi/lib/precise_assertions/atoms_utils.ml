@@ -33,7 +33,7 @@ let rec all_atoms_of (atoms_set : atoms_set) : atom list =
 (** Matches an atom to be a singleton and returns f (). Raise if the atom is
     invalid *)
 let match_atom_singleton (f : 'a) (at : atom) : 'a =
-  match at with AtBase 0 -> f | _ -> raise invalid_atom
+  if equal_atom at (AtBase 0) then f else raise invalid_atom
 
 (** Matches an atom to be a boolean and apply f on the boolean it represents.
     Raise if the atom is invalid *)

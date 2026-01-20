@@ -25,8 +25,7 @@ let mu_null_wrapper (ctx : Z3.context) (mu : prob_measure) (at : atom) :
     Z3.Expr.expr =
   if equal_atom at AtNull then z3_0f ctx else mu at
 
-let mu_pure (_ctx : Z3.context) (p : Z3.Expr.expr) (at : atom) : Z3.Expr.expr =
-  if equal_atom at (AtBase 0) then p else raise invalid_atom
+let mu_pure (ctx : Z3.context) : prob_measure = match_atom_singleton (z3_1f ctx)
 
 let mu_dist (ctx : Z3.context) (vars : Types.variables_types)
     (_ai : Syntax.indexed_aexpr) (mu : Syntax.distribution) (at : atom) :
@@ -76,12 +75,7 @@ let rec probspace_of_precise_assertion (ctx : Z3.context)
     (p : Solver.Solver_assertions_t.assertion) : resource =
   let rec_call s = probspace_of_precise_assertion ctx vars (qualifier ^ s) in
   (match p.p with
-    | Pure b ->
-        return
-          {
-            salg = sigmaalg_of_pure vars b;
-            mu = mu_pure ctx (raise (Failure "Not implemented"));
-          }
+    | Pure b -> return { salg = sigmaalg_of_pure b; mu = mu_pure ctx }
     | Dist (ai, mu) -> (
         let salg = sigmaalg_of_dist vars ai mu in
         match salg.atoms with
@@ -89,9 +83,7 @@ let rec probspace_of_precise_assertion (ctx : Z3.context)
         | _ ->
             raise
               (Match_failure ("This shouldn't happen: prob_space.ml", 64, 8)))
-    | Sure (b, i) ->
-        let salg = sigmaalg_of_sure b i in
-        return { salg; mu = mu_sure ctx }
+    | Sure (b, i) -> return { salg = sigmaalg_of_sure b i; mu = mu_sure ctx }
     | Star ps -> (
         match ps |> List.map ~f:(rec_call "*") |> Option.all with
         | None -> None

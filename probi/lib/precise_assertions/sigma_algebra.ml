@@ -10,12 +10,13 @@ let add_state_constraints (ctx : Z3.context) (solver : Z3.Solver.solver)
     (st : Z3.Expr.expr) (pspace : prob_space) (at : atom) : unit =
   Z3.Solver.add solver [ pspace.salg.make_state_in_atom ctx accessors st at ]
 
-let sigmaalg_of_pure (_vars : variables_types) (_b : bexpr) : sigma_alg =
+let sigmaalg_of_pure (b : bexpr) : sigma_alg =
   {
     atoms = ASFinite 1;
     make_state_in_atom =
-      (* TODO: should this just add b as constraint? *)
-      (fun _ctx _accessors _st _at -> raise (Failure "Not implemented"));
+      (fun ctx accessors st ->
+        match_atom_singleton
+          (Smtencoding.Encode_expr.encode_bexpr ctx accessors st b));
   }
 
 let sigmaalg_of_dist (_vars : variables_types) ((a, i) : indexed_aexpr)

@@ -16,9 +16,9 @@ type var_qualifier =
 type annotated_var_type = { var_type : var_type; qualifier : var_qualifier }
 [@@deriving eq, show]
 
-type variables_types = (Syntax.identifier, annotated_var_type) List.Assoc.t
-type distribution_definitions = (Syntax.identifier * Syntax.distribution) list
-type assertion_definitions = (Syntax.identifier * Syntax.assertion) list
+type variables_types = (identifier, annotated_var_type) List.Assoc.t
+type distribution_definitions = (identifier, distribution) List.Assoc.t
+type assertion_definitions = (identifier, assertion) List.Assoc.t
 
 (** Explanation:
     - for Boolean, first is whether true is in the support, second is whether

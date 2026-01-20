@@ -26,7 +26,7 @@ val add_state_constraints :
     its atoms, adds to the SMT solver constraints forcing the state to be in
     that atom *)
 
-val sigmaalg_of_pure : variables_types -> bexpr -> sigma_alg
+val sigmaalg_of_pure : bexpr -> sigma_alg
 
 val sigmaalg_of_dist :
   variables_types -> indexed_aexpr -> distribution -> sigma_alg

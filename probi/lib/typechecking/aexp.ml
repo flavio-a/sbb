@@ -5,10 +5,18 @@ open Assertions.Types
 open Base
 open Base.Or_error
 
-let get_var_type (var_types : variables_types) (x : identifier) :
+let get_var_type (var_types : variables_types)
+    (disallowed_qualifiers : var_qualifier list) (x : identifier) :
     basic_var_type Or_error.t =
-  match List.Assoc.find ~equal:Base.String.equal var_types x with
-  | Some { var_type = Basic t; qualifier = _ } -> Ok t
+  match List.Assoc.find ~equal:equal_identifier var_types x with
+  | Some { var_type = Basic t; qualifier } ->
+      if List.mem ~equal:equal_var_qualifier disallowed_qualifiers qualifier
+      then
+        error_string
+          (Printf.sprintf
+             "Variable %s has qualifier %s, not allowed in this context" x
+             (show_var_qualifier qualifier))
+      else Ok t
   | Some t ->
       error_string
         ("Variable " ^ x ^ " has type " ^ show_annotated_var_type t
@@ -41,22 +49,25 @@ let typecheck_operation (op : aexpr_bin_op) (t1 : basic_var_type)
 
 (** Check that an arithmetic expression is correctly defined given some variable
     typings. *)
-let rec typecheck (var_types : variables_types) (a : aexpr) :
-    basic_var_type Or_error.t =
-  match a with
-  | Id x -> get_var_type var_types x
-  | ValI _ -> Ok Integer
-  | ValB _ -> Ok Boolean
-  | ValR _ -> Ok Real
-  | Binop (op, a1, a2) ->
-      typecheck var_types a1 >>= fun t1 ->
-      typecheck var_types a2 >>= fun t2 -> typecheck_operation op t1 t2
+let typecheck ?(disallowed_qualifiers : var_qualifier list = [])
+    (var_types : variables_types) : aexpr -> basic_var_type Or_error.t =
+  let rec go (a : aexpr) : basic_var_type Or_error.t =
+    match a with
+    | Id x -> get_var_type var_types disallowed_qualifiers x
+    | ValI _ -> Ok Integer
+    | ValB _ -> Ok Boolean
+    | ValR _ -> Ok Real
+    | Binop (op, a1, a2) ->
+        go a1 >>= fun t1 ->
+        go a2 >>= fun t2 -> typecheck_operation op t1 t2
+  in
+  go
 
-let check_subexpr_types (var_types : variables_types)
-    (allowed_types : basic_var_type list) (op : string) (a1 : aexpr)
-    (a2 : aexpr) : basic_var_type Or_error.t =
-  typecheck var_types a1 >>= fun t1 ->
-  typecheck var_types a2 >>= fun t2 ->
+let check_subexpr_types ?(disallowed_qualifiers : var_qualifier list = [])
+    (var_types : variables_types) (allowed_types : basic_var_type list)
+    (op : string) (a1 : aexpr) (a2 : aexpr) : basic_var_type Or_error.t =
+  typecheck ~disallowed_qualifiers var_types a1 >>= fun t1 ->
+  typecheck ~disallowed_qualifiers var_types a2 >>= fun t2 ->
   if not (equal_basic_var_type t1 t2) then
     error_string
       (Printf.sprintf
