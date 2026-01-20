@@ -11,6 +11,8 @@ let vars : variables_types =
     ("k", { var_type = Basic Boolean; qualifier = VarProgram });
     ("m", { var_type = Basic Boolean; qualifier = VarProgram });
     ("c", { var_type = Basic Boolean; qualifier = VarProgram });
+    ("x", { var_type = Basic Integer; qualifier = VarProgram });
+    ("y", { var_type = Basic Integer; qualifier = VarProgram });
     ("p", { var_type = Basic Real; qualifier = VarUniversal });
   ]
 
@@ -46,8 +48,9 @@ let mvequal : assertion = Sure (Comparison (Equal, Id "m", Id "mv"), 1)
 
 let print = Stdio.print_string
 
+let pspace_of_precise_assertion =
+  Precise_assertions.Prob_space.probspace_of_precise_assertion ctx vars "test"
+
 let make_pspace =
-  Fn.compose
-    (Precise_assertions.Prob_space.probspace_of_precise_assertion ctx vars
-       "test")
+  Fn.compose pspace_of_precise_assertion
     Solver.Assertions_utils.solver_of_syntax

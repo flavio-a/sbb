@@ -37,17 +37,14 @@ let sigmaalg_of_dist (_vars : variables_types) ((a, i) : indexed_aexpr)
                   make_a_equal ctx accessors st (Z3.Boolean.mk_val ctx b)));
         }
     | IntegerF vs ->
-        let cardinality = List.length vs + 1 in
+        let cardinality = List.length vs in
         {
           atoms = ASFinite cardinality;
           make_state_in_atom =
             (fun ctx accessors st ->
               match_atom_finite cardinality (fun i ->
                   make_a_equal ctx accessors st
-                    (Z3.Arithmetic.Integer.mk_numeral_i ctx
-                       (match List.nth vs i with
-                       | Some v -> v
-                       | None -> cardinality - 1))));
+                    (Z3.Arithmetic.Integer.mk_numeral_i ctx (List.nth_exn vs i))));
         }
 
 let sigmaalg_of_sure (b : bexpr) (i : int) : sigma_alg =

@@ -17,17 +17,16 @@ let print_pspace (pspace : resource) : unit =
 
 (* Probability space for a simple Dist assertion: k<1> ~ flip *)
 let%expect_test _ =
-  make_pspace kflip |> print_pspace;
+  kflip |> make_pspace |> print_pspace;
   [%expect
     {|
     mu(AtBase 0) = (/ 1.0 2.0)
     mu(AtBase 1) = (/ 1.0 2.0)
   |}]
 
-(* m<1> ~ Ber(p), should break right now *)
+(* m<1> ~ Ber(p) *)
 let%expect_test _ =
-  (try make_pspace mber |> print_pspace
-   with Failure s -> print ("Failure: " ^ s));
+  mber |> make_pspace |> print_pspace;
   [%expect
     {|
     mu(AtBase 0) = (+ 1.0 (* (- 1.0) p))
@@ -36,7 +35,7 @@ let%expect_test _ =
 
 (* Probability space for a simple Dist assertion: m<1> ~ Ber(0.7) *)
 let%expect_test _ =
-  make_pspace mber7 |> print_pspace;
+  mber7 |> make_pspace |> print_pspace;
   [%expect
     {|
     mu(AtBase 0) = (/ 3.0 10.0)
@@ -45,14 +44,14 @@ let%expect_test _ =
 
 (* Probability space for Pure assertion: |(c = k ^ m)<1>| *)
 let%expect_test _ =
-  make_pspace csure |> print_pspace;
+  csure |> make_pspace |> print_pspace;
   [%expect {|
     mu(AtBase 0) = 1.0
   |}]
 
 (* More involved example: (k<1> ~ flip) * (m<1> ~ Ber(0.7)) * |(c = k ^ m)<1>| *)
 let%expect_test _ =
-  make_pspace (Star [ kflip; mber7; csure ]) |> print_pspace;
+  Star [ kflip; mber7; csure ] |> make_pspace |> print_pspace;
   [%expect
     {|
     mu(AtList [(AtBase 0); (AtBase 0); (AtBase 0)]) = (/ 3.0 20.0)
@@ -63,7 +62,7 @@ let%expect_test _ =
 
 (* Same but symbolic: (k<1> ~ flip) * (m<1> ~ Ber(p)) * |(c = k ^ m)<1>| *)
 let%expect_test _ =
-  make_pspace (Star [ kflip; mber; csure ]) |> print_pspace;
+  Star [ kflip; mber; csure ] |> make_pspace |> print_pspace;
   [%expect
     {|
     mu(AtList [(AtBase 0); (AtBase 0); (AtBase 0)]) = (+ (/ 1.0 2.0) (* (- (/ 1.0 2.0)) p))
@@ -74,7 +73,7 @@ let%expect_test _ =
 
 (* (k<1> ~ flip) * (m<1> ~ flip) * |(k = m)<1>| *)
 let%expect_test _ =
-  make_pspace (Star [ kflip; mflip; kmequal ]) |> print_pspace;
+  Star [ kflip; mflip; kmequal ] |> make_pspace |> print_pspace;
   [%expect {| invalid resource |}]
 
 (* C flip -> mv . (k<1> ~ flip) * |(m = mv)<1>| * |(c = k ^ m)<1>| *)
@@ -88,3 +87,49 @@ let%expect_test _ =
     mu(AtPair ((BooleanV false), (AtList [(AtBase 0); (AtBase 0); (AtBase 0)]))) = (+ (/ 1.0 2.0) (* (- (/ 1.0 2.0)) p))
     mu(AtPair ((BooleanV false), (AtList [(AtBase 1); (AtBase 0); (AtBase 0)]))) = (+ (/ 1.0 2.0) (* (- (/ 1.0 2.0)) p))
     |}]
+
+(* C U(3) -> v . [0 <= v && v < 3] * |(x + y = v)<1>| * x<1> ~ U(2) *)
+let%expect_test _ =
+  Conditioning
+    ( Uniform 3,
+      "v",
+      Star
+        [
+          Pure
+            (BAnd
+               ( Comparison (LessOrEqual, ValI 0, Id "v"),
+                 Comparison (LessThan, Id "v", ValI 3) ));
+          Sure (Comparison (Equal, Binop (Plus, Id "x", Id "y"), Id "v"), 1);
+          Dist ((Id "x", 1), Uniform 2);
+        ] )
+  |> make_pspace |> print_pspace;
+  [%expect
+    {|
+    mu(AtPair ((IntegerV 0), (AtList [(AtBase 0); (AtBase 0); (AtBase 0)]))) = (/ 1.0 6.0)
+    mu(AtPair ((IntegerV 0), (AtList [(AtBase 0); (AtBase 0); (AtBase 1)]))) = (/ 1.0 6.0)
+    mu(AtPair ((IntegerV 1), (AtList [(AtBase 0); (AtBase 0); (AtBase 0)]))) = (/ 1.0 6.0)
+    mu(AtPair ((IntegerV 1), (AtList [(AtBase 0); (AtBase 0); (AtBase 1)]))) = (/ 1.0 6.0)
+    mu(AtPair ((IntegerV 2), (AtList [(AtBase 0); (AtBase 0); (AtBase 0)]))) = (/ 1.0 6.0)
+    mu(AtPair ((IntegerV 2), (AtList [(AtBase 0); (AtBase 0); (AtBase 1)]))) = (/ 1.0 6.0)
+    |}]
+
+(* C U(3) -> v . [v < 2] *)
+let%expect_test _ =
+  Solver.Solver_assertions_t.Conditioning
+    {
+      eta = Uniform 3;
+      v = "v";
+      p =
+        Solver.Assertions_utils.solver_of_syntax
+          (Pure (Comparison (LessThan, Id "v", ValI 2)));
+      exprs = [ (Id "x", 1) ];
+    }
+  |> Solver.Assertions_utils.assertion_of_assertion_tree
+  |> pspace_of_precise_assertion |> print_pspace;
+  [%expect
+    {|
+    mu(AtPair ((IntegerV 0), (AtBase 0))) = (/ 1.0 3.0)
+    mu(AtPair ((IntegerV 1), (AtBase 0))) = (/ 1.0 3.0)
+    mu(AtPair ((IntegerV 2), (AtBase 0))) = (/ 1.0 3.0)
+    |}]
+(* TODO: this is bad, the last one is actually unsatisfiable but still eats probability mass *)

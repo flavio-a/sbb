@@ -28,25 +28,16 @@ let mu_null_wrapper (ctx : Z3.context) (mu : prob_measure) (at : atom) :
 let mu_pure (ctx : Z3.context) : prob_measure = match_atom_singleton (z3_1f ctx)
 
 let mu_dist (ctx : Z3.context) (vars : Types.variables_types)
-    (_ai : Syntax.indexed_aexpr) (mu : Syntax.distribution) (at : atom) :
-    Z3.Expr.expr =
+    (_ai : Syntax.indexed_aexpr) (mu : Syntax.distribution) : prob_measure =
   let support = Utils.support_of_finite_distribution mu in
   match support with
   | Boolean _ ->
-      match_atom_bool
-        (fun b ->
+      match_atom_bool (fun b ->
           probability_of_outcome ctx vars mu (Program_states.BooleanV b))
-        at
-  | IntegerF vs -> (
-      let len = List.length vs in
-      match at with
-      | AtBase v ->
-          if v = len then z3_0f ctx
-          else if v < len then
-            probability_of_outcome ctx vars mu
-              (Program_states.IntegerV (List.nth_exn vs v))
-          else raise invalid_atom
-      | _ -> raise invalid_atom)
+  | IntegerF vs ->
+      match_atom_finite (List.length vs) (fun v ->
+          probability_of_outcome ctx vars mu
+            (Program_states.IntegerV (List.nth_exn vs v)))
 
 let mu_sure (ctx : Z3.context) : prob_measure = match_atom_singleton (z3_1f ctx)
 

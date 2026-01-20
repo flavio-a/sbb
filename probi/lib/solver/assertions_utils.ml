@@ -117,13 +117,14 @@ let rec solver_of_syntax (p : Assertions.Syntax.assertion) : assertion =
       | Dist (ia, mu) -> Dist (ia, mu)
       | Sure (b, i) -> Sure (b, i)
       | Conditioning (mu, v, p) ->
+          let p' = solver_of_syntax p in
           Conditioning
             {
               eta = mu;
               v;
-              p = solver_of_syntax p;
+              p = p';
               exprs =
-                solver_of_syntax p |> bunched_assertions
+                p' |> bunched_assertions
                 |> List.filter_map ~f:(match_partition_expression v);
             }
       | Relational ib -> Relational ib);
