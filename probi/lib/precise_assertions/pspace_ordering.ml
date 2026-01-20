@@ -48,7 +48,7 @@ let get_inclusion_map (ctx : Z3.context)
   let get_containing_atom (at2 : atom) : atom option =
     (* First we check if at2 has prob 0. In that case, just map it to Null *)
     if Symbolic_probabilities.equal_0_expr_forall ctx vars (p2.mu at2) then
-      Option.Some Null
+      Option.Some AtNull
     else
       (* To get the containing atom, it inspects all the atoms a1 ∈ F1 with
          probability > 0 and asks the SMT-solver if the implication
@@ -85,7 +85,7 @@ let le (ctx : Z3.context) (vars : Assertions.Types.variables_types)
       (* Checks (2) *)
       Hashtbl.to_alist combined_probs
       |> List.for_all ~f:(fun (at1, prob) ->
-          if equal_atom at1 Null then true
+          if equal_atom at1 AtNull then true
           else
             let muat1 = p1.mu at1 in
             Symbolic_probabilities.equal_expr_forall ctx vars muat1 prob)

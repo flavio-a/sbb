@@ -23,10 +23,10 @@ open Base.Option.Let_syntax
 
 let mu_null_wrapper (ctx : Z3.context) (mu : prob_measure) (at : atom) :
     Z3.Expr.expr =
-  if equal_atom at Null then z3_0f ctx else mu at
+  if equal_atom at AtNull then z3_0f ctx else mu at
 
 let mu_pure (_ctx : Z3.context) (p : Z3.Expr.expr) (at : atom) : Z3.Expr.expr =
-  if equal_atom at (Base 0) then p else raise invalid_atom
+  if equal_atom at (AtBase 0) then p else raise invalid_atom
 
 let mu_dist (ctx : Z3.context) (vars : Types.variables_types)
     (_ai : Syntax.indexed_aexpr) (mu : Syntax.distribution) (at : atom) :
@@ -41,7 +41,7 @@ let mu_dist (ctx : Z3.context) (vars : Types.variables_types)
   | IntegerF vs -> (
       let len = List.length vs in
       match at with
-      | Base v ->
+      | AtBase v ->
           if v = len then z3_0f ctx
           else if v < len then
             probability_of_outcome ctx vars mu
@@ -49,13 +49,12 @@ let mu_dist (ctx : Z3.context) (vars : Types.variables_types)
           else raise invalid_atom
       | _ -> raise invalid_atom)
 
-let mu_sure (ctx : Z3.context) : prob_measure =
-  match_atom_bool (fun b -> if b then z3_1f ctx else z3_0f ctx)
+let mu_sure (ctx : Z3.context) : prob_measure = match_atom_singleton (z3_1f ctx)
 
 let mu_star (ctx : Z3.context) (probspaces : prob_space list) (at : atom) :
     Z3.Expr.expr =
   match at with
-  | List ats ->
+  | AtList ats ->
       if List.length ats <> List.length probspaces then raise invalid_atom
       else
         List.map2_exn ~f:(fun at ps -> ps.mu at) ats probspaces
@@ -86,7 +85,7 @@ let rec probspace_of_precise_assertion (ctx : Z3.context)
     | Dist (ai, mu) -> (
         let salg = sigmaalg_of_dist vars ai mu in
         match salg.atoms with
-        | FiniteS _ -> return { salg; mu = mu_dist ctx vars ai mu }
+        | ASFinite _ -> return { salg; mu = mu_dist ctx vars ai mu }
         | _ ->
             raise
               (Match_failure ("This shouldn't happen: prob_space.ml", 64, 8)))

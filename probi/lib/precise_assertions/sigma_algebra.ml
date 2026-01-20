@@ -12,7 +12,7 @@ let add_state_constraints (ctx : Z3.context) (solver : Z3.Solver.solver)
 
 let sigmaalg_of_pure (_vars : variables_types) (_b : bexpr) : sigma_alg =
   {
-    atoms = FiniteS 1;
+    atoms = ASFinite 1;
     make_state_in_atom =
       (* TODO: should this just add b as constraint? *)
       (fun _ctx _accessors _st _at -> raise (Failure "Not implemented"));
@@ -29,7 +29,7 @@ let sigmaalg_of_dist (_vars : variables_types) ((a, i) : indexed_aexpr)
     match Assertions.Utils.support_of_finite_distribution mu with
     | Boolean _ ->
         {
-          atoms = FiniteS 2;
+          atoms = ASFinite 2;
           make_state_in_atom =
             (fun ctx accessors st ->
               match_atom_bool (fun b ->
@@ -38,7 +38,7 @@ let sigmaalg_of_dist (_vars : variables_types) ((a, i) : indexed_aexpr)
     | IntegerF vs ->
         let cardinality = List.length vs + 1 in
         {
-          atoms = FiniteS cardinality;
+          atoms = ASFinite cardinality;
           make_state_in_atom =
             (fun ctx accessors st ->
               match_atom_finite cardinality (fun i ->
@@ -53,20 +53,17 @@ let sigmaalg_of_sure (b : bexpr) (i : int) : sigma_alg =
   if i <> 1 then raise (Invalid_argument "Relational stuff not supported")
   else
     {
-      atoms = FiniteS 2;
-      (* I can directly use b/not b as state constraints *)
+      atoms = ASFinite 1;
+      (* I can directly use b as state constraints *)
       make_state_in_atom =
         (fun ctx accessors st ->
-          match_atom_bool (fun b' ->
-              let b_enc =
-                Smtencoding.Encode_expr.encode_bexpr ctx accessors st b
-              in
-              if b' then b_enc else Z3.Boolean.mk_not ctx b_enc));
+          match_atom_singleton
+            (Smtencoding.Encode_expr.encode_bexpr ctx accessors st b));
     }
 
 let sigmaalg_of_star (sigma_algs : sigma_alg list) : sigma_alg =
   {
-    atoms = ListS (List.map ~f:(fun salg -> salg.atoms) sigma_algs);
+    atoms = ASList (List.map ~f:(fun salg -> salg.atoms) sigma_algs);
     make_state_in_atom =
       (fun ctx accessort st ->
         match_atom_list (fun ats ->
@@ -83,7 +80,7 @@ let sigmaalg_of_cond (eta : Assertions.Syntax.distribution)
     (sigma_algs_p : (value, sigma_alg) List.Assoc.t) : sigma_alg =
   {
     atoms =
-      PairS
+      ASPair
         ( Assertions.Utils.support_of_finite_distribution eta,
           List.Assoc.map sigma_algs_p ~f:(fun sa -> sa.atoms) );
     make_state_in_atom =
