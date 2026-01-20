@@ -11,9 +11,8 @@ let get_var_type (var_types : variables_types) (x : identifier) :
   | Some { var_type = Basic t; qualifier = _ } -> Ok t
   | Some t ->
       error_string
-        ("Variable " ^ x ^ " has type "
-        ^ show_annotated_var_type t
-        ^ " (not a basic type) in arithmetic expression")
+        ("Variable " ^ x ^ " has type " ^ show_annotated_var_type t
+       ^ " (not a basic type) in arithmetic expression")
   | None ->
       error_string ("Variable " ^ x ^ " is not defined in arithmetic expression")
 
@@ -26,8 +25,7 @@ let typecheck_operation (op : aexpr_bin_op) (t1 : basic_var_type)
     if not (equal_basic_var_type t1 t2) then
       error_string
         (Printf.sprintf "Sub-expressions have different types (%s and %s)"
-           (show_basic_var_type t1)
-           (show_basic_var_type t2))
+           (show_basic_var_type t1) (show_basic_var_type t2))
     else if List.mem ~equal:equal_basic_var_type allowed_types t1 then Ok t1
     else
       error_string
@@ -63,9 +61,7 @@ let check_subexpr_types (var_types : variables_types)
     error_string
       (Printf.sprintf
          "Sub-expressions (%s : %s) and (%s : %s) have different types"
-         (show_aexpr a1)
-         (show_basic_var_type t1)
-         (show_aexpr a2)
+         (show_aexpr a1) (show_basic_var_type t1) (show_aexpr a2)
          (show_basic_var_type t2))
   else if List.mem ~equal:equal_basic_var_type allowed_types t1 then Ok t1
   else

@@ -2,7 +2,8 @@
     "name": "probabilistic-biabd",
     "image": "mcr.microsoft.com/devcontainers/base:jammy",
     "features": {
-        "ghcr.io/devcontainers-extra/features/ocaml-opam:1": {}
+        "ghcr.io/devcontainers-extra/features/ocaml-opam:1": {},
+        "ghcr.io/devcontainers-extra/features/pre-commit:2": {}
     },
     "customizations": {
         "vscode": {
@@ -11,12 +12,5 @@
             ]
         }
     },
-    // "build": {
-    //     "dockerfile": "Dockerfile"
-    // },
-    // "containerUser": "vscode"
-    "runArgs": [
-        "--name",
-        "probi_devcontainer"
-    ]
+    "runArgs": ["--name", "probi_devcontainer"]
 }

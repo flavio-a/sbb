@@ -1,4 +1,5 @@
-#! /usr/bin/zsh
+#!/usr/bin/zsh
 
+pre-commit install
 eval $(opam env)
-opam install z3.4.15.2
+opam install .

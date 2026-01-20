@@ -7,16 +7,16 @@ type rule
 
 (* ========================== Invertible rules ============================== *)
 
+val frame_cons : rule
 (** FRAME-ELIM + FRAME-CONS
 
     This function looks for frames and decides whether to store them in Γ, drop
     them or not do anything. *)
-val frame_cons : rule
 
-(** C-INTRO *)
 val c_intro : rule
+(** C-INTRO *)
 
+val c_cons : rule
 (** C-CONS
 
     non invertible *)
-val c_cons : rule

@@ -88,9 +88,7 @@ let rec check_single_assertion_definitions (var_types : variables_types)
           (sprintf
              "%s but (%s : %s) while (%s : %s) - they must have the same type"
              (string_of_assertion var_types p)
-             (show_aexpr a)
-             (show_basic_var_type a_t)
-             (show_distribution mu)
+             (show_aexpr a) (show_basic_var_type a_t) (show_distribution mu)
              (show_basic_var_type d_t))
   | Sure (b, _i) -> Bexp.typecheck var_types b
   | Conditioning (mu, v, p) ->

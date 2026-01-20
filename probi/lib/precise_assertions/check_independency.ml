@@ -13,7 +13,7 @@ open Base
   + If the list of probability spaces is empty (ie. we're at the end of the
     recursion), we check if the current set of constraints is satisfiable. If it
     is (ie. != ∅) it's good, otherwise the spaces are not independent (because
-    the current intersection is = ∅ but all the probabilities are != 0) 
+    the current intersection is = ∅ but all the probabilities are != 0)
   + Otherwise, let (at', 𝜇') describe the (fixed) choice of past atoms, let
     (at, 𝜇) be the current choice for the current atom, and let at2 range over
     all the choices for future atoms. By induction, we can assume 𝜇'(at') != 0.

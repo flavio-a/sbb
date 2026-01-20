@@ -57,9 +57,9 @@ assertion_definitions:
     { (id, p) :: rest }
 
 entailment:
-  | p = assertion "|-" q = assertion 
+  | p = assertion "|-" q = assertion
     { (p, q) }
-  | p = assertion "|-" eol q = assertion 
+  | p = assertion "|-" eol q = assertion
     { (p, q) }
 
 file:

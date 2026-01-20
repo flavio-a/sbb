@@ -11,7 +11,6 @@ type var_qualifier =
   | VarUniversal
   | VarExistential
   | VarConditioning
-  (* | VarConstant of Program_states.value *)
 [@@deriving eq, show]
 
 type annotated_var_type = { var_type : var_type; qualifier : var_qualifier }

@@ -14,11 +14,11 @@ open Option.Let_syntax
       ∀ a2 ∈ C(F2), ∃! a1 ∈ F1 . a2 ⊆ a1
   (2)  𝜇1 = 𝜇2|F1   becomes:
       ∀ a1 ∈ F1, 𝜇1(a1) = sum_{a2 | a2 ⊆ a1} 𝜇2(a2)
-  
+
   We observe that, since atoms are disjoint, the uniqueness of a1 in condition
       ∀ a2 ∈ F2, ∃! a1 ∈ F1 . a2 ⊆ a1
   is redundant.
-  
+
   Since a2 ∈ C(F2), the condition is vacuously true on any a2 ∈ F2 such that
   𝜇2(a2) = 0 because we just split it down to singletons. Moreover, a2 ∈ C(F2)
   iff a2 ∈ F2 if 𝜇2(a2) > 0, so we can only consider atoms with prob > 0 in F2
