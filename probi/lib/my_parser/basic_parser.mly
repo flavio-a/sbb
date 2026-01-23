@@ -49,7 +49,7 @@
 %type <(Syntax.bexpr)> bexpr
 %type <(Syntax.distribution)> distribution
 %type <(Syntax.indexed_aexpr)> indexed_aexpr
-%type <(Syntax.var_type)> var_type
+%type <(Syntax.syntax_type)> syntax_type
 %type <(Syntax.assertion)> assertion
 
 // %start assertion
@@ -112,7 +112,7 @@ bexpr:
   | id = identifier
     { Syntax.Id id }
 
-%public basic_var_type:
+%public syntax_type_base:
   | BOOL_T
     { Syntax.Boolean }
   | INT_T
@@ -120,10 +120,10 @@ bexpr:
   | REAL_T
     { Syntax.Real }
 
-%public var_type:
-  | basic_var_type
+%public syntax_type:
+  | syntax_type_base
     { Syntax.Basic $1 }
-  | DISTR_T "(" t = basic_var_type ")"
+  | DISTR_T "(" t = syntax_type_base ")"
     { Syntax.Distribution t }
 
 index:
@@ -167,7 +167,7 @@ indexed_bexpr:
     { Syntax.And [p; q] }
   | p = assertion TIMES q = assertion
     { Syntax.Star [p; q] }
-  | EXISTS x = IDENTIFIER ":" t = var_type "." p = assertion
+  | EXISTS x = IDENTIFIER ":" t = syntax_type "." p = assertion
     { Syntax.Exist (x, t, p) }
   | "(" ei = indexed_aexpr TILDE mu = distribution ")"
     { Syntax.Dist (ei, mu) }

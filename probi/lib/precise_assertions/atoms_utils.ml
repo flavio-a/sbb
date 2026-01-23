@@ -1,6 +1,6 @@
 (** Utility functions for atoms *)
 
-open Assertions.Program_states
+open Ir.Program_states
 open Prob_space_t
 
 module AtomHelpers = struct
@@ -18,7 +18,7 @@ let rec all_atoms_of (atoms_set : atoms_set) : atom list =
   match atoms_set with
   | ASFinite n -> List.init n ~f:(fun i -> AtBase i)
   | ASPair (ds, as2) ->
-      List.bind (Assertions.Utils.all_support ds) ~f:(fun v ->
+      List.bind (Ir.Utils.all_support ds) ~f:(fun v ->
           List.Assoc.find_exn as2 v ~equal:equal_value
           |> all_atoms_of
           |> List.map ~f:(fun at -> AtPair (v, at)))

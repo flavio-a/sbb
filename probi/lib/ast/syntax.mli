@@ -40,9 +40,11 @@ type distribution =
   | Id of identifier
 [@@deriving eq, show]
 
-type basic_var_type = Boolean | Integer | Real [@@deriving eq, show]
+type syntax_basic_type = Boolean | Integer | Real [@@deriving eq, show]
 
-type var_type = Basic of basic_var_type | Distribution of basic_var_type
+type syntax_type =
+  | Basic of syntax_basic_type
+  | Distribution of syntax_basic_type
 [@@deriving eq, show]
 
 type indexed_aexpr = aexpr * int [@@deriving eq]
@@ -60,7 +62,7 @@ type assertion =
   | Pure of bexpr
   | And of assertion list
   | Star of assertion list
-  | Exist of string * var_type * assertion
+  | Exist of string * syntax_type * assertion
   | Dist of indexed_aexpr * distribution
   | Sure of bexpr * int
   | Conditioning of distribution * identifier * assertion

@@ -1,15 +1,16 @@
 (** List of free variables in an assertion *)
 
-open Syntax
+open Types
+open Expr
 module VarSet = Set.Make (String)
 
 type var_set = VarSet.t
 
 open VarSet
 
-let rec fv_aexpr (a : aexpr) : var_set =
-  match a with
-  | Id x -> singleton x
+let rec fv_aexpr (a : typed_aexpr) : var_set =
+  match a.expr with
+  | Id x -> singleton x.id
   | ValI _ | ValB _ | ValR _ -> empty
   | Binop (_, a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
 
@@ -30,6 +31,6 @@ let rec fv_indexed_bexpr (b : indexed_bexpr) : var_set =
 let fv_distribution (mu : distribution) : var_set =
   match mu with
   | BernoulliF _ -> empty
-  | BernoulliI x -> singleton x
+  | BernoulliI x -> singleton x.id
   | Uniform _ -> empty
-  | Id x -> singleton x
+  | Id x -> singleton x.id

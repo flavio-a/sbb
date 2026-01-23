@@ -1,7 +1,7 @@
 (** Description of the internal representation of the solver's state *)
 
-open Solver_assertions_t
-open Assertions.Types
+open Ir.Types
+open Ir.Assertions
 
 type context = variables_types * (identifier * assertion) list
 (** A context is a type assignment and a map from identifiers to assertions *)
@@ -15,8 +15,7 @@ type single_goal = { gamma : assertion list; p : assertion; q : assertion }
 type quantified_goal =
   | Goal of single_goal
   | UniversalT of identifier * var_type * quantified_goal
-  | UniversalD of
-      identifier * Assertions.Types.distribution_support * quantified_goal
+  | UniversalD of identifier * distribution_support * quantified_goal
   | Existential of identifier * var_type * quantified_goal
 
 type solver_state = context * quantified_goal list

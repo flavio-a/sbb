@@ -1,6 +1,6 @@
-open Assertions.Types
-open Assertions.Syntax
-open Assertions.Program_states
+open Ir.Types
+open Ir.Expr
+open Ir.Program_states
 open Prob_space_t
 open Atoms_utils
 open Base
@@ -24,10 +24,10 @@ let sigmaalg_of_dist (_vars : variables_types) ((a, i) : indexed_aexpr)
   if i <> 1 then raise (Invalid_argument "Relational stuff not supported")
   else
     let make_a_equal ctx accessors st (e : Z3.Expr.expr) =
-      Smtencoding.Encode_expr.encode_aexpr ctx accessors st a
+      Smtencoding.Encode_expr.encode_typed_aexpr ctx accessors st a
       |> fst |> Z3.Boolean.mk_eq ctx e
     in
-    match Assertions.Utils.support_of_finite_distribution mu with
+    match Ir.Utils.support_of_finite_distribution mu with
     | Boolean _ ->
         {
           atoms = ASFinite 2;
@@ -74,12 +74,12 @@ let sigmaalg_of_star (sigma_algs : sigma_alg list) : sigma_alg =
   }
 
 (* The associative list of sigma algebras should match the support of eta *)
-let sigmaalg_of_cond (eta : Assertions.Syntax.distribution)
+let sigmaalg_of_cond (eta : Ir.Expr.distribution)
     (sigma_algs_p : (value, sigma_alg) List.Assoc.t) : sigma_alg =
   {
     atoms =
       ASPair
-        ( Assertions.Utils.support_of_finite_distribution eta,
+        ( Ir.Utils.support_of_finite_distribution eta,
           List.Assoc.map sigma_algs_p ~f:(fun sa -> sa.atoms) );
     make_state_in_atom =
       (fun ctx accessors st ->

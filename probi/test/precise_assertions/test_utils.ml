@@ -1,12 +1,12 @@
 (** Values used to define tests *)
 
 open! Base
-open Assertions.Types
-open Assertions.Syntax
+open Ast.Types
+open Ast.Syntax
 
 let ctx = Z3.mk_context []
 
-let vars : variables_types =
+let syntax_vars : variables_types =
   [
     ("k", { var_type = Basic Boolean; qualifier = VarProgram });
     ("m", { var_type = Basic Boolean; qualifier = VarProgram });
@@ -15,8 +15,6 @@ let vars : variables_types =
     ("y", { var_type = Basic Integer; qualifier = VarProgram });
     ("p", { var_type = Basic Real; qualifier = VarUniversal });
   ]
-
-(* (k<1> ~ flip) * (m<1> ~ Ber(p)) * |(c = k ^ m)<1>|   |-   (m<1> ~ Ber(p)) * (c<1> ~ flip) *)
 
 (** k<1> ~ flip *)
 let kflip : assertion = Dist ((Id "k", 1), BernoulliF 0.5)
@@ -47,10 +45,11 @@ let kmequal : assertion = Sure (Comparison (Equal, Id "k", Id "m"), 1)
 let mvequal : assertion = Sure (Comparison (Equal, Id "m", Id "mv"), 1)
 
 let print = Stdio.print_string
+let vars = Ir_of_ast.Types.convert_variables_types syntax_vars
 
 let pspace_of_precise_assertion =
   Precise_assertions.Prob_space.probspace_of_precise_assertion ctx vars "test"
 
 let make_pspace =
   Fn.compose pspace_of_precise_assertion
-    Solver.Assertions_utils.solver_of_syntax
+    (Ir_of_ast.Assertions.convert_assertion_exn vars [])

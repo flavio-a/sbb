@@ -43,8 +43,8 @@ let%expect_test _ =
     ⊣⊢
    C flip -> mv . (k<1> ~ flip) * |(m = mv)<1>| * |(c = k ^ m)<1>|   *)
 let%expect_test _ =
-  let p : Assertions.Syntax.assertion = Star [ kflip; mber; csure ] in
-  let q : Assertions.Syntax.assertion =
+  let p : Ast.Syntax.assertion = Star [ kflip; mber; csure ] in
+  let q : Ast.Syntax.assertion =
     Conditioning (BernoulliI "p", "mv", Star [ kflip; mvequal; csure ])
   in
   print_le_wrapped p q;

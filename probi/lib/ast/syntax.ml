@@ -60,19 +60,20 @@ type distribution =
   | Id of identifier [@printer fun fmt d -> fprintf fmt "%s" d]
 [@@deriving eq, show { with_path = false }]
 
-type basic_var_type =
+type syntax_basic_type =
   | Boolean [@printer fun fmt () -> fprintf fmt "Bool"]
   | Integer [@printer fun fmt () -> fprintf fmt "Int"]
   | Real [@printer fun fmt () -> fprintf fmt "Real"]
 [@@deriving eq, show { with_path = false }]
 
-type var_type =
-  | Basic of basic_var_type [@printer fun fmt t -> pp_basic_var_type fmt t]
-  | Distribution of basic_var_type
+type syntax_type =
+  | Basic of syntax_basic_type
+      [@printer fun fmt t -> pp_syntax_basic_type fmt t]
+  | Distribution of syntax_basic_type
       [@printer
         fun fmt t ->
           fprintf fmt "Distr(";
-          pp_basic_var_type fmt t;
+          pp_syntax_basic_type fmt t;
           fprintf fmt ")"]
 [@@deriving eq, show { with_path = false }]
 
@@ -91,7 +92,7 @@ type assertion =
   | Pure of bexpr
   | And of assertion list
   | Star of assertion list
-  | Exist of string * var_type * assertion
+  | Exist of string * syntax_type * assertion
   | Dist of indexed_aexpr * distribution
   | Sure of bexpr * int
   | Conditioning of distribution * identifier * assertion

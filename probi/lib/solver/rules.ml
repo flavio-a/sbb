@@ -1,7 +1,9 @@
 (** This file contains rules for simplification of the goal *)
 
+open Ir.Types
+open Ir.Assertions
+open Ir.Utils
 open State
-open Solver_assertions_t
 open Assertions_utils
 
 type rule = context -> single_goal -> quantified_goal list * bool
@@ -115,27 +117,28 @@ let c_intro : rule =
 
 (** C-CONS *)
 let c_cons : rule =
- fun (var_types, _assertion_defs) old_state ->
+ fun (_var_types, _assertion_defs) old_state ->
   let p, q = (old_state.p, old_state.q) in
   let untouched_output = ([ Goal old_state ], false) in
-  (* Check that both p and q are conditioning with the same mu at top level *)
-  if Option.is_none (is_conditioning p) || Option.is_none (is_conditioning q)
-  then untouched_output
-  else
-    let { eta = mup; v = vp; p = p'; exprs = _exprsp } =
-      Option.get (is_conditioning p)
-    in
-    let { eta = muq; v = vq; p = q'; exprs = _exprsq } =
-      Option.get (is_conditioning q)
-    in
-    if mup != muq then untouched_output
-    else
-      (* Apply the rule *)
-      let q'' = rename_variable vq vp q' in
-      ( [
-          UniversalD
-            ( vp,
-              Assertions.Utils.support_of_distribution var_types mup,
-              Goal { gamma = old_state.gamma; p = p'; q = q'' } );
-        ],
-        true )
+  (* Check that both p and q are conditioning with the same eta at top level *)
+  match (is_conditioning p, is_conditioning q) with
+  | None, _ | _, None -> untouched_output
+  | ( Some { eta = etap; v = vp; p = p'; exprs = _exprsp },
+      Some { eta = etaq; v = vq; p = q'; exprs = _exprsq } ) ->
+      if etap != etaq then untouched_output
+      else
+        (* Apply the rule *)
+        let tau_vp : annotated_var_type =
+          {
+            var_type = TBasic (Ir.Utils.output_type_of_distribution etap);
+            qualifier = VarConditioning;
+          }
+        in
+        let q'' = Ir.Rename.rename_variable vq { id = vp; tau = tau_vp } q' in
+        ( [
+            UniversalD
+              ( vp,
+                Ir.Utils.support_of_distribution etap,
+                Goal { gamma = old_state.gamma; p = p'; q = q'' } );
+          ],
+          true )

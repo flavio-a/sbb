@@ -1,12 +1,13 @@
 (** Utility functions to compute some simple properties of assertions *)
 
-open Solver_assertions_t
-module FV = Assertions.Freevars
-module FVS = Assertions.Freevars.VarSet
-module IDX = Assertions.Indices
-module IDXS = Assertions.Indices.IdxSet
+open Ir.Types
+open Ir.Assertions
+module FV = Ir.Freevars
+module FVS = Ir.Freevars.VarSet
+module IDX = Ir.Indices
+module IDXS = Ir.Indices.IdxSet
 
-type context = (identifier, assertion) Base.List.Assoc.t
+type context = assertion definitions
 
 val is_precise : context -> assertion -> bool
 (** Check if an assertion is precise (conservative approximation) *)

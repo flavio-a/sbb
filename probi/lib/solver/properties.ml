@@ -1,13 +1,14 @@
 (** Utility functions to compute some simple properties of assertions *)
 
-open Solver_assertions_t
-module FV = Assertions.Freevars
-module FVS = Assertions.Freevars.VarSet
-module IDX = Assertions.Indices
-module IDXS = Assertions.Indices.IdxSet
+open Ir.Types
+open Ir.Assertions
+module FV = Ir.Freevars
+module FVS = Ir.Freevars.VarSet
+module IDX = Ir.Indices
+module IDXS = Ir.Indices.IdxSet
 open Base
 
-type context = (identifier, assertion) List.Assoc.t
+type context = assertion definitions
 
 let find_exn = List.Assoc.find_exn ~equal:equal_identifier
 
@@ -22,7 +23,7 @@ let rec is_precise (context : context) (p : assertion) : bool =
   | Dist _ -> true
   | Sure _ -> true
   | Conditioning { p; eta; v = _v; exprs } ->
-      (not (Assertions.Utils.is_distribution_id eta))
+      (not (Ir.Utils.is_distribution_id eta))
       && (not (List.is_empty exprs))
       && is_precise context p
   | Relational _ -> false

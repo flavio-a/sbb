@@ -67,7 +67,7 @@ let rec string_of_assertion (context : Types.variables_types) (p : assertion) :
   | Star ps ->
       String.concat ~sep:" * " (List.map ~f:(string_of_assertion context) ps)
   | Exist (x, t, p) ->
-      Printf.sprintf "∃ %s : %s . (%s)" x (show_var_type t)
+      Printf.sprintf "∃ %s : %s . (%s)" x (show_syntax_type t)
         (string_of_assertion context p)
   | Dist (ei, mu) ->
       Printf.sprintf "%s ~ %s"

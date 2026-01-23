@@ -1,0 +1,3 @@
+(library
+ (name ir_of_ast)
+ (libraries base ast ir))

@@ -1,60 +1,61 @@
 (** Parsing utilities *)
 
-open Typechecking.Typecheck
-open Base.Or_error
-open Assertions.Types
-open Parsed_file
+open Ir_of_ast.Assertions
+open Ast.Types
+open Parsed_file_t
+open Base
+open Base.Or_error.Let_syntax
 
-let typecheck_parsed_file (dd : distribution_definitions) (f : parsed_file) :
-    unit Base.Or_error.t =
-  let vt = f.variables_types in
-  check_distribution_definitions vt dd >>= fun _ ->
-  check_assertion_definitions vt dd f.assertion_definitions >>= fun _ ->
-  tag ~tag:"Error in definition of p"
-    (check_single_assertion_definitions vt dd f.assertion_definitions f.p)
-  >>= fun _ ->
-  tag ~tag:"Error in definition of q"
-    (check_single_assertion_definitions vt dd f.assertion_definitions f.q)
+let typecheck_parsed_file (pf : parsed_file_ast) : parsed_file_ir Or_error.t =
+  let vt = Ir_of_ast.Types.convert_variables_types pf.ast_variables_types in
+  check_assertion_definitions vt pf.ast_assertion_definitions >>= fun ads ->
+  Or_error.tag ~tag:"Error in definition of p"
+    (check_single_assertion_definitions vt ads pf.ast_p)
+  >>= fun p ->
+  Or_error.tag ~tag:"Error in definition of q"
+    (check_single_assertion_definitions vt ads pf.ast_q)
+  >>= fun q ->
+  return { p; q; variables_types = vt; assertion_definitions = ads }
 
-let preprocess_parsed_file (dd : distribution_definitions) (pf : parsed_file) :
-    parsed_file =
+let preprocess_parsed_file
+    ((dd, pf) : distribution_definitions * parsed_file_ast) : parsed_file_ast =
   let dd = Inline_distributions.simplify_defs dd in
   let process_one_assertion =
-    Fun.compose Assertions.Utils.flatten_and_star
+    Fn.compose Ast.Utils.flatten_and_star
       (Inline_distributions.inline_distribution_definitions dd)
   in
   {
-    variables_types = pf.variables_types;
-    assertion_definitions =
+    ast_variables_types = pf.ast_variables_types;
+    ast_assertion_definitions =
       List.map
-        (fun (i, p) -> (i, process_one_assertion p))
-        pf.assertion_definitions;
-    p = process_one_assertion pf.p;
-    q = process_one_assertion pf.q;
+        ~f:(fun (i, p) -> (i, process_one_assertion p))
+        pf.ast_assertion_definitions;
+    ast_p = process_one_assertion pf.ast_p;
+    ast_q = process_one_assertion pf.ast_q;
   }
 
 (** Tries to parse what's inside lexbuf using lexer as a scanner; *)
-let parse_content lexer lexbuf : parsed_file =
-  try
-    let dd, f = File_parser.main lexer lexbuf in
-    let typecheck = typecheck_parsed_file dd f in
-    if Result.is_error typecheck then (
-      iter_error typecheck ~f:(fun e ->
-          Printf.printf "Type error: %s\n" (Base.Error.to_string_mach e));
-      exit 1)
-    else preprocess_parsed_file dd f
-  with
-  | End_of_file -> exit 0
-  | File_parser.Error ->
-      let curr = lexbuf.Lexing.lex_curr_p in
-      let line = curr.Lexing.pos_lnum in
-      let cnum = curr.Lexing.pos_cnum - curr.Lexing.pos_bol in
-      let tok = Lexing.lexeme lexbuf in
-      Printf.eprintf "Parse error at line %d, column %d (token %s)\n" line cnum
-        tok;
-      exit 1
+let parse_content lexer lexbuf : parsed_file_ir =
+  (try File_parser.main lexer lexbuf with
+    | End_of_file -> Stdlib.exit 1
+    | File_parser.Error ->
+        let curr = lexbuf.Lexing.lex_curr_p in
+        let line = curr.Lexing.pos_lnum in
+        let cnum = curr.Lexing.pos_cnum - curr.Lexing.pos_bol in
+        let tok = Lexing.lexeme lexbuf in
+        Stdlib.Printf.eprintf "Parse error at line %d, column %d (token %s)\n"
+          line cnum tok;
+        Stdlib.exit 1)
+  |> preprocess_parsed_file |> typecheck_parsed_file
+  |> fun pf ->
+  match pf with
+  | Ok pf -> pf
+  | Error err ->
+      Stdlib.Printf.eprintf "Type error:\n";
+      Stdlib.Printf.eprintf "%s\n" (Error.to_string_hum err);
+      Stdlib.exit 1
 
-let parse_file (filename : string) : parsed_file =
+let parse_file (filename : string) : parsed_file_ir =
   In_channel.open_bin filename
   |> Lexing.from_channel
   |> parse_content Lexer.next_token

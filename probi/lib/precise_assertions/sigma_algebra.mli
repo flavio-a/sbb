@@ -9,9 +9,9 @@
 *)
 
 open Base
-open Assertions.Types
-open Assertions.Syntax
-open Assertions.Program_states
+open Ir.Types
+open Ir.Expr
+open Ir.Program_states
 open Prob_space_t
 
 val add_state_constraints :

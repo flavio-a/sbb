@@ -4,14 +4,14 @@
 %token ENTAILS "|-"
 %token VAR_UNIVERSAL "@universal"
 
-%type <Assertions.Types.variables_types> variables_types
-%type <Assertions.Types.distribution_definitions> distribution_definitions
-%type <Assertions.Types.assertion_definitions> assertion_definitions
-%type <(Syntax.assertion * Syntax.assertion)> entailment
-%start <Assertions.Types.distribution_definitions * Parsed_file.parsed_file> main
+%type <Ast.Types.variables_types> variables_types
+%type <Ast.Types.distribution_definitions> distribution_definitions
+%type <Ast.Types.assertion_definitions> assertion_definitions
+%type <(Ast.Syntax.assertion * Ast.Syntax.assertion)> entailment
+%start <Ast.Types.distribution_definitions * Parsed_file_t.parsed_file_ast> main
 
 %{
-  open Assertions
+  open Ast
 %}
 
 %%
@@ -41,7 +41,7 @@ var_annotation:
 variables_types:
   | separator
     { [] }
-  | id = IDENTIFIER ":" t = var_type an = var_annotation eol rest = variables_types
+  | id = IDENTIFIER ":" t = syntax_type an = var_annotation eol rest = variables_types
     { (id, { var_type = t; qualifier = an }) :: rest }
 
 distribution_definitions:
@@ -64,7 +64,7 @@ entailment:
 
 file:
   | comment vt = variables_types dd = distribution_definitions ad = assertion_definitions pq = entailment
-    { let (p, q) = pq in (dd, { variables_types = vt; assertion_definitions = ad; p = p; q = q}) }
+    { let (p, q) = pq in (dd, { ast_variables_types = vt; ast_assertion_definitions = ad; ast_p = p; ast_q = q}) }
 
 main:
   | eol res = file EOF

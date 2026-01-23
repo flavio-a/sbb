@@ -1,6 +1,6 @@
-open Assertions.Syntax
+open Ast.Syntax
 
-type state = Assertions.Types.distribution_definitions
+type state = Ast.Types.distribution_definitions
 
 let rec replace_distr (defs : state) (mu : distribution) : state * distribution
     =
@@ -29,8 +29,7 @@ let traverse_with_state (constr : assertion list -> 'a)
 (** Inline distributions definitions, assumes defs has already been simplified
 *)
 let rec inline_distribution_definitions
-    (defs : Assertions.Types.distribution_definitions) (p : assertion) :
-    assertion =
+    (defs : Ast.Types.distribution_definitions) (p : assertion) : assertion =
   let defs = simplify_defs defs in
   let inline_rec = inline_distribution_definitions defs in
   match p with

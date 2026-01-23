@@ -1,17 +1,18 @@
 (** Utils to encode an Assertions.Syntax.aexpr in the SMT *)
 
-open Base
-open Assertions.Syntax
+open Ir.Types
+open Ir.Expr
 open Program_states
+open Base
 
 (** Returns a Z3 expression encoding the aexpr evaluated on state st (with given
     accessors) *)
-let encode_aexpr (ctx : Z3.context) (accessors : accessors_association)
+let encode_typed_aexpr (ctx : Z3.context) (accessors : accessors_association)
     (st : Z3.Expr.expr) =
-  let rec go (a : aexpr) : Z3.Expr.expr * Z3.Sort.sort =
-    match a with
+  let rec go (a : typed_aexpr) : Z3.Expr.expr * Z3.Sort.sort =
+    match a.expr with
     | Id x ->
-        let acc_x = Base.Hashtbl.find_exn accessors x in
+        let acc_x = Base.Hashtbl.find_exn accessors x.id in
         (Z3.FuncDecl.apply acc_x [ st ], Z3.FuncDecl.get_range acc_x)
     | ValI v ->
         ( Z3.Arithmetic.Integer.mk_numeral_i ctx v,
@@ -48,8 +49,8 @@ let encode_bexpr (ctx : Z3.context) (accessors : accessors_association)
   let rec go (b : bexpr) : Z3.Expr.expr =
     match b with
     | Comparison (op, a1, a2) -> (
-        let e1, t1 = encode_aexpr ctx accessors st a1 in
-        let e2, t2 = encode_aexpr ctx accessors st a2 in
+        let e1, t1 = encode_typed_aexpr ctx accessors st a1 in
+        let e2, t2 = encode_typed_aexpr ctx accessors st a2 in
         if not (Z3.Sort.equal t1 t2) then
           raise (Invalid_argument "Should not happen if typechecks")
         else

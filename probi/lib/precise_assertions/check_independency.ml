@@ -1,5 +1,6 @@
 (** Checks if a list of probability spaces are independent *)
 
+open Ir.Types
 open Prob_space_t
 open Atoms_utils
 open Base
@@ -28,8 +29,8 @@ open Base
  *)
 
 (** Check for independence of a list of probability spaces. *)
-let are_independent (ctx : Z3.context) (vars : Assertions.Types.variables_types)
-    : prob_space list -> bool =
+let are_independent (ctx : Z3.context) (vars : variables_types) :
+    prob_space list -> bool =
   let solver = Z3.Solver.mk_solver ctx None in
   let state_sort = Smtencoding.Program_states.make_state_sort ctx vars in
   let accessors = Smtencoding.Program_states.get_accessors state_sort in

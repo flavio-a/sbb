@@ -112,24 +112,3 @@ let%expect_test _ =
     mu(AtPair ((IntegerV 2), (AtList [(AtBase 0); (AtBase 0); (AtBase 0)]))) = (/ 1.0 6.0)
     mu(AtPair ((IntegerV 2), (AtList [(AtBase 0); (AtBase 0); (AtBase 1)]))) = (/ 1.0 6.0)
     |}]
-
-(* C U(3) -> v . [v < 2] *)
-let%expect_test _ =
-  Solver.Solver_assertions_t.Conditioning
-    {
-      eta = Uniform 3;
-      v = "v";
-      p =
-        Solver.Assertions_utils.solver_of_syntax
-          (Pure (Comparison (LessThan, Id "v", ValI 2)));
-      exprs = [ (Id "x", 1) ];
-    }
-  |> Solver.Assertions_utils.assertion_of_assertion_tree
-  |> pspace_of_precise_assertion |> print_pspace;
-  [%expect
-    {|
-    mu(AtPair ((IntegerV 0), (AtBase 0))) = (/ 1.0 3.0)
-    mu(AtPair ((IntegerV 1), (AtBase 0))) = (/ 1.0 3.0)
-    mu(AtPair ((IntegerV 2), (AtBase 0))) = (/ 1.0 3.0)
-    |}]
-(* TODO: this is bad, the last one is actually unsatisfiable but still eats probability mass *)

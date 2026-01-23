@@ -1,6 +1,6 @@
 (** List of free variables in an assertion *)
 
-open Syntax
+open Expr
 module IdxSet = Set.Make (Int)
 
 type idx_set = IdxSet.t

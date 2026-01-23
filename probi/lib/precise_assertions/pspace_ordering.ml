@@ -27,9 +27,8 @@ open Option.Let_syntax
 (* Returns a map from atoms of p2 to atoms of p1 corresponding to inclusion,
    ignoring atoms with prob 0. If any atom of p2 with prob > 0 is not included
    in an atom of p1 with prob > 0, returns None *)
-let get_inclusion_map (ctx : Z3.context)
-    (vars : Assertions.Types.variables_types) (p1 : prob_space)
-    (p2 : prob_space) : (atom, atom) List.Assoc.t option =
+let get_inclusion_map (ctx : Z3.context) (vars : Ir.Types.variables_types)
+    (p1 : prob_space) (p2 : prob_space) : (atom, atom) List.Assoc.t option =
   let solver = Z3.Solver.mk_solver ctx None in
   let state_sort = Smtencoding.Program_states.make_state_sort ctx vars in
   let accessors = Smtencoding.Program_states.get_accessors state_sort in
@@ -66,8 +65,8 @@ let get_inclusion_map (ctx : Z3.context)
   source_atoms |> List.map ~f:pair_with_containing_atom |> Option.all
 
 (* <= between probability spaces: checks p1 <= p2 *)
-let le (ctx : Z3.context) (vars : Assertions.Types.variables_types)
-    (p1 : prob_space) (p2 : prob_space) : bool =
+let le (ctx : Z3.context) (vars : Ir.Types.variables_types) (p1 : prob_space)
+    (p2 : prob_space) : bool =
   (* If p1 <= p2 then there is a map from atoms of p2 to atoms of p1 *)
   match get_inclusion_map ctx vars p1 p2 with
   | None -> false

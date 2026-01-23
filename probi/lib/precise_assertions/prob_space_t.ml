@@ -1,8 +1,8 @@
 (** Type of probability spaces *)
 
-open Sexplib.Std
-open Assertions.Program_states
-open Assertions.Types
+open Ir.Program_states
+open Ir.Types
+open Base
 
 (** We represent atoms as either the special value Null (the only atom of
     probability 0), an index or a compound of other atoms *)
@@ -17,7 +17,7 @@ type atom =
 type atoms_set =
   (* A valid atom for (FiniteS n) is (Base j) for 0 <= j < n *)
   | ASFinite of int
-  | ASPair of finite_distribution_support * (value, atoms_set) Base.List.Assoc.t
+  | ASPair of finite_distribution_support * (value, atoms_set) List.Assoc.t
   | ASList of atoms_set list
 
 (* A σ-algebra is described by the set of atoms and a function from states to atoms *)

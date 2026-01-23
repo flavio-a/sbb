@@ -2,7 +2,8 @@
 
 open Base
 open Base.Option.Let_syntax
-open Assertions.Types
+open Ir.Types
+open Ir.Expr
 
 let mk_real_of_float (ctx : Z3.context) (p : float) : Z3.Expr.expr =
   Z3.Arithmetic.Real.mk_numeral_s ctx (Float.to_string p)
@@ -16,16 +17,14 @@ let prob_of_bernoulli (ctx : Z3.context) (p : Z3.Expr.expr) (b : bool) :
   if b then p else Z3.Arithmetic.mk_sub ctx [ z3_1f ctx; p ] |> z3_simplify_expr
 
 (** Computes the probability of a given outcome for a given distribution *)
-let probability_of_outcome (ctx : Z3.context)
-    (_vars : Assertions.Types.variables_types)
-    (mu : Assertions.Syntax.distribution) (v : Assertions.Program_states.value)
-    : Z3.Expr.expr =
+let probability_of_outcome (ctx : Z3.context) (mu : distribution)
+    (v : Ir.Program_states.value) : Z3.Expr.expr =
   match (mu, v) with
   | BernoulliF p, BooleanV b ->
       let p = mk_real_of_float ctx p in
       prob_of_bernoulli ctx p b
   | BernoulliI x, BooleanV b ->
-      let p = Z3.Arithmetic.Real.mk_const_s ctx x in
+      let p = Z3.Arithmetic.Real.mk_const_s ctx x.id in
       prob_of_bernoulli ctx p b
   | Uniform n, IntegerV v ->
       if 0 <= v && v < n then
@@ -38,9 +37,8 @@ let probability_of_outcome (ctx : Z3.context)
 
 (** Checks whether two given symbolic expressions are equal for every value of
     universally quantified variables. *)
-let equal_expr_forall (ctx : Z3.context)
-    (vars : Assertions.Types.variables_types) (e1 : Z3.Expr.expr)
-    (e2 : Z3.Expr.expr) : bool =
+let equal_expr_forall (ctx : Z3.context) (vars : variables_types)
+    (e1 : Z3.Expr.expr) (e2 : Z3.Expr.expr) : bool =
   (* This may be terrible performance idk *)
   let solver = Z3.Solver.mk_solver ctx None in
   let e1_e2_eq = Z3.Boolean.mk_eq ctx e1 e2 in
@@ -64,8 +62,8 @@ let equal_expr_forall (ctx : Z3.context)
 
 (** Checks whether the given symbolic expressions is 0 for every value of
     universally quantified variables. *)
-let equal_0_expr_forall (ctx : Z3.context)
-    (vars : Assertions.Types.variables_types) (e : Z3.Expr.expr) : bool =
+let equal_0_expr_forall (ctx : Z3.context) (vars : variables_types)
+    (e : Z3.Expr.expr) : bool =
   equal_expr_forall ctx vars e (z3_0f ctx)
 
 (** Checks if p => q is valid (for p, q expressions).
