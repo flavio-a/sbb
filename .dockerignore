@@ -1,0 +1,14 @@
+# Dev files
+.devcontainer
+.vscode
+
+.git
+.gitignore
+
+.pre-commit-config.yaml
+
+dune-workspace
+
+# Builds
+_build
+dune.lock

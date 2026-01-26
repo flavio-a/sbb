@@ -41,7 +41,7 @@ let%expect_test _ =
 
 (* (k<1> ~ flip) * (m<1> ~ Ber(p)) * |(c = k ^ m)<1>|
     ⊣⊢
-   C flip -> mv . (k<1> ~ flip) * |(m = mv)<1>| * |(c = k ^ m)<1>|   *)
+   C Ber(p) -> mv . (k<1> ~ flip) * |(m = mv)<1>| * |(c = k ^ m)<1>|   *)
 let%expect_test _ =
   let p : Ast.Syntax.assertion = Star [ kflip; mber; csure ] in
   let q : Ast.Syntax.assertion =

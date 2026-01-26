@@ -5,7 +5,7 @@
 (generate_opam_files true)
 
 (source
- (github flavioa/reponame))
+ (github flavio-a/probi))
 
 (authors "Flavio Ascari <flavio.ascari@uni-konstanz.de>")
 
@@ -13,7 +13,7 @@
 
 (license MIT)
 
-(documentation https://url/to/documentation)
+; (documentation https://url/to/documentation)
 
 (package
  (name probi)

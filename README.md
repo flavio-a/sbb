@@ -11,5 +11,10 @@ project and run
 ```
 This installs the ocaml libraries and it should prompt you to install some system-wide packages needed by z3.
 
-### Production
-TODO: ideally we provide a `Dockerfile`
+### Docker
+Build with the provided `Dockerfile`:
+```sh
+docker build .
+```
+
+Then you can enter the container and play around. `probi` is installed as a shell command, and you can use `dune` to build stuff and play around with tests.
