@@ -18,7 +18,6 @@ val add_state_constraints :
   Z3.context ->
   Z3.Solver.solver ->
   Smtencoding.Program_states.accessors_association ->
-  Z3.Expr.expr ->
   prob_space ->
   atom ->
   unit

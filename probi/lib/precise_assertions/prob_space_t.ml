@@ -26,7 +26,6 @@ type sigma_alg = {
   make_state_in_atom :
     Z3.context ->
     Smtencoding.Program_states.accessors_association ->
-    Z3.Expr.expr ->
     atom ->
     Z3.Expr.expr;
       (** Given an expression (the state) and an atom for the current σ-algebra,

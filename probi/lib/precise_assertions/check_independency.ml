@@ -33,8 +33,8 @@ let are_independent (ctx : Z3.context) (vars : variables_types) :
     prob_space list -> bool =
   let solver = Z3.Solver.mk_solver ctx None in
   let state_sort = Smtencoding.Program_states.make_state_sort ctx vars in
-  let accessors = Smtencoding.Program_states.get_accessors state_sort in
   let st = Z3.Expr.mk_const_s ctx "st" state_sort in
+  let accessors = Smtencoding.Program_states.get_accessors state_sort st in
   let rec go (prob_spaces : prob_space list) : bool =
     match prob_spaces with
     | [] -> Smtencoding.Utils.is_sat solver []
@@ -47,7 +47,7 @@ let are_independent (ctx : Z3.context) (vars : variables_types) :
             then true
             else (
               Z3.Solver.push solver;
-              Sigma_algebra.add_state_constraints ctx solver accessors st
+              Sigma_algebra.add_state_constraints ctx solver accessors
                 prob_space at;
               let answer = go prob_spaces' in
               Z3.Solver.pop solver 1;

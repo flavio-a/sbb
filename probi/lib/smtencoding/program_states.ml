@@ -33,12 +33,35 @@ let make_state_sort (ctx : Z3.context) (vars : variables_types) : Z3.Sort.sort =
         (List.map ~f:(Fn.const 1) state_vars);
     ]
 
-type accessors_association = (identifier, Z3.FuncDecl.func_decl) Hashtbl.t
+type accessors_association = (identifier, Z3.Expr.expr) Hashtbl.t
+(** State accessors: it's an association from identifiers to Z3 expressions
+    describing that value in the current state *)
 
 (** Given a state sort returns an association from variables to accessors *)
-let get_accessors (state_sort : Z3.Sort.sort) : accessors_association =
+let get_accessors (state_sort : Z3.Sort.sort) (st : Z3.Expr.expr) :
+    accessors_association =
   Z3.Datatype.get_accessors state_sort
   |> List.hd_exn
   |> Hashtbl.create_with_key_exn
        (module Base.String)
        ~get_key:(Fn.compose Z3.Symbol.get_string Z3.FuncDecl.get_name)
+  |> Hashtbl.map ~f:(fun acc -> Z3.FuncDecl.apply acc [ st ])
+
+(** Returns a list of variables that together make the state, and an association
+    to access them. *)
+let make_split_accessors ?(prefix : string = "_u_st_") (ctx : Z3.context)
+    (state_sort : Z3.Sort.sort) : Z3.Expr.expr list * accessors_association =
+  let names_with_sorts =
+    Z3.Datatype.get_accessors state_sort
+    |> List.hd_exn
+    |> List.map ~f:(fun f_decl ->
+        ( Z3.Symbol.get_string (Z3.FuncDecl.get_name f_decl),
+          Z3.FuncDecl.get_range f_decl ))
+  in
+  ( List.map names_with_sorts ~f:(fun (name, sort) ->
+        Z3.Expr.mk_const_s ctx (prefix ^ name) sort),
+    Hashtbl.of_alist_exn ~growth_allowed:false
+      (module Base.String)
+      names_with_sorts
+    |> Hashtbl.mapi ~f:(fun ~key ~data ->
+        Z3.Expr.mk_const_s ctx (prefix ^ key) data) )

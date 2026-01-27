@@ -7,24 +7,24 @@ open Base
 
 let add_state_constraints (ctx : Z3.context) (solver : Z3.Solver.solver)
     (accessors : Smtencoding.Program_states.accessors_association)
-    (st : Z3.Expr.expr) (pspace : prob_space) (at : atom) : unit =
-  Z3.Solver.add solver [ pspace.salg.make_state_in_atom ctx accessors st at ]
+    (pspace : prob_space) (at : atom) : unit =
+  Z3.Solver.add solver [ pspace.salg.make_state_in_atom ctx accessors at ]
 
 let sigmaalg_of_pure (b : bexpr) : sigma_alg =
   {
     atoms = ASFinite 1;
     make_state_in_atom =
-      (fun ctx accessors st ->
+      (fun ctx accessors ->
         match_atom_singleton
-          (Smtencoding.Encode_expr.encode_bexpr ctx accessors st b));
+          (Smtencoding.Encode_expr.encode_bexpr ctx accessors b));
   }
 
 let sigmaalg_of_dist (_vars : variables_types) ((a, i) : indexed_aexpr)
     (mu : distribution) : sigma_alg =
   if i <> 1 then raise (Invalid_argument "Relational stuff not supported")
   else
-    let make_a_equal ctx accessors st (e : Z3.Expr.expr) =
-      Smtencoding.Encode_expr.encode_typed_aexpr ctx accessors st a
+    let make_a_equal ctx accessors (e : Z3.Expr.expr) =
+      Smtencoding.Encode_expr.encode_typed_aexpr ctx accessors a
       |> fst |> Z3.Boolean.mk_eq ctx e
     in
     match Ir.Utils.support_of_finite_distribution mu with
@@ -32,18 +32,18 @@ let sigmaalg_of_dist (_vars : variables_types) ((a, i) : indexed_aexpr)
         {
           atoms = ASFinite 2;
           make_state_in_atom =
-            (fun ctx accessors st ->
+            (fun ctx accessors ->
               match_atom_bool (fun b ->
-                  make_a_equal ctx accessors st (Z3.Boolean.mk_val ctx b)));
+                  make_a_equal ctx accessors (Z3.Boolean.mk_val ctx b)));
         }
     | IntegerF vs ->
         let cardinality = List.length vs in
         {
           atoms = ASFinite cardinality;
           make_state_in_atom =
-            (fun ctx accessors st ->
+            (fun ctx accessors ->
               match_atom_finite cardinality (fun i ->
-                  make_a_equal ctx accessors st
+                  make_a_equal ctx accessors
                     (Z3.Arithmetic.Integer.mk_numeral_i ctx (List.nth_exn vs i))));
         }
 
@@ -54,21 +54,20 @@ let sigmaalg_of_sure (b : bexpr) (i : int) : sigma_alg =
       atoms = ASFinite 1;
       (* I can directly use b as state constraints *)
       make_state_in_atom =
-        (fun ctx accessors st ->
+        (fun ctx accessors ->
           match_atom_singleton
-            (Smtencoding.Encode_expr.encode_bexpr ctx accessors st b));
+            (Smtencoding.Encode_expr.encode_bexpr ctx accessors b));
     }
 
 let sigmaalg_of_star (sigma_algs : sigma_alg list) : sigma_alg =
   {
     atoms = ASList (List.map ~f:(fun salg -> salg.atoms) sigma_algs);
     make_state_in_atom =
-      (fun ctx accessort st ->
+      (fun ctx accessort ->
         match_atom_list (fun ats ->
             ats
             |> List.map2_exn
-                 ~f:(fun salgi ai ->
-                   salgi.make_state_in_atom ctx accessort st ai)
+                 ~f:(fun salgi ai -> salgi.make_state_in_atom ctx accessort ai)
                  sigma_algs
             |> Z3.Boolean.mk_and ctx));
   }
@@ -82,8 +81,8 @@ let sigmaalg_of_cond (eta : Ir.Expr.distribution)
         ( Ir.Utils.support_of_finite_distribution eta,
           List.Assoc.map sigma_algs_p ~f:(fun sa -> sa.atoms) );
     make_state_in_atom =
-      (fun ctx accessors st ->
+      (fun ctx accessors ->
         match_atom_pair (fun v at ->
             (List.Assoc.find_exn sigma_algs_p v ~equal:equal_value)
-              .make_state_in_atom ctx accessors st at));
+              .make_state_in_atom ctx accessors at));
   }
