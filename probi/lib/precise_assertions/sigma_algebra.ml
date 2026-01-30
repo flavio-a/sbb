@@ -63,11 +63,11 @@ let sigmaalg_of_star (sigma_algs : sigma_alg list) : sigma_alg =
   {
     atoms = ASList (List.map ~f:(fun salg -> salg.atoms) sigma_algs);
     make_state_in_atom =
-      (fun ctx accessort ->
+      (fun ctx accessors ->
         match_atom_list (fun ats ->
             ats
             |> List.map2_exn
-                 ~f:(fun salgi ai -> salgi.make_state_in_atom ctx accessort ai)
+                 ~f:(fun salgi ai -> salgi.make_state_in_atom ctx accessors ai)
                  sigma_algs
             |> Z3.Boolean.mk_and ctx));
   }

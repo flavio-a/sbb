@@ -5,15 +5,17 @@ open Precise_assertions
 open Precise_assertions.Prob_space_t
 open Test_utils
 
-let print_pspace (pspace : resource) : unit =
-  match pspace with
-  | None -> print "invalid resource"
-  | Some pspace ->
-      Atoms_utils.all_atoms_of pspace.salg.atoms
-      |> List.iter ~f:(fun at ->
-          Printf.sprintf "mu%s = %s" (show_atom at)
-            (Z3.Expr.to_string (pspace.mu at))
-          |> Stdio.print_endline)
+let print_pspace (pspace : prob_space) : unit =
+  let solver = Z3.Solver.mk_solver ctx None in
+  (* Stdio.print_endline (Z3.Expr.to_string pspace.independecy_constraint); *)
+  if Smtencoding.Utils.is_unsat solver [ pspace.independecy_constraint ] then
+    Stdio.print_endline "invalid resource"
+  else
+    Atoms_utils.all_atoms_of pspace.salg.atoms
+    |> List.iter ~f:(fun at ->
+        Printf.sprintf "mu%s = %s" (show_atom at)
+          (Z3.Expr.to_string (pspace.mu at))
+        |> Stdio.print_endline)
 
 (* Probability space for a simple Dist assertion: k<1> ~ flip *)
 let%expect_test _ =

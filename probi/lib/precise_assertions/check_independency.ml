@@ -1,12 +1,13 @@
 (** Checks if a list of probability spaces are independent *)
 
 open Ir.Types
+open Smtencoding.Symbolic_probabilities
 open Prob_space_t
 open Atoms_utils
 open Base
 
 (*
-  By Lemma 1.9: P1 and P2 are independent iff
+  By Lemma 1.10: P1 and P2 are independent iff
       ∀ a1, a2.  a1 ∩ a2 = ∅    =>    𝜇1(a1) = 0 \/ 𝜇2(a2) = 0
   This generalizes to a list of probability spaces as expected.
 
@@ -54,3 +55,40 @@ let are_independent (ctx : Z3.context) (vars : variables_types) :
               answer))
   in
   go
+
+(** Encode independence of (leaf) probability spaces in a Z3 expression. *)
+let encode_independency (ctx : Z3.context) (vars : variables_types)
+    (prob_spaces : leaf_prob_space list) : Z3.Expr.expr =
+  (* Special case: we only check independency if there's at least two leaves *)
+  if List.length prob_spaces < 2 then Z3.Boolean.mk_true ctx
+  else
+    let state_sort = Smtencoding.Program_states.make_state_sort ctx vars in
+    let u_state_vars, u_accessors =
+      Smtencoding.Program_states.make_split_accessors ctx state_sort
+    in
+    let atom_set =
+      ASList (List.map ~f:(fun (salg, _) -> salg.atoms) prob_spaces)
+    in
+    let make_single_atom_constraint : atom -> Z3.Expr.expr =
+      match_atom_list (fun ats ->
+          ats
+          |> List.mapi ~f:(fun i at_i ->
+              let salg_i, mu_i = List.nth_exn prob_spaces i in
+              let mu_at_i_eq_0 = Z3.Boolean.mk_eq ctx (mu_i at_i) (z3_0f ctx) in
+              let sigma_in_at_i =
+                salg_i.make_state_in_atom ctx u_accessors at_i
+              in
+              (mu_at_i_eq_0, sigma_in_at_i))
+          |> List.unzip
+          |> fun (mu_0s, in_at_is) ->
+          let univ_notin =
+            Z3.Quantifier.expr_of_quantifier
+              (Z3.Quantifier.mk_exists_const ctx u_state_vars
+                 (Z3.Boolean.mk_and ctx in_at_is)
+                 None [] [] None None)
+          in
+          Z3.Boolean.mk_or ctx (univ_notin :: mu_0s))
+    in
+    atom_set |> all_atoms_of
+    |> List.map ~f:make_single_atom_constraint
+    |> Z3.Boolean.mk_and ctx

@@ -5,6 +5,8 @@ open Atoms_utils
 open Smtencoding
 open Base
 
+(* TODO this is currently mega broken, add independency checks *)
+
 (*
   The definition is (F1, 𝜇1) <= (F2, 𝜇2) iff F1 ⊆ C(F2) ∧ 𝜇1 = 𝜇2|F1
 

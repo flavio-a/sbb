@@ -1,4 +1,4 @@
-open Base
+open! Base
 
 let () =
   let filename = (Sys.get_argv ()).(1) in
@@ -28,14 +28,12 @@ let () =
   | Ok p_precise, Ok q_precise ->
       let ctx = Z3.mk_context [] in
       let p_pspace =
-        Option.value_exn ~message:"There's no valid minimal resource for p"
-          (Precise_assertions.Prob_space.probspace_of_precise_assertion ctx
-             parsed_file.variables_types p_precise)
+        Precise_assertions.Prob_space.probspace_of_precise_assertion ctx
+          parsed_file.variables_types p_precise
       in
       let q_pspace =
-        Option.value_exn ~message:"There's no valid minimal resource for q"
-          (Precise_assertions.Prob_space.probspace_of_precise_assertion ctx
-             parsed_file.variables_types q_precise)
+        Precise_assertions.Prob_space.probspace_of_precise_assertion ctx
+          parsed_file.variables_types q_precise
       in
       let result =
         Precise_assertions.Pspace_ordering.le ctx parsed_file.variables_types

@@ -1,6 +1,5 @@
 # TODO list
 - put everything in a single SMT query for `get_inclusion_map` (what about `check_independency`?)
-  - add a field to the pspace that encodes independency
   - encode `P1 <= P2` as
     "forall u_vars . (not indep(P1) /\ not indep(P2)) \/ (indep(P1) /\ indep(P2) /\ inclusion_map /\ probabilities match)"
 - support for `conditioning`

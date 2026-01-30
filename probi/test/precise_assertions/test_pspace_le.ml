@@ -5,8 +5,8 @@ open Precise_assertions
 open Test_utils
 
 let print_le_wrapped p q =
-  let p_pspace = Option.value_exn (make_pspace p) in
-  let q_pspace = Option.value_exn (make_pspace q) in
+  let p_pspace = make_pspace p in
+  let q_pspace = make_pspace q in
   Pspace_ordering.le ctx vars p_pspace q_pspace |> Bool.to_string |> print
 
 (* Reflexivity *)

@@ -14,8 +14,8 @@ let print_hashtbl (htable : (atom, atom) List.Assoc.t option) : unit =
           |> Stdio.print_endline)
 
 let get_inclusion_map_wrapped p q =
-  let p_pspace = Option.value_exn (make_pspace p) in
-  let q_pspace = Option.value_exn (make_pspace q) in
+  let p_pspace = make_pspace p in
+  let q_pspace = make_pspace q in
   Pspace_ordering.get_inclusion_map ctx vars p_pspace q_pspace
 
 (* Identity *)

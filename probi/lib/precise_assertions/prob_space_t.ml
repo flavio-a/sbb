@@ -59,9 +59,14 @@ type prob_measure = atom -> Z3.Expr.expr
 (** A probability measure returns a Z3 expression of real sort, so that it can
     contain uninterpreted variables *)
 
-(* A probability space is described by a σ-algebra and a function from atoms to
-   probabilities *)
-type prob_space = { salg : sigma_alg; mu : prob_measure }
-type resource = prob_space option
+type leaf_prob_space = sigma_alg * prob_measure
+
+(* A probability space is described by a σ-algebra, a function from atoms to
+   probabilities and an additional expression encoding independence *)
+type prob_space = {
+  salg : sigma_alg;
+  mu : prob_measure;
+  independecy_constraint : Z3.Expr.expr;
+}
 
 let invalid_atom = Invalid_argument "Invalid atom shape"

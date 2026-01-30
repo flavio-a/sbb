@@ -28,7 +28,7 @@ let rec all_atoms_of (atoms_set : atoms_set) : atom list =
           List.map (all_atoms_of (ASList atoms_set')) ~f:(fun at' ->
               match at' with
               | AtList at'' -> AtList (at :: at'')
-              | _ -> raise (Failure "Doesn't happen")))
+              | _ -> raise (Match_failure ("Doesn't happen", 31, 15))))
 
 (** Matches an atom to be a singleton and returns f (). Raise if the atom is
     invalid *)
