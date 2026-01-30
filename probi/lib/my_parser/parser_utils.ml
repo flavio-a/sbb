@@ -43,7 +43,7 @@ let parse_content lexer lexbuf : parsed_file_ir =
         let line = curr.Lexing.pos_lnum in
         let cnum = curr.Lexing.pos_cnum - curr.Lexing.pos_bol in
         let tok = Lexing.lexeme lexbuf in
-        Stdlib.Printf.eprintf "Parse error at line %d, column %d (token %s)\n"
+        Stdlib.Printf.eprintf "Parse error at line %d, column %d (token '%s')\n"
           line cnum tok;
         Stdlib.exit 1)
   |> preprocess_parsed_file |> typecheck_parsed_file

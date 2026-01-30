@@ -1,5 +1,5 @@
 %token <int> INT
-%token <float> PROB
+%token <float> FLOAT
 %token <string> IDENTIFIER
 %token PLUS MINUS TIMES XOR MOD
 %token EQUAL NOTEQUAL
@@ -69,6 +69,8 @@ aexpr:
     { Syntax.Id id }
   | v = INT
     { Syntax.ValI v }
+  | v = FLOAT
+    { Syntax.ValR v }
   | LPAREN e = aexpr RPAREN
     { e }
   | aexpr PLUS aexpr
@@ -103,7 +105,7 @@ bexpr:
     { Syntax.BOr ($1, $3) }
 
 %public distribution:
-  | "Ber" "(" p = PROB ")"
+  | "Ber" "(" p = FLOAT ")"
     { Syntax.BernoulliF p }
   | "Ber" "(" x = identifier ")"
     { Syntax.BernoulliI x }
@@ -161,7 +163,7 @@ indexed_bexpr:
     { p }
   | p = identifier
     { Syntax.Id p }
-  | LBRACKET b = bexpr RBRACKET
+  | "[" b = bexpr "]"
     { Syntax.Pure b }
   | p = assertion AND q = assertion
     { Syntax.And [p; q] }

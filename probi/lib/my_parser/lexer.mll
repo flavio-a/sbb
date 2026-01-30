@@ -8,9 +8,10 @@ let whitespace = [' ''\t']+
 let newline = '\n'
 
 let alpha = ['a'-'z' 'A'-'Z']
-let id = ('_')?('_' | alpha | ['0'-'9'])*
+let id = alpha ('_' | alpha | ['0'-'9'])*
 
 let commtext = alpha | whitespace | ['0'-'9'] | '_' | '(' | ')' | "'" | ','
+let digit = ['0'-'9']
 
 rule next_token = parse
   | whitespace                            { next_token lexbuf }
@@ -18,8 +19,8 @@ rule next_token = parse
   (* This trims line comments *)
   | "//" commtext* newline                { Lexing.new_line lexbuf; COMMENT }
 
-  | ['0'-'9']+ as i                       { INT (int_of_string i) }
-  | ("0"?"."['0'-'9']+) as f              { PROB (float_of_string f) }
+  | digit+ as i                           { INT (int_of_string i) }
+  | "f" (digit? "." digit+ as f)          { FLOAT (float_of_string f) }
   | '+'                                   { PLUS }
   | '-'                                   { MINUS }
   | '*'                                   { TIMES }

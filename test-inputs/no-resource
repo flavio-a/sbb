@@ -1,0 +1,12 @@
+// finicky example, the entailment is true for every p but it involves invalid resources and instantiations of p
+x : Bool
+p : Real    @universal
+%
+bp := Ber(p)
+%
+
+%
+
+(x<1> ~ bp) * (x<1> ~ bp)
+|-
+(x<1> ~ bp) * [(p = f0.0) \/ p = f1.0]

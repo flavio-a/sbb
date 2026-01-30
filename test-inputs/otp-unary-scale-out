@@ -16,7 +16,7 @@ k5 : Bool
 m5 : Bool
 c5 : Bool
 %
-flip := Ber(0.5)
+flip := Ber(f0.5)
 %
 
 %

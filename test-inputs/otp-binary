@@ -4,7 +4,7 @@ m : Bool
 c : Bool
 p : Real    @universal
 %
-flip := Ber(0.5)
+flip := Ber(f0.5)
 %
 
 %

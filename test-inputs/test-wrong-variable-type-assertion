@@ -1,7 +1,7 @@
 // x is an int but the result of flip is a bool
 x : Int
 %
-flip := Ber(0.5)
+flip := Ber(f0.5)
 %
 
 %
