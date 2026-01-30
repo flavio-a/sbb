@@ -20,8 +20,8 @@ let%expect_test _ =
   kflip |> make_pspace |> print_pspace;
   [%expect
     {|
-    mu(AtBase 0) = (/ 1.0 2.0)
-    mu(AtBase 1) = (/ 1.0 2.0)
+    mu(AtList [(AtBase 0)]) = (/ 1.0 2.0)
+    mu(AtList [(AtBase 1)]) = (/ 1.0 2.0)
   |}]
 
 (* m<1> ~ Ber(p) *)
@@ -29,8 +29,8 @@ let%expect_test _ =
   mber |> make_pspace |> print_pspace;
   [%expect
     {|
-    mu(AtBase 0) = (+ 1.0 (* (- 1.0) p))
-    mu(AtBase 1) = p
+    mu(AtList [(AtBase 0)]) = (+ 1.0 (* (- 1.0) p))
+    mu(AtList [(AtBase 1)]) = p
   |}]
 
 (* Probability space for a simple Dist assertion: m<1> ~ Ber(0.7) *)
@@ -38,15 +38,15 @@ let%expect_test _ =
   mber7 |> make_pspace |> print_pspace;
   [%expect
     {|
-    mu(AtBase 0) = (/ 3.0 10.0)
-    mu(AtBase 1) = (/ 7.0 10.0)
+    mu(AtList [(AtBase 0)]) = (/ 3.0 10.0)
+    mu(AtList [(AtBase 1)]) = (/ 7.0 10.0)
   |}]
 
 (* Probability space for Pure assertion: |(c = k ^ m)<1>| *)
 let%expect_test _ =
   csure |> make_pspace |> print_pspace;
   [%expect {|
-    mu(AtBase 0) = 1.0
+    mu(AtList [(AtBase 0)]) = 1.0
   |}]
 
 (* More involved example: (k<1> ~ flip) * (m<1> ~ Ber(0.7)) * |(c = k ^ m)<1>| *)

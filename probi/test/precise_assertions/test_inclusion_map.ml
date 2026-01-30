@@ -23,8 +23,8 @@ let%expect_test _ =
   get_inclusion_map_wrapped kflip kflip |> print_hashtbl;
   [%expect
     {|
-    (AtBase 0)  ->  (AtBase 0)
-    (AtBase 1)  ->  (AtBase 1)
+    (AtList [(AtBase 0)])  ->  (AtList [(AtBase 0)])
+    (AtList [(AtBase 1)])  ->  (AtList [(AtBase 1)])
     |}]
 
 (* Unrelated spaces *)
@@ -37,10 +37,10 @@ let%expect_test _ =
   get_inclusion_map_wrapped kflip (Star [ kflip; cflip ]) |> print_hashtbl;
   [%expect
     {|
-    (AtList [(AtBase 0); (AtBase 0)])  ->  (AtBase 0)
-    (AtList [(AtBase 0); (AtBase 1)])  ->  (AtBase 0)
-    (AtList [(AtBase 1); (AtBase 0)])  ->  (AtBase 1)
-    (AtList [(AtBase 1); (AtBase 1)])  ->  (AtBase 1)
+    (AtList [(AtBase 0); (AtBase 0)])  ->  (AtList [(AtBase 0)])
+    (AtList [(AtBase 0); (AtBase 1)])  ->  (AtList [(AtBase 0)])
+    (AtList [(AtBase 1); (AtBase 0)])  ->  (AtList [(AtBase 1)])
+    (AtList [(AtBase 1); (AtBase 1)])  ->  (AtList [(AtBase 1)])
     |}]
 
 (* Actually involved example *)

@@ -48,8 +48,10 @@ let print = Stdio.print_string
 let vars = Ir_of_ast.Types.convert_variables_types syntax_vars
 
 let pspace_of_precise_assertion =
-  Precise_assertions.Prob_space.probspace_of_precise_assertion ctx vars "test"
+  Precise_assertions.Prob_space.probspace_of_precise_assertion ctx vars
 
-let make_pspace =
-  Fn.compose pspace_of_precise_assertion
-    (Ir_of_ast.Assertions.convert_assertion_exn vars [])
+let make_pspace p =
+  p
+  |> Ir_of_ast.Assertions.convert_assertion_exn vars []
+  |> Precise_assertions.Make_precise_assertion.precise_assertion_of_assertion
+  |> Or_error.ok_exn |> pspace_of_precise_assertion

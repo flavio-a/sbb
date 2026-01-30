@@ -12,7 +12,7 @@ a11 : Bool
 d0 : Bool
 d1 : Bool
 %
-flip := Ber(0.5)
+flip := Ber(f0.5)
 %
 
 %

@@ -7,26 +7,38 @@ let () =
     (Ir.Printer.string_of_assertion parsed_file.p)
     (Ir.Printer.string_of_assertion parsed_file.q)
   |> Stdlib.print_endline;
-  let context = parsed_file.assertion_definitions in
-  let p_solver = parsed_file.p in
-  let q_solver = parsed_file.q in
-  let is_precise_p : bool = Solver.Properties.is_precise context p_solver in
-  let is_precise_q : bool = Solver.Properties.is_precise context q_solver in
-  if not (is_precise_p && is_precise_q) then Stdlib.print_endline "not precise"
-  else
-    let ctx = Z3.mk_context [] in
-    let p_pspace =
-      Option.value_exn ~message:"There's not valid minimal resource for p"
-        (Precise_assertions.Prob_space.probspace_of_precise_assertion ctx
-           parsed_file.variables_types "p" p_solver)
-    in
-    let q_pspace =
-      Option.value_exn ~message:"There's not valid minimal resource for q"
-        (Precise_assertions.Prob_space.probspace_of_precise_assertion ctx
-           parsed_file.variables_types "q" q_solver)
-    in
-    let result =
-      Precise_assertions.Pspace_ordering.le ctx parsed_file.variables_types
-        q_pspace p_pspace
-    in
-    Printf.sprintf "%b" result |> Stdlib.print_endline
+  let _context = parsed_file.assertion_definitions in
+  let p_precise_error =
+    Precise_assertions.Make_precise_assertion.precise_assertion_of_assertion
+      parsed_file.p
+  in
+  let q_precise_error =
+    Precise_assertions.Make_precise_assertion.precise_assertion_of_assertion
+      parsed_file.q
+  in
+  match (p_precise_error, q_precise_error) with
+  | Error e, _ ->
+      e
+      |> Error.tag ~tag:"P is not precise"
+      |> Error.to_string_hum |> Stdlib.print_endline
+  | Ok _, Error e ->
+      e
+      |> Error.tag ~tag:"Q is not precise"
+      |> Error.to_string_hum |> Stdlib.print_endline
+  | Ok p_precise, Ok q_precise ->
+      let ctx = Z3.mk_context [] in
+      let p_pspace =
+        Option.value_exn ~message:"There's no valid minimal resource for p"
+          (Precise_assertions.Prob_space.probspace_of_precise_assertion ctx
+             parsed_file.variables_types p_precise)
+      in
+      let q_pspace =
+        Option.value_exn ~message:"There's no valid minimal resource for q"
+          (Precise_assertions.Prob_space.probspace_of_precise_assertion ctx
+             parsed_file.variables_types q_precise)
+      in
+      let result =
+        Precise_assertions.Pspace_ordering.le ctx parsed_file.variables_types
+          q_pspace p_pspace
+      in
+      Printf.sprintf "%b" result |> Stdlib.print_endline

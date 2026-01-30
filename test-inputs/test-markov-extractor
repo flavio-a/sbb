@@ -5,7 +5,7 @@ coin2 : Bool
 len : Int
 i : Int
 %
-flip := Ber(0.5)
+flip := Ber(f0.5)
 %
 // Outl can be whatever
 Outl  := (coin0<2> ~ flip)
