@@ -12,6 +12,13 @@ let z3_0f ctx = mk_real_of_float ctx 0.0
 let z3_1f ctx = mk_real_of_float ctx 1.0
 let z3_simplify_expr (e : Z3.Expr.expr) : Z3.Expr.expr = Z3.Expr.simplify e None
 
+let z3_between_0_1 ctx e : Z3.Expr.expr =
+  Z3.Boolean.mk_and ctx
+    [
+      Z3.Arithmetic.mk_le ctx (z3_0f ctx) e;
+      Z3.Arithmetic.mk_le ctx e (z3_1f ctx);
+    ]
+
 let prob_of_bernoulli (ctx : Z3.context) (p : Z3.Expr.expr) (b : bool) :
     Z3.Expr.expr =
   if b then p else Z3.Arithmetic.mk_sub ctx [ z3_1f ctx; p ] |> z3_simplify_expr

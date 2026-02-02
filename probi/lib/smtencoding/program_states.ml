@@ -20,7 +20,7 @@ let make_state_sort (ctx : Z3.context) (vars : variables_types) : Z3.Sort.sort =
       ~f:(fun (v, t) ->
         match t with
         | { qualifier = VarProgram; var_type } ->
-            get_variable_sort ctx var_type >>= fun s -> return (v, s)
+            get_variable_sort ctx var_type >>| fun s -> (v, s)
         | { qualifier = _; _ } -> None)
       vars
   in
@@ -65,3 +65,27 @@ let make_split_accessors ?(prefix : string = "_u_st_") (ctx : Z3.context)
       names_with_sorts
     |> Hashtbl.mapi ~f:(fun ~key ~data ->
         Z3.Expr.mk_const_s ctx (prefix ^ key) data) )
+
+(** Returns a list of accessors (Z3 expr) to varaibles. Return an association
+    identifier -> Z3 expression and a list of the expressions that make up the
+    program state. *)
+let make_vars_accessors ?(prefix : string = "_u_st_") (ctx : Z3.context)
+    (vars : variables_types) : accessors_association * Z3.Expr.expr list =
+  let vars_with_sort =
+    List.map vars ~f:(fun (v, t) ->
+        let is_program_var = equal_var_qualifier t.qualifier VarProgram in
+        let var_sort = get_variable_sort ctx t.var_type |> Option.value_exn in
+        let var_name = if is_program_var then prefix ^ v else v in
+        let var_expr = Z3.Expr.mk_const_s ctx var_name var_sort in
+        (v, (var_sort, var_expr, is_program_var)))
+  in
+  let association =
+    Hashtbl.of_alist_exn ~growth_allowed:false
+      ~size:(List.length vars_with_sort)
+      (module Base.String)
+      vars_with_sort
+    |> Hashtbl.map ~f:(fun (_, var_expr, _) -> var_expr)
+  in
+  ( association,
+    List.filter_map vars_with_sort ~f:(fun (_, (_, expr, is_program_var)) ->
+        Option.some_if is_program_var expr) )

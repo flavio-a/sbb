@@ -44,6 +44,12 @@ let kmequal : assertion = Sure (Comparison (Equal, Id "k", Id "m"), 1)
 (** |(m = mv)<1>| *)
 let mvequal : assertion = Sure (Comparison (Equal, Id "m", Id "mv"), 1)
 
+let purep01 : assertion =
+  Pure
+    (BOr
+       ( Comparison (Equal, Id "p", ValR 0.0),
+         Comparison (Equal, Id "p", ValR 1.0) ))
+
 let print = Stdio.print_string
 let vars = Ir_of_ast.Types.convert_variables_types syntax_vars
 

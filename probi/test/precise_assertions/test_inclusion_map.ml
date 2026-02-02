@@ -5,13 +5,16 @@ open Precise_assertions
 open Precise_assertions.Prob_space_t
 open Test_utils
 
-let print_hashtbl (htable : (atom, atom) List.Assoc.t option) : unit =
+let print_hashtbl (htable : (atom, atom option) List.Assoc.t option) : unit =
   match htable with
   | None -> print ">> not included"
   | Some htable ->
-      List.iter htable ~f:(fun a ->
-          Printf.sprintf "%s  ->  %s" (show_atom (fst a)) (show_atom (snd a))
-          |> Stdio.print_endline)
+      List.iter htable ~f:(fun (at2, at1) ->
+          Stdio.print_endline
+            (match at1 with
+            | None -> Printf.sprintf "%s  ->  /prob 0\\" (show_atom at2)
+            | Some at1 ->
+                Printf.sprintf "%s  ->  %s" (show_atom at2) (show_atom at1)))
 
 let get_inclusion_map_wrapped p q =
   let p_pspace = make_pspace p in
@@ -65,10 +68,29 @@ let%expect_test _ =
   |> print_hashtbl;
   [%expect {| >> not included |}]
 
-(* This is good check for testing <= later *)
+(* m ~ Ber(0.7) * c ~ Ber(0.6) included in k ~ flip * m ~ Ber(0.7) * |c = k ^ m|
+   Note that here <= is not valid, but there is inclusion between the atoms *)
 let%expect_test _ =
   get_inclusion_map_wrapped
     (Star [ mber7; cber6 ])
     (Star [ kflip; mber7; csure ])
-  |> Option.is_some |> Bool.to_string |> print;
-  [%expect {| true |}]
+  |> print_hashtbl;
+  [%expect
+    {|
+    (AtList [(AtBase 0); (AtBase 0); (AtBase 0)])  ->  (AtList [(AtBase 0); (AtBase 0)])
+    (AtList [(AtBase 0); (AtBase 1); (AtBase 0)])  ->  (AtList [(AtBase 1); (AtBase 1)])
+    (AtList [(AtBase 1); (AtBase 0); (AtBase 0)])  ->  (AtList [(AtBase 0); (AtBase 1)])
+    (AtList [(AtBase 1); (AtBase 1); (AtBase 0)])  ->  (AtList [(AtBase 1); (AtBase 0)])
+    |}]
+
+(* Somewhat unexpected example: m ~ Ber(p) * m ~ Ber(p) is, in fact, included in
+   m ~ Ber(p) * [(p = f0.0) \/ p = f1.0] because the inclusion map is computed
+   for some value of p, not all of them *)
+let%expect_test _ =
+  get_inclusion_map_wrapped (Star [ mber; mber ]) (Star [ mber; purep01 ])
+  |> print_hashtbl;
+  [%expect
+    {|
+    (AtList [(AtBase 0); (AtBase 0)])  ->  /prob 0\
+    (AtList [(AtBase 1); (AtBase 0)])  ->  (AtList [(AtBase 1); (AtBase 1)])
+    |}]

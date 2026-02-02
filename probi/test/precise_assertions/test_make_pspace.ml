@@ -7,7 +7,6 @@ open Test_utils
 
 let print_pspace (pspace : prob_space) : unit =
   let solver = Z3.Solver.mk_solver ctx None in
-  (* Stdio.print_endline (Z3.Expr.to_string pspace.independecy_constraint); *)
   if Smtencoding.Utils.is_unsat solver [ pspace.independecy_constraint ] then
     Stdio.print_endline "invalid resource"
   else
@@ -113,4 +112,16 @@ let%expect_test _ =
     mu(AtPair ((IntegerV 1), (AtList [(AtBase 0); (AtBase 0); (AtBase 1)]))) = (/ 1.0 6.0)
     mu(AtPair ((IntegerV 2), (AtList [(AtBase 0); (AtBase 0); (AtBase 0)]))) = (/ 1.0 6.0)
     mu(AtPair ((IntegerV 2), (AtList [(AtBase 0); (AtBase 0); (AtBase 1)]))) = (/ 1.0 6.0)
+    |}]
+
+(* Somewhat unexpected example: m<1> ~ Ber(p) * m<1> ~ Ber(p) is, in fact,
+   satisfiable because it's for some value of p, not all of them *)
+let%expect_test _ =
+  Star [ mber; mber ] |> make_pspace |> print_pspace;
+  [%expect
+    {|
+    mu(AtList [(AtBase 0); (AtBase 0)]) = (* (+ 1.0 (* (- 1.0) p)) (+ 1.0 (* (- 1.0) p)))
+    mu(AtList [(AtBase 0); (AtBase 1)]) = (* p (+ 1.0 (* (- 1.0) p)))
+    mu(AtList [(AtBase 1); (AtBase 0)]) = (* p (+ 1.0 (* (- 1.0) p)))
+    mu(AtList [(AtBase 1); (AtBase 1)]) = (* p p)
     |}]
