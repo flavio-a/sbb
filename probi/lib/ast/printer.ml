@@ -20,6 +20,7 @@ let rec string_of_aexpr_indexed (context : Types.variables_types) (a : aexpr)
 let rec string_of_bexpr_indexed (context : Types.variables_types) (b : bexpr)
     (i : int) : string =
   match b with
+  | BTrue -> show_bexpr b
   | Comparison (op, a1, a2) ->
       Printf.sprintf "%s %s %s"
         (string_of_aexpr_indexed context a1 i)

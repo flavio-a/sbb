@@ -1,8 +1,13 @@
 (* Description and utilities of SMT-solver states. *)
 
-open Ir.Types
+open Encode_expr
+open Ir.Expr
 open Base
 open Base.Option.Let_syntax
+
+type accessors_association = Encode_expr.accessors_association
+(** State accessors: it's an association from identifiers to Z3 expressions
+    describing that value in the current state *)
 
 let get_variable_sort (ctx : Z3.context) (v_type : var_type) :
     Z3.Sort.sort option =
@@ -32,10 +37,6 @@ let make_state_sort (ctx : Z3.context) (vars : variables_types) : Z3.Sort.sort =
         (List.map ~f:(fun (_, t) -> Some t) state_vars)
         (List.map ~f:(Fn.const 1) state_vars);
     ]
-
-type accessors_association = (identifier, Z3.Expr.expr) Hashtbl.t
-(** State accessors: it's an association from identifiers to Z3 expressions
-    describing that value in the current state *)
 
 (** Given a state sort returns an association from variables to accessors *)
 let get_accessors (state_sort : Z3.Sort.sort) (st : Z3.Expr.expr) :
@@ -89,3 +90,33 @@ let make_vars_accessors ?(prefix : string = "_u_st_") (ctx : Z3.context)
   ( association,
     List.filter_map vars_with_sort ~f:(fun (_, (_, expr, is_program_var)) ->
         Option.some_if is_program_var expr) )
+
+let make_plain_accessors ctx vars =
+  make_vars_accessors ~prefix:"" ctx vars |> fst
+
+(** Wraps an expression in universal quantification for all universal variables
+    in vars *)
+let wrap_in_universal_vars (ctx : Z3.context) (vars : variables_types)
+    (expr : Z3.Expr.expr) : Z3.Expr.expr =
+  let accessors = make_plain_accessors ctx vars in
+  let u_vars, u_constrs =
+    List.filter_map vars ~f:(fun (v, t) ->
+        match t.qualifier with
+        | VarUniversal constr ->
+            let var_sort =
+              get_variable_sort ctx t.var_type |> Option.value_exn
+            in
+            Some
+              ( Z3.Expr.mk_const_s ctx v var_sort,
+                encode_bexpr ctx accessors constr )
+        | _ -> None)
+    |> List.unzip
+  in
+  let constraints_imply =
+    Z3.Boolean.mk_implies ctx (Z3.Boolean.mk_and ctx u_constrs)
+  in
+  if List.length u_vars = 0 then expr
+  else
+    Z3.Quantifier.expr_of_quantifier
+      (Z3.Quantifier.mk_forall_const ctx u_vars (constraints_imply expr) None []
+         [] None None)

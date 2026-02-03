@@ -1,6 +1,6 @@
 (** Checks if a list of probability spaces are independent *)
 
-open Ir.Types
+open Ir.Expr
 open Smtencoding.Symbolic_probabilities
 open Prob_space_t
 open Atoms_utils

@@ -1,8 +1,23 @@
 (** Internal representation (IR) for assertions *)
 
-open Types
 open Expr
 open Base
+
+(** Explanation:
+    - for Boolean, first is whether true is in the support, second is whether
+      false is
+    - for IntegerB, the list contains all integers in the support *)
+type finite_distribution_support =
+  | Boolean of (bool * bool)
+  | IntegerF of int list
+[@@deriving eq]
+
+type infinite_distribution_support = IntegerI | RealI [@@deriving eq]
+
+type distribution_support =
+  | Finite of finite_distribution_support
+  | Infinite of infinite_distribution_support
+[@@deriving eq]
 
 (* Expressions |E<i> = v| that partitions a conditioning. We only store the E<i>
    (v must be the conditioning variable) *)

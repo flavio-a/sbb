@@ -27,6 +27,7 @@ type aexpr_comp_op =
 
 (** Boolean expressions *)
 type bexpr =
+  | BTrue
   | Comparison of aexpr_comp_op * aexpr * aexpr
   | BAnd of bexpr * bexpr
   | BOr of bexpr * bexpr

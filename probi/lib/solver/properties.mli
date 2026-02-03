@@ -1,13 +1,12 @@
 (** Utility functions to compute some simple properties of assertions *)
 
-open Ir.Types
 open Ir.Assertions
 module FV = Ir.Freevars
 module FVS = Ir.Freevars.VarSet
 module IDX = Ir.Indices
 module IDXS = Ir.Indices.IdxSet
 
-type context = assertion definitions
+type context = assertion Ir.Expr.definitions
 
 val is_precise : context -> assertion -> bool
 (** Check if an assertion is precise (conservative approximation) *)

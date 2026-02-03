@@ -1,4 +1,3 @@
-open Ir.Types
 open Ir.Expr
 open Ir.Program_states
 open Prob_space_t

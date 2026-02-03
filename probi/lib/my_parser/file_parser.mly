@@ -3,6 +3,7 @@
 // %token SECTIONEND "%"
 %token ENTAILS "|-"
 %token VAR_UNIVERSAL "@universal"
+%token VAR_PROBABILITY "@prob"
 
 %type <Ast.Types.variables_types> variables_types
 %type <Ast.Types.distribution_definitions> distribution_definitions
@@ -37,6 +38,7 @@ separator:
 var_annotation:
   | { VarProgram }
   | "@universal" { VarUniversal }
+  | "@prob" { VarProbability }
 
 variables_types:
   | separator

@@ -1,6 +1,5 @@
 (* Printing functions for Ast *)
 
-open Types
 open Expr
 open Assertions
 open Base
@@ -22,11 +21,13 @@ let string_of_aexpr_indexed (a : typed_aexpr) (i : int) : string =
 let string_of_bexpr_indexed (b : bexpr) (i : int) : string =
   let rec go (b : bexpr) =
     match b with
+    | BTrue -> show_bexpr b
     | Comparison (op, a1, a2) ->
         Printf.sprintf "%s %s %s"
           (string_of_aexpr_indexed a1 i)
           (show_aexpr_comp_op op)
           (string_of_aexpr_indexed a2 i)
+    | BNot b -> "¬ " ^ go b
     | BAnd (b1, b2) -> go b1 ^ " ∧ " ^ go b2
     | BOr (b1, b2) -> go b1 ^ " ∨ " ^ go b2
   in

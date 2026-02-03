@@ -1,6 +1,6 @@
 (** This file contains rules for simplification of the goal *)
 
-open Ir.Types
+open Ir.Expr
 open Ir.Assertions
 open Ir.Utils
 open State

@@ -1,6 +1,5 @@
 (** List of free variables in an assertion *)
 
-open Types
 open Expr
 module VarSet = Set.Make (String)
 
@@ -16,7 +15,9 @@ let rec fv_aexpr (a : typed_aexpr) : var_set =
 
 let rec fv_bexpr (b : bexpr) : var_set =
   match b with
+  | BTrue -> empty
   | Comparison (_, a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
+  | BNot b -> fv_bexpr b
   | BAnd (b1, b2) -> union (fv_bexpr b1) (fv_bexpr b2)
   | BOr (b1, b2) -> union (fv_bexpr b1) (fv_bexpr b2)
 

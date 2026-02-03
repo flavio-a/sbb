@@ -1,4 +1,3 @@
-open Ir.Types
 open Ir.Expr
 open Ir.Assertions
 open Base

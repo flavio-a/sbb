@@ -5,7 +5,9 @@ open Base
 
 type syntax_basic_type = Syntax.syntax_basic_type
 type syntax_type = Syntax.syntax_type
-type syntax_qualifier = VarProgram | VarUniversal [@@deriving eq, show]
+
+type syntax_qualifier = VarProgram | VarUniversal | VarProbability
+[@@deriving eq, show]
 
 type annotated_var_type = {
   var_type : syntax_type;

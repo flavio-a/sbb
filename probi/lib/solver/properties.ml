@@ -1,6 +1,6 @@
 (** Utility functions to compute some simple properties of assertions *)
 
-open Ir.Types
+open Ir.Expr
 open Ir.Assertions
 module FV = Ir.Freevars
 module FVS = Ir.Freevars.VarSet

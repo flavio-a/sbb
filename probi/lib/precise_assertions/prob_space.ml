@@ -16,7 +16,7 @@ open Sigma_algebra
 open Prob_space_t
 open Atoms_utils
 open Ir
-open Ir.Types
+open Ir.Expr
 open Ir.Program_states
 open Smtencoding.Symbolic_probabilities
 open Base
@@ -60,14 +60,14 @@ let mu_cond (ctx : Z3.context) (eta : Expr.distribution)
       let eta_factor : Z3.Expr.expr = probability_of_outcome ctx eta v in
       Z3.Arithmetic.mk_mul ctx [ mu_p at; eta_factor ] |> z3_simplify_expr)
 
-let probspace_of_precise_leaf (ctx : Z3.context) (vars : Types.variables_types)
+let probspace_of_precise_leaf (ctx : Z3.context) (vars : variables_types)
     (pl : precise_assertion_leaf) : leaf_prob_space =
   match pl with
   | PrecisePure b -> (sigmaalg_of_pure b, mu_pure ctx)
   | PreciseDist (ai, mu) -> (sigmaalg_of_dist vars ai mu, mu_dist ctx ai mu)
   | PreciseSure (b, i) -> (sigmaalg_of_sure b i, mu_sure ctx)
 
-let probspace_of_star (ctx : Z3.context) (vars : Types.variables_types)
+let probspace_of_star (ctx : Z3.context) (vars : variables_types)
     (pls : precise_assertion_leaf list) : prob_space =
   let pspaces = List.map ~f:(probspace_of_precise_leaf ctx vars) pls in
   let salg = List.map pspaces ~f:fst |> sigmaalg_of_star in
@@ -87,9 +87,8 @@ let independecy_constraint_of_cond (ctx : Z3.context) (eta : Expr.distribution)
       Z3.Boolean.mk_implies ctx eta_v_null prob_space.independecy_constraint)
   |> Z3.Boolean.mk_and ctx
 
-let probspace_of_precise_assertion (ctx : Z3.context)
-    (vars : Types.variables_types) ({ conds; ps } : precise_assertion) :
-    prob_space =
+let probspace_of_precise_assertion (ctx : Z3.context) (vars : variables_types)
+    ({ conds; ps } : precise_assertion) : prob_space =
   let rec iterate_conds (conds : (Expr.distribution * identifier) list) pls :
       prob_space =
     match conds with
@@ -98,7 +97,7 @@ let probspace_of_precise_assertion (ctx : Z3.context)
         let pp_inner = { conds; ps = pls } in
         Utils.all_support (Utils.support_of_finite_distribution eta)
         |> List.map ~f:(fun v ->
-            let v_var : Types.annotated_identifier =
+            let v_var : annotated_identifier =
               {
                 id = v_name;
                 tau =

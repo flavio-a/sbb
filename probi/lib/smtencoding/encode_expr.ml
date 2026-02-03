@@ -1,9 +1,9 @@
 (** Utils to encode an Assertions.Syntax.aexpr in the SMT *)
 
-open Ir.Types
 open Ir.Expr
-open Program_states
 open Base
+
+type accessors_association = (identifier, Z3.Expr.expr) Hashtbl.t
 
 (** Returns a Z3 expression encoding the aexpr evaluated on state st (with given
     accessors) *)
@@ -46,6 +46,7 @@ let encode_typed_aexpr (ctx : Z3.context) (accessors : accessors_association) =
 let encode_bexpr (ctx : Z3.context) (accessors : accessors_association) =
   let rec go (b : bexpr) : Z3.Expr.expr =
     match b with
+    | BTrue -> Z3.Boolean.mk_true ctx
     | Comparison (op, a1, a2) -> (
         let e1, t1 = encode_typed_aexpr ctx accessors a1 in
         let e2, t2 = encode_typed_aexpr ctx accessors a2 in
@@ -65,6 +66,9 @@ let encode_bexpr (ctx : Z3.context) (accessors : accessors_association) =
           | GreaterThan, Z3enums.INT_SORT | GreaterThan, Z3enums.REAL_SORT ->
               Z3.Arithmetic.mk_gt ctx e1 e2
           | _ -> raise (Invalid_argument "Invalid type of operands"))
+    | BNot b ->
+        let e = go b in
+        Z3.Boolean.mk_not ctx e
     | BAnd (b1, b2) ->
         let e1 = go b1 in
         let e2 = go b2 in

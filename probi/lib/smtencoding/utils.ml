@@ -16,10 +16,10 @@ let is_sat (solver : Solver.solver) (exprs : Expr.expr list) : bool =
   match Solver.check solver exprs with
   | SATISFIABLE -> true
   | UNSATISFIABLE -> false
-  | UNKNOWN -> raise (Failure "This should fail more gracefully in the future")
+  | UNKNOWN -> failwith "Too hard for the SMT"
 
 let is_unsat (solver : Solver.solver) (exprs : Expr.expr list) : bool =
   match Solver.check solver exprs with
   | SATISFIABLE -> false
   | UNSATISFIABLE -> true
-  | UNKNOWN -> raise (Failure "This should fail more gracefully in the future")
+  | UNKNOWN -> failwith "Too hard for the SMT"

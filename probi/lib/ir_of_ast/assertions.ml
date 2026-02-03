@@ -3,7 +3,6 @@
 module ASyntax = Ast.Syntax
 module ATypes = Ast.Types
 module APrinter = Ast.Printer
-open Ir.Types
 open Ir.Expr
 open Ir.Assertions
 open Base

@@ -1,6 +1,5 @@
 (* This file contains some static checks applied to the parser *)
 
-open Types
 open Expr
 open Assertions
 open Program_states
@@ -15,8 +14,11 @@ let is_program_variable (context : variables_types) (id : identifier) : bool =
   | Some { qualifier = _; _ } -> false
   | None -> false
 
+let is_universal_variable (v : annotated_var_type) : bool =
+  match v.qualifier with VarUniversal _ -> true | _ -> false
+
 let get_universal_variables : variables_types -> variables_types =
-  List.filter ~f:(fun (_, v) -> equal_var_qualifier v.qualifier VarUniversal)
+  List.filter ~f:(fun (_, v) -> is_universal_variable v)
 
 let typed_aexpr_of_value (v : value) : typed_aexpr =
   match v with

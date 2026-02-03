@@ -2,7 +2,7 @@
 k : Bool
 m : Bool
 c : Bool
-p : Real @universal
+p : Real @prob
 %
 flip := Ber(f0.5)
 %

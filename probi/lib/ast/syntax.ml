@@ -37,6 +37,7 @@ type aexpr_comp_op =
 
 (* Boolean expressions *)
 type bexpr =
+  | BTrue [@printer fun fmt () -> fprintf fmt "True"]
   | Comparison of aexpr_comp_op * aexpr * aexpr
       [@printer
         fun fmt (op, a1, a2) ->

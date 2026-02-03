@@ -2,7 +2,6 @@
 
 module ASyntax = Ast.Syntax
 module ATypes = Ast.Types
-open Ir.Types
 open Ir.Expr
 open Base
 open Base.Or_error
@@ -116,6 +115,7 @@ let convert_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
   let repack constructor (a1, a2) : bexpr = Comparison (constructor, a1, a2) in
   let rec go (b : ASyntax.bexpr) =
     match b with
+    | BTrue -> return BTrue
     | Comparison (op, a1, a2) -> (
         match op with
         | Equal -> check_equal "equate" a1 a2 >>| repack Equal

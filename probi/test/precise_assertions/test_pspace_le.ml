@@ -24,7 +24,7 @@ let%expect_test _ =
   print_le_wrapped kflip (Star [ kflip; cflip ]);
   [%expect {| true |}]
 
-(* Actually involved example *)
+(* (m ~ Ber(0.7)) * (c ~ flip) |- (k ~ flip) * (m ~ Ber(0.7)) * |(c = k ^ m)| *)
 let%expect_test _ =
   print_le_wrapped (Star [ mber7; cflip ]) (Star [ kflip; mber7; csure ]);
   [%expect {| true |}]
@@ -39,9 +39,9 @@ let%expect_test _ =
   print_le_wrapped (Star [ mber; cflip ]) (Star [ kflip; mber; csure ]);
   [%expect {| true |}]
 
-(* (k<1> ~ flip) * (m<1> ~ Ber(p)) * |(c = k ^ m)<1>|
+(* (k ~ flip) * (m ~ Ber(p)) * |(c = k ^ m)|
     ⊣⊢
-   C Ber(p) -> mv . (k<1> ~ flip) * |(m = mv)<1>| * |(c = k ^ m)<1>|   *)
+   C Ber(p) -> mv . (k ~ flip) * |(m = mv)| * |(c = k ^ m)|   *)
 let%expect_test _ =
   let p : Ast.Syntax.assertion = Star [ kflip; mber; csure ] in
   let q : Ast.Syntax.assertion =

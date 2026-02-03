@@ -13,7 +13,7 @@ let syntax_vars : variables_types =
     ("c", { var_type = Basic Boolean; qualifier = VarProgram });
     ("x", { var_type = Basic Integer; qualifier = VarProgram });
     ("y", { var_type = Basic Integer; qualifier = VarProgram });
-    ("p", { var_type = Basic Real; qualifier = VarUniversal });
+    ("p", { var_type = Basic Real; qualifier = VarProbability });
   ]
 
 (** k<1> ~ flip *)

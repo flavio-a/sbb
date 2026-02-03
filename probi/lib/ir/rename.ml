@@ -5,7 +5,6 @@
     - "replace" functions replace a variable with a value (possibly failing if
       types mismatch) *)
 
-open Types
 open Expr
 open Assertions
 open Program_states
@@ -51,7 +50,9 @@ let rec rename_var_bexpr (oldx : identifier) (newx : annotated_identifier)
   let ra = rename_var_aexpr oldx newx in
   let rb = rename_var_bexpr oldx newx in
   match b with
+  | BTrue -> BTrue
   | Comparison (op, a1, a2) -> Comparison (op, ra a1, ra a2)
+  | BNot b -> BNot (rb b)
   | BAnd (b1, b2) -> BAnd (rb b1, rb b2)
   | BOr (b1, b2) -> BOr (rb b1, rb b2)
 
@@ -60,9 +61,11 @@ let rec replace_var_bexpr (x : annotated_identifier) (v : value) (b : bexpr) :
   let ra = replace_var_aexpr x v in
   let rb = replace_var_bexpr x v in
   match b with
+  | BTrue -> return (BTrue : bexpr)
   | Comparison (op, a1, a2) ->
       ra a1 >>= fun a1 ->
       ra a2 >>= fun a2 -> return (Comparison (op, a1, a2) : bexpr)
+  | BNot b -> rb b >>| fun b -> (BNot b : bexpr)
   | BAnd (b1, b2) ->
       rb b1 >>= fun b1 ->
       rb b2 >>= fun b2 -> return (BAnd (b1, b2) : bexpr)

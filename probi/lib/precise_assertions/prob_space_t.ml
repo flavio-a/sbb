@@ -1,8 +1,8 @@
 (** Type for probability spaces of precise assertions *)
 
 open Ir.Program_states
-open Ir.Types
 open Ir.Expr
+open Ir.Assertions
 open Base
 
 type precise_assertion_leaf =

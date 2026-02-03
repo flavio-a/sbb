@@ -1,6 +1,6 @@
 open Prob_space_t
 open Ir
-open Ir.Types
+open Ir.Expr
 open Base
 open Base.Or_error
 
@@ -30,7 +30,7 @@ let rec precise_assertion_of_assertion (p : Ir.Assertions.assertion) :
   | Assertions.Exist _ -> error_string "Exist is not precise"
   | Assertions.Relational _ -> error_string "Relational not supported"
 
-let replace_variable_leaf (old_var : Ir.Types.annotated_identifier)
+let replace_variable_leaf (old_var : annotated_identifier)
     (v : Ir.Program_states.value) (p : precise_assertion_leaf) :
     precise_assertion_leaf Or_error.t =
   match p with
@@ -43,7 +43,7 @@ let replace_variable_leaf (old_var : Ir.Types.annotated_identifier)
       Ir.Rename.replace_var_bexpr old_var v b >>| fun b -> PreciseSure (b, i)
 
 let replace_variable ({ conds; ps } : precise_assertion)
-    (old_var : Ir.Types.annotated_identifier) (v : Ir.Program_states.value) :
+    (old_var : annotated_identifier) (v : Ir.Program_states.value) :
     precise_assertion Or_error.t =
   List.fold_right conds
     ~init:(return ([], true))

@@ -3,11 +3,11 @@ k : Int
 m : Int
 c : Int
 %
-msgsampl := U(10)
+msgsampl := U(5)
 unif := U(20)
 %
 
 %
-(k<1> ~ unif) * (m<1> ~ msgsampl) * |(c = (k + m) % 20)<1>|
+(m<1> ~ msgsampl) * (k<1> ~ unif) * |(c = (k + m) % 20)<1>|
 |-
 (m<1> ~ msgsampl) * (c<1> ~ unif)
