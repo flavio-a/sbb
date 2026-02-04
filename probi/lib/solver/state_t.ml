@@ -2,6 +2,7 @@
 
 open Ir.Expr
 open Ir.Assertions
+open Base
 
 type context = variables_types * (identifier * assertion) list
 (** A context is a type assignment and a map from identifiers to assertions *)
@@ -19,3 +20,9 @@ type quantified_goal =
   | Existential of identifier * var_type * quantified_goal
 
 type solver_state = context * quantified_goal list
+type rule_output = quantified_goal list * bool
+
+type rule = context -> single_goal -> quantified_goal list * bool
+(** A rule operates on a single goal. First it checks for applicability (which
+    may change the annotations in the state), and then if possible it fires. The
+    additional boolean records whether the rule was fired or not. *)

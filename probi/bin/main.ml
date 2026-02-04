@@ -1,4 +1,4 @@
-open! Base
+open Base
 
 let () =
   let filename = (Sys.get_argv ()).(1) in

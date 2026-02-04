@@ -5,6 +5,7 @@ module FV = Ir.Freevars
 module FVS = Ir.Freevars.VarSet
 module IDX = Ir.Indices
 module IDXS = Ir.Indices.IdxSet
+open Base
 
 type context = assertion Ir.Expr.definitions
 
