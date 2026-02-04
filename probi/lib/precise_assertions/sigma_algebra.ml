@@ -5,7 +5,7 @@ open Atoms_utils
 open Base
 
 let add_state_constraints (ctx : Z3.context) (solver : Z3.Solver.solver)
-    (accessors : Smtencoding.Program_states.accessors_association)
+    (accessors : Smtencoding.Encode_expr.accessors_association)
     (pspace : prob_space) (at : atom) : unit =
   Z3.Solver.add solver [ pspace.salg.make_state_in_atom ctx accessors at ]
 

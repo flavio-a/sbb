@@ -16,7 +16,7 @@ open Prob_space_t
 val add_state_constraints :
   Z3.context ->
   Z3.Solver.solver ->
-  Smtencoding.Program_states.accessors_association ->
+  Smtencoding.Encode_expr.accessors_association ->
   prob_space ->
   atom ->
   unit

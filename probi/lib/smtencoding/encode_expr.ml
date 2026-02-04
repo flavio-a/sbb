@@ -4,6 +4,8 @@ open Ir.Expr
 open Base
 
 type accessors_association = (identifier, Z3.Expr.expr) Hashtbl.t
+(** Variables accessors: it's an association from identifiers to Z3 expressions
+    that retrieves that value. *)
 
 (** Returns a Z3 expression encoding the aexpr evaluated on state st (with given
     accessors) *)

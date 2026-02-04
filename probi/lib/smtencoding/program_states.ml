@@ -3,11 +3,6 @@
 open Encode_expr
 open Ir.Expr
 open Base
-open Base.Option.Let_syntax
-
-type accessors_association = Encode_expr.accessors_association
-(** State accessors: it's an association from identifiers to Z3 expressions
-    describing that value in the current state *)
 
 let get_variable_sort (ctx : Z3.context) (v_type : var_type) :
     Z3.Sort.sort option =
@@ -16,37 +11,6 @@ let get_variable_sort (ctx : Z3.context) (v_type : var_type) :
   | TBasic TBoolean -> Some (Z3.Boolean.mk_sort ctx)
   | TBasic TInteger -> Some (Z3.Arithmetic.Integer.mk_sort ctx)
   | TBasic TReal -> Some (Z3.Arithmetic.Real.mk_sort ctx)
-
-(** Create the sort of States given variables_types *)
-let make_state_sort (ctx : Z3.context) (vars : variables_types) : Z3.Sort.sort =
-  let mk_string = Z3.Symbol.mk_string ctx in
-  let state_vars =
-    List.filter_map
-      ~f:(fun (v, t) ->
-        match t with
-        | { qualifier = VarProgram; var_type } ->
-            get_variable_sort ctx var_type >>| fun s -> (v, s)
-        | { qualifier = _; _ } -> None)
-      vars
-  in
-  let state_symb = mk_string "State" in
-  Z3.Datatype.mk_sort ctx state_symb
-    [
-      Z3.Datatype.mk_constructor_s ctx "mkstate" state_symb
-        (List.map ~f:(Fn.compose mk_string fst) state_vars)
-        (List.map ~f:(fun (_, t) -> Some t) state_vars)
-        (List.map ~f:(Fn.const 1) state_vars);
-    ]
-
-(** Given a state sort returns an association from variables to accessors *)
-let get_accessors (state_sort : Z3.Sort.sort) (st : Z3.Expr.expr) :
-    accessors_association =
-  Z3.Datatype.get_accessors state_sort
-  |> List.hd_exn
-  |> Hashtbl.create_with_key_exn
-       (module Base.String)
-       ~get_key:(Fn.compose Z3.Symbol.get_string Z3.FuncDecl.get_name)
-  |> Hashtbl.map ~f:(fun acc -> Z3.FuncDecl.apply acc [ st ])
 
 (** Returns a list of variables that together make the state, and an association
     to access them. *)
@@ -93,30 +57,3 @@ let make_vars_accessors ?(prefix : string = "_u_st_") (ctx : Z3.context)
 
 let make_plain_accessors ctx vars =
   make_vars_accessors ~prefix:"" ctx vars |> fst
-
-(** Wraps an expression in universal quantification for all universal variables
-    in vars *)
-let wrap_in_universal_vars (ctx : Z3.context) (vars : variables_types)
-    (expr : Z3.Expr.expr) : Z3.Expr.expr =
-  let accessors = make_plain_accessors ctx vars in
-  let u_vars, u_constrs =
-    List.filter_map vars ~f:(fun (v, t) ->
-        match t.qualifier with
-        | VarUniversal constr ->
-            let var_sort =
-              get_variable_sort ctx t.var_type |> Option.value_exn
-            in
-            Some
-              ( Z3.Expr.mk_const_s ctx v var_sort,
-                encode_bexpr ctx accessors constr )
-        | _ -> None)
-    |> List.unzip
-  in
-  let constraints_imply =
-    Z3.Boolean.mk_implies ctx (Z3.Boolean.mk_and ctx u_constrs)
-  in
-  if List.length u_vars = 0 then expr
-  else
-    Z3.Quantifier.expr_of_quantifier
-      (Z3.Quantifier.mk_forall_const ctx u_vars (constraints_imply expr) None []
-         [] None None)

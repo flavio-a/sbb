@@ -1,9 +1,9 @@
 (** Tests for computation of probability spaces of precise assertions *)
 
 open Base
-open Precise_assertions
 open Precise_assertions.Prob_space_t
 open Test_utils
+open Get_inclusion_map
 
 let print_hashtbl (htable : (atom, atom option) List.Assoc.t option) : unit =
   match htable with
@@ -15,11 +15,6 @@ let print_hashtbl (htable : (atom, atom option) List.Assoc.t option) : unit =
             | None -> Printf.sprintf "%s  ->  /prob 0\\" (show_atom at2)
             | Some at1 ->
                 Printf.sprintf "%s  ->  %s" (show_atom at2) (show_atom at1)))
-
-let get_inclusion_map_wrapped p q =
-  let p_pspace = make_pspace p in
-  let q_pspace = make_pspace q in
-  Pspace_ordering.get_inclusion_map ctx vars p_pspace q_pspace
 
 (* Identity *)
 let%expect_test _ =
@@ -85,12 +80,15 @@ let%expect_test _ =
 
 (* Somewhat unexpected example: m ~ Ber(p) * m ~ Ber(p) is, in fact, included in
    m ~ Ber(p) * [(p = f0.0) \/ p = f1.0] because the inclusion map is computed
-   for some value of p, not all of them *)
+   for some value of p, not all of them.
+
+   Note that this test is somewhat fragile because which atom has probability 0
+   depends on the SMT-solver choice of p. *)
 let%expect_test _ =
   get_inclusion_map_wrapped (Star [ mber; mber ]) (Star [ mber; purep01 ])
   |> print_hashtbl;
   [%expect
     {|
-    (AtList [(AtBase 0); (AtBase 0)])  ->  /prob 0\
-    (AtList [(AtBase 1); (AtBase 0)])  ->  (AtList [(AtBase 1); (AtBase 1)])
+    (AtList [(AtBase 0); (AtBase 0)])  ->  (AtList [(AtBase 0); (AtBase 0)])
+    (AtList [(AtBase 1); (AtBase 0)])  ->  /prob 0\
     |}]
