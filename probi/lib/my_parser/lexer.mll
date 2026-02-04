@@ -43,6 +43,7 @@ rule next_token = parse
   | '>'                                   { RANGLE }
   | "/\\"                                 { AND }
   | "\\/"                                 { OR }
+  | "true"                                { TRUE }
 
   | "Ber"                                 { BERNOULLI }
   | "U"                                   { UNIFORM }

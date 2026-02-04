@@ -23,6 +23,7 @@
 %token PUTS "->"
 %token ALMOSTSURE "|"
 
+%token TRUE
 %token BERNOULLI "Ber"
 %token UNIFORM "U"
 
@@ -103,6 +104,8 @@ bexpr:
     { Syntax.BAnd ($1, $3) }
   | bexpr OR bexpr
     { Syntax.BOr ($1, $3) }
+  | TRUE
+    { Syntax.BTrue }
 
 %public distribution:
   | "Ber" "(" p = FLOAT ")"

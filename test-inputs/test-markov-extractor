@@ -1,5 +1,4 @@
 // one time pad unary spec
-coin0 : Bool
 coin1 : Bool
 coin2 : Bool
 len : Int
@@ -8,9 +7,9 @@ i : Int
 flip := Ber(f0.5)
 %
 // Outl can be whatever
-Outl  := (coin0<2> ~ flip)
+Outl  := |true<1>|
 Outl1 := Outl * (coin1<1> ~ flip)
 Pi  := E mu : Distr(Int) . (C mu -> l . (|(len = l /\ l <= i)<1>| * Outl))
-Pi1 := E mu : Distr(Int) . (C mu -> l . (|(len = l /\ l + 1i <= i + 1i)<1>| * Outl1))
+Pi1 := E mu : Distr(Int) . (C mu -> l . (|(len = l /\ l + 1 <= i + 1)<1>| * Outl1))
 %
 |(coin1 != coin2)<1>| * ((coin1<1> ~ flip) /\ (coin2<1> ~ flip)) * Pi |- Pi1
