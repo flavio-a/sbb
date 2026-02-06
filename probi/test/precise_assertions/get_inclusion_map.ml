@@ -19,7 +19,9 @@ let get_inclusion_map (ctx : Z3.context) (vars : Ir.Expr.variables_types)
     (p1 : prob_space) (p2 : prob_space) :
     (atom, atom option) List.Assoc.t option =
   let solver = Z3.Solver.mk_solver ctx None in
-  let accessors, state_vars = Program_states.make_vars_accessors ctx vars in
+  let accessors, state_vars =
+    Program_states.make_vars_accessors ~prefix:"_u_st_" ctx vars
+  in
   let inclusion_map = mk_smt_inclusion_map ctx accessors state_vars p1 p2 in
   Z3.Solver.add solver [ inclusion_map.encoding ];
   (* SMT solve *)

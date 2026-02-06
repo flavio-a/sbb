@@ -3,6 +3,7 @@
 open Prob_space_t
 open Atoms_utils
 open Smtencoding
+open Smtencoding.Symbolic_probabilities
 open Base
 
 (*
@@ -46,7 +47,6 @@ let mk_smt_inclusion_map (ctx : Z3.context)
     (accessors : Encode_expr.accessors_association)
     (state_vars : Z3.Expr.expr list) (p1 : prob_space) (p2 : prob_space) :
     inclusion_map_encoding =
-  let z3_0f = Symbolic_probabilities.z3_0f ctx in
   (* Giving "names" to probabilities of atoms *)
   let p1_atoms_prob =
     all_atoms_of p1.atoms |> List.map ~f:(fun at1 -> (at1, p1.mu at1))
@@ -62,8 +62,8 @@ let mk_smt_inclusion_map (ctx : Z3.context)
      This expression is true iff at2 ⊆ at1.
      *)
   let make_indicator_def (at1, mu1at) (at2, mu2at) =
-    let mu1at_notnull = Z3.Boolean.mk_distinct ctx [ z3_0f; mu1at ] in
-    let mu2at_notnull = Z3.Boolean.mk_distinct ctx [ z3_0f; mu2at ] in
+    let mu1at_notnull = mk_nonnull ctx mu1at in
+    let mu2at_notnull = mk_nonnull ctx mu2at in
     let ite_guard = Z3.Boolean.mk_and ctx [ mu1at_notnull; mu2at_notnull ] in
     let in_at1 = p1.mk_state_in_atom accessors at1 in
     let in_at2 = p2.mk_state_in_atom accessors at2 in
@@ -88,7 +88,7 @@ let mk_smt_inclusion_map (ctx : Z3.context)
      probability or exactly one of the i_{.,at2} is true. *)
   let prob_null_or_one_ind (_, (inds_at2, mu2at)) : Z3.Expr.expr =
     let inds_at2 = List.map ~f:snd inds_at2 in
-    let mu2at_null = Z3.Boolean.mk_eq ctx z3_0f mu2at in
+    let mu2at_null = mk_null ctx mu2at in
     Z3.Boolean.mk_or ctx [ mu2at_null; Utils.mk_exactly_one ctx inds_at2 ]
   in
   {
@@ -114,7 +114,7 @@ let mk_probabilities_match (ctx : Z3.context)
   let mu2ite (i2 : int) (ind : Z3.Expr.expr) : Z3.Expr.expr =
     Z3.Boolean.mk_ite ctx ind
       (List.nth_exn inclusion_map.mu2_values i2)
-      (Symbolic_probabilities.z3_0f ctx)
+      (z3_0f ctx)
   in
   let combined_probs : Z3.Expr.expr List.t =
     List.mapi indicators_by_at1 ~f:(fun i1 inds ->
@@ -127,8 +127,11 @@ let mk_probabilities_match (ctx : Z3.context)
 (** <= between probability spaces: checks p1 <= p2 *)
 let le (ctx : Z3.context) (vars : Ir.Expr.variables_types) (p1 : prob_space)
     (p2 : prob_space) : bool =
+  let prefix = "_u_st_" in
   (* Stdlib.print_endline "Starting encoding..."; *)
-  let accessors, st_vars = Program_states.make_vars_accessors ctx vars in
+  let accessors, st_vars =
+    Program_states.make_vars_accessors ~prefix ctx vars
+  in
   (* encode `P1 <= P2` as
      forall u_vars .
           (not hasModel(P1) /\ not hasModel(P2))
@@ -156,7 +159,7 @@ let le (ctx : Z3.context) (vars : Ir.Expr.variables_types) (p1 : prob_space)
   in
   let le_expr =
     Z3.Boolean.mk_or ctx [ not_indep_p1_p2; indep_p1_p2_inclusion_prob ]
-    |> Quantifiers_utils.wrap_in_universal_vars ctx vars
+    |> Quantifiers_utils.wrap_in_universal_vars ~prefix ctx vars
   in
   (* Stdlib.print_endline "Sending to SMT solver..."; *)
   let solver = Z3.Solver.mk_solver ctx None in

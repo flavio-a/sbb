@@ -19,6 +19,8 @@ open Ir.Expr
 open Ir.Program_states
 open Smtencoding.Symbolic_probabilities
 open Smtencoding.Encode_expr
+open Smtencoding.Program_states
+open Smtencoding.Quantifiers_utils
 open Base
 
 let mu_null_wrapper (ctx : Z3.context) (mu : prob_measure) (at : atom) :
@@ -27,8 +29,11 @@ let mu_null_wrapper (ctx : Z3.context) (mu : prob_measure) (at : atom) :
 
 let probspace_of_star (ctx : Z3.context) (vars : variables_types)
     (pls : precise_assertion_leaf list) : prob_space =
+  let accessors_e_vars, e_prog_vars =
+    make_vars_accessors ~prefix:"_e_st_" ctx vars
+  in
   let pspaces =
-    List.map ~f:(Leaf_prob_space.probspace_of_precise_leaf ctx) pls
+    List.map ~f:(Leaf_prob_space.probspace_of_precise_leaf ctx e_prog_vars) pls
   in
   let len = List.length pspaces in
   let atoms = ASList (List.map ~f:(fun pspace -> pspace.atoms) pspaces) in
@@ -44,11 +49,19 @@ let probspace_of_star (ctx : Z3.context) (vars : variables_types)
         List.map2_exn ~f:(fun pspace -> pspace.mu) pspaces ats
         |> Z3.Arithmetic.mk_mul ctx |> z3_simplify_prob_expr)
   in
-  (* This is a bit fishy, we should get accessors from the outside and only overwrite state accessors for universal quantification *)
   let has_model_constraint accessors =
-    Check_independency.are_indep_constraint ctx vars pspaces
-    :: List.map pspaces ~f:(fun pspace -> pspace.has_model_constraint accessors)
-    |> Z3.Boolean.mk_and ctx |> z3_simplify_bexpr_expr ctx
+    (* Overwrite accessors in are_indep_constraint for program variables only *)
+    let accessors' = update_st_vars_accessors vars accessors accessors_e_vars in
+    Z3.Boolean.mk_and ctx
+      [
+        Check_independency.are_indep_constraint ctx accessors' e_prog_vars
+          pspaces;
+        List.map pspaces ~f:(fun pspace ->
+            pspace.has_model_constraint accessors'
+            |> mk_exists_expr ctx e_prog_vars)
+        |> Z3.Boolean.mk_and ctx;
+      ]
+    |> z3_simplify_bexpr_expr ctx
   in
   { atoms; mk_state_in_atom; mu; has_model_constraint }
 
@@ -67,8 +80,7 @@ let has_model_constraint_cond (ctx : Z3.context) (eta : Expr.distribution)
   prob_spaces
   |> List.map ~f:(fun (v, prob_space) ->
       let eta_v_nonnull =
-        Z3.Boolean.mk_distinct ctx
-          [ z3_0f ctx; probability_of_outcome ctx eta v ]
+        mk_nonnull ctx (probability_of_outcome ctx eta v)
         |> z3_simplify_bexpr_expr ctx
       in
       Z3.Boolean.mk_implies ctx eta_v_nonnull

@@ -33,8 +33,8 @@ let make_split_accessors ?(prefix : string = "_u_st_") (ctx : Z3.context)
 
 (** Returns a list of accessors (Z3 expr) to varaibles. Return an association
     identifier -> Z3 expression and a list of the expressions that make up the
-    program state. *)
-let make_vars_accessors ?(prefix : string = "_u_st_") (ctx : Z3.context)
+    program state. [prefix] is added to program variables. *)
+let make_vars_accessors ~(prefix : string) (ctx : Z3.context)
     (vars : variables_types) : accessors_association * Z3.Expr.expr list =
   let vars_with_sort =
     List.map vars ~f:(fun (v, t) ->
@@ -54,3 +54,19 @@ let make_vars_accessors ?(prefix : string = "_u_st_") (ctx : Z3.context)
   ( association,
     List.filter_map vars_with_sort ~f:(fun (_, (_, expr, is_program_var)) ->
         Option.some_if is_program_var expr) )
+
+(** Overwrites accessors to state variables in [accessors] taking them from
+    [accessors_st_vars]. *)
+let update_st_vars_accessors (vars : variables_types)
+    (accessors : accessors_association)
+    (accessors_st_vars : accessors_association) : accessors_association =
+  Hashtbl.mapi accessors ~f:(fun ~key ~data ->
+      if
+        (* if key is a program variable *)
+        equal_var_qualifier
+          (List.Assoc.find_exn ~equal:equal_identifier vars key).qualifier
+          VarProgram
+      (* Use the existential accessor *)
+      then Hashtbl.find_exn accessors_st_vars key
+        (* Else forward the previous accessor *)
+      else data)

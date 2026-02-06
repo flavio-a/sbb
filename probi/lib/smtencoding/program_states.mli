@@ -15,10 +15,18 @@ val make_split_accessors :
     to access them. *)
 
 val make_vars_accessors :
-  ?prefix:string ->
+  prefix:string ->
   Z3.context ->
   variables_types ->
   accessors_association * Z3.Expr.expr list
 (** Returns a list of accessors (Z3 expr) to varaibles. Return an association
     identifier -> Z3 expression and a list of the expressions that make up the
-    program state. *)
+    program state. [prefix] is added to program variables. *)
+
+val update_st_vars_accessors :
+  variables_types ->
+  accessors_association ->
+  accessors_association ->
+  accessors_association
+(** Overwrites accessors to state variables in [accessors] taking them from
+    [accessors_st_vars]. *)

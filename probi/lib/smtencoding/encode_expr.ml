@@ -18,7 +18,7 @@ let encode_typed_aexpr (ctx : Z3.context) (accessors : accessors_association) =
     | ValI v ->
         ( Z3.Arithmetic.Integer.mk_numeral_i ctx v,
           Z3.Arithmetic.Integer.mk_sort ctx )
-    | ValB b -> (Utils.mk_bool_const ctx b, Z3.Boolean.mk_sort ctx)
+    | ValB b -> (Z3.Boolean.mk_val ctx b, Z3.Boolean.mk_sort ctx)
     | ValR v ->
         ( Z3.Arithmetic.Real.mk_numeral_s ctx (Float.to_string v),
           Z3.Arithmetic.Real.mk_sort ctx )

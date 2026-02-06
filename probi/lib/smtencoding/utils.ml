@@ -1,9 +1,6 @@
 open Z3
 open Base
 
-let mk_bool_const (ctx : context) (b : bool) : Expr.expr =
-  if b then Boolean.mk_true ctx else Boolean.mk_false ctx
-
 (** Return a Z3 expression encoding that exactly one of the given boolean
     expressions is true *)
 let mk_exactly_one (ctx : context) (bool_exprs : Expr.expr list) : Expr.expr =

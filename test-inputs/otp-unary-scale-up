@@ -3,7 +3,7 @@ k : Int
 m : Int
 c : Int
 %
-msgsampl := U(16)
+msgsampl := U(32)
 unif := U(32)
 %
 
