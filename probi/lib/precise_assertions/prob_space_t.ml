@@ -7,8 +7,8 @@ open Base
 
 type precise_assertion_leaf =
   | PrecisePure of bexpr
-  | PreciseDist of indexed_aexpr * distribution
   | PreciseSure of bexpr * int
+  | PreciseDist of indexed_aexpr * distribution
 [@@deriving eq]
 
 type precise_assertion = {
@@ -43,30 +43,23 @@ type atoms_set =
   | ASPair of finite_distribution_support * (value, atoms_set) List.Assoc.t
   | ASList of atoms_set list
 
-(* A σ-algebra is described by the set of atoms and a function from states to atoms *)
-type sigma_alg = {
-  atoms : atoms_set;
-  make_state_in_atom :
-    Z3.context ->
-    Smtencoding.Encode_expr.accessors_association ->
-    atom ->
-    Z3.Expr.expr;
-      (** Given an expression (the state) and an atom for the current σ-algebra,
-          returns a Z3 expression encoding that the state is in the atom *)
-}
-
 type prob_measure = atom -> Z3.Expr.expr
 (** A probability measure returns a Z3 expression of real sort, so that it can
     contain uninterpreted variables *)
 
-type leaf_prob_space = sigma_alg * prob_measure
-
-(* A probability space is described by a σ-algebra, a function from atoms to
-   probabilities and an additional expression encoding independence *)
 type prob_space = {
-  salg : sigma_alg;
+  atoms : atoms_set;
+  mk_state_in_atom :
+    Smtencoding.Encode_expr.accessors_association -> atom -> Z3.Expr.expr;
+      (** Given an expression (the state) and an atom for the current σ-algebra,
+          returns a Z3 expression encoding that the state is in the atom *)
   mu : prob_measure;
-  independecy_constraint : Z3.Expr.expr;
+  has_model_constraint :
+    Smtencoding.Encode_expr.accessors_association -> Z3.Expr.expr;
 }
+(** A probability space is described by a set of atoms, a function encoding
+    belonging of a state to an atom (these two defines the σ-algebra), a
+    probability measure and an additional expression encoding the existence of a
+    (valid) model for the formula. *)
 
 let invalid_atom = Invalid_argument "Invalid atom shape"

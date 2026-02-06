@@ -7,10 +7,13 @@ open Test_utils
 
 let print_pspace (pspace : prob_space) : unit =
   let solver = Z3.Solver.mk_solver ctx None in
-  if Smtencoding.Utils.is_unsat solver [ pspace.independecy_constraint ] then
-    Stdio.print_endline "invalid resource"
+  let accessors, _ = Smtencoding.Program_states.make_vars_accessors ctx vars in
+  Z3.Solver.add solver [ pspace.has_model_constraint accessors ];
+  (* print (Z3.Solver.to_string solver); *)
+  if Smtencoding.Utils.is_unsat solver [ pspace.has_model_constraint accessors ]
+  then Stdio.print_endline "invalid resource"
   else
-    Atoms_utils.all_atoms_of pspace.salg.atoms
+    Atoms_utils.all_atoms_of pspace.atoms
     |> List.iter ~f:(fun at ->
         Printf.sprintf "mu%s = %s" (show_atom at)
           (Z3.Expr.to_string (pspace.mu at))
@@ -124,4 +127,34 @@ let%expect_test _ =
     mu(AtList [(AtBase 0); (AtBase 1)]) = (* p (+ 1.0 (* (- 1.0) p)))
     mu(AtList [(AtBase 1); (AtBase 0)]) = (* p (+ 1.0 (* (- 1.0) p)))
     mu(AtList [(AtBase 1); (AtBase 1)]) = (* p p)
+    |}]
+
+(* C U(2) -> v . |x = v * 2| * |x = v|. This is unsat *)
+let%expect_test _ =
+  Conditioning
+    ( Uniform 2,
+      "v",
+      Star
+        [
+          Sure (Comparison (Equal, Id "x", Binop (Times, Id "v", ValI 2)), 1);
+          Sure (Comparison (Equal, Id "x", Id "v"), 1);
+        ] )
+  |> make_pspace |> print_pspace;
+  [%expect {|
+    invalid resource
+    |}]
+
+(* C U(1) -> v . |x = v * 2| * |x = v|. This is sat *)
+let%expect_test _ =
+  Conditioning
+    ( Uniform 1,
+      "v",
+      Star
+        [
+          Sure (Comparison (Equal, Id "x", Binop (Times, Id "v", ValI 2)), 1);
+          Sure (Comparison (Equal, Id "x", Id "v"), 1);
+        ] )
+  |> make_pspace |> print_pspace;
+  [%expect {|
+    invalid resource
     |}]

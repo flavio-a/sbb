@@ -29,8 +29,8 @@ let get_inclusion_map (ctx : Z3.context) (vars : Ir.Expr.variables_types)
   | Z3.Solver.SATISFIABLE ->
       let model = Option.value_exn (Z3.Solver.get_model solver) in
       (* Make the lists Atoms(P1) and Atoms(P2). *)
-      let atoms_p1 = all_atoms_of p1.salg.atoms in
-      let atoms_p2 = all_atoms_of p2.salg.atoms in
+      let atoms_p1 = all_atoms_of p1.atoms in
+      let atoms_p2 = all_atoms_of p2.atoms in
       let get_containing_atom
           ((i2, inds) : int * (int, Z3.Expr.expr) Base.List.Assoc.t) :
           atom * atom option =

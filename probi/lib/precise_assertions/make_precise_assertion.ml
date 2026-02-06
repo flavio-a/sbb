@@ -1,3 +1,5 @@
+(** Functions to transform an assertion in a precise assertion. *)
+
 open Prob_space_t
 open Ir
 open Ir.Expr

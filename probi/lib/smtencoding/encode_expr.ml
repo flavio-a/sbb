@@ -81,3 +81,10 @@ let encode_bexpr (ctx : Z3.context) (accessors : accessors_association) =
         Z3.Boolean.mk_or ctx [ e1; e2 ]
   in
   go
+
+(** Simplifies a boolean expression *)
+let z3_simplify_bexpr_expr ctx (e : Z3.Expr.expr) : Z3.Expr.expr =
+  let params = Z3.Params.mk_params ctx in
+  Z3.Params.add_bool params (Z3.Symbol.mk_string ctx "elim_ite") false;
+  Z3.Params.add_bool params (Z3.Symbol.mk_string ctx "blast_distinct") true;
+  Z3.Expr.simplify e (Some params)

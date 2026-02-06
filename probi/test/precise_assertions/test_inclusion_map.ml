@@ -89,6 +89,17 @@ let%expect_test _ =
   |> print_hashtbl;
   [%expect
     {|
-    (AtList [(AtBase 0); (AtBase 0)])  ->  (AtList [(AtBase 0); (AtBase 0)])
-    (AtList [(AtBase 1); (AtBase 0)])  ->  /prob 0\
+    (AtList [(AtBase 0); (AtBase 0)])  ->  /prob 0\
+    (AtList [(AtBase 1); (AtBase 0)])  ->  (AtList [(AtBase 1); (AtBase 1)])
     |}]
+
+(* On the same line: [p = f1.0] is included in C Ber(p) -> b . |b = true| for
+   the value p = 1.0 *)
+let%expect_test _ =
+  get_inclusion_map_wrapped
+    (Conditioning
+       (BernoulliI "p", "b", Sure (Comparison (Equal, Id "b", ValB true), 1)))
+    (Pure (Comparison (Equal, Id "p", ValR 1.0)))
+  |> print_hashtbl;
+  [%expect
+    {| (AtList [(AtBase 0)])  ->  (AtPair ((BooleanV false), (AtList [(AtBase 0)]))) |}]

@@ -44,6 +44,7 @@ let kmequal : assertion = Sure (Comparison (Equal, Id "k", Id "m"), 1)
 (** |(m = mv)<1>| *)
 let mvequal : assertion = Sure (Comparison (Equal, Id "m", Id "mv"), 1)
 
+(** \[(p = 0) \/ p = 1\] *)
 let purep01 : assertion =
   Pure
     (BOr

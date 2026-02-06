@@ -52,8 +52,10 @@ let match_atom_finite (n : int) (f : int -> 'a) (at : atom) : 'a =
 
 (** Matches an atom to be a list of atoms and apply f on the resulting list.
     Raise if the atom is invalid *)
-let match_atom_list (f : atom list -> 'a) (at : atom) : 'a =
-  match at with AtList ats -> f ats | _ -> raise invalid_atom
+let match_atom_list (len : int) (f : atom list -> 'a) (at : atom) : 'a =
+  match at with
+  | AtList ats -> if List.length ats <> len then raise invalid_atom else f ats
+  | _ -> raise invalid_atom
 
 (** Matches an atom to be a pair of value, atom and apply f on the resulting
     pair. Raise if the atom is invalid *)

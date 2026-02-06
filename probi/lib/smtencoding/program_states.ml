@@ -54,6 +54,3 @@ let make_vars_accessors ?(prefix : string = "_u_st_") (ctx : Z3.context)
   ( association,
     List.filter_map vars_with_sort ~f:(fun (_, (_, expr, is_program_var)) ->
         Option.some_if is_program_var expr) )
-
-let make_plain_accessors ctx vars =
-  make_vars_accessors ~prefix:"" ctx vars |> fst

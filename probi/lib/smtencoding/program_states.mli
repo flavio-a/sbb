@@ -22,6 +22,3 @@ val make_vars_accessors :
 (** Returns a list of accessors (Z3 expr) to varaibles. Return an association
     identifier -> Z3 expression and a list of the expressions that make up the
     program state. *)
-
-val make_plain_accessors :
-  Z3.context -> variables_types -> accessors_association

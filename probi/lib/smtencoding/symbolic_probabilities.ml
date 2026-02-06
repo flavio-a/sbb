@@ -8,7 +8,9 @@ let mk_real_of_float (ctx : Z3.context) (p : float) : Z3.Expr.expr =
 
 let z3_0f ctx = mk_real_of_float ctx 0.0
 let z3_1f ctx = mk_real_of_float ctx 1.0
-let z3_simplify_expr (e : Z3.Expr.expr) : Z3.Expr.expr = Z3.Expr.simplify e None
+
+let z3_simplify_prob_expr (e : Z3.Expr.expr) : Z3.Expr.expr =
+  Z3.Expr.simplify e None
 
 let z3_between_0_1 ctx e : Z3.Expr.expr =
   Z3.Boolean.mk_and ctx
@@ -19,7 +21,8 @@ let z3_between_0_1 ctx e : Z3.Expr.expr =
 
 let prob_of_bernoulli (ctx : Z3.context) (p : Z3.Expr.expr) (b : bool) :
     Z3.Expr.expr =
-  if b then p else Z3.Arithmetic.mk_sub ctx [ z3_1f ctx; p ] |> z3_simplify_expr
+  if b then p
+  else Z3.Arithmetic.mk_sub ctx [ z3_1f ctx; p ] |> z3_simplify_prob_expr
 
 (** Computes the probability of a given outcome for a given distribution *)
 let probability_of_outcome (ctx : Z3.context) (mu : distribution)
