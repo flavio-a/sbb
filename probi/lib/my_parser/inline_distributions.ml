@@ -1,3 +1,5 @@
+(* Utils to inline definitions of distributions *)
+
 open Ast.Syntax
 
 type state = Ast.Types.distribution_definitions

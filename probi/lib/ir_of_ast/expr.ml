@@ -43,16 +43,21 @@ let convert_binop (op : ASyntax.aexpr_bin_op) : aexpr_bin_op =
   | ASyntax.GreaterOrEqual -> GreaterOrEqual
   | ASyntax.GreaterThan -> GreaterThan *)
 
+let are_same_type (t1 : basic_var_type) (t2 : basic_var_type) : unit Or_error.t
+    =
+  if not (equal_basic_var_type t1 t2) then
+    errorf "Sub-expressions have different types (%s and %s)"
+      (show_basic_var_type t1) (show_basic_var_type t2)
+  else Ok ()
+
 (** Given an operation and the types of the two operands, computes the type of
     the result *)
 let get_operation_result_type (op : aexpr_bin_op) (t1 : basic_var_type)
     (t2 : basic_var_type) : basic_var_type Or_error.t =
   let check_binop (allowed_types : basic_var_type list) (op : string)
       (t1 : basic_var_type) (t2 : basic_var_type) =
-    if not (equal_basic_var_type t1 t2) then
-      errorf "Sub-expressions have different types (%s and %s)"
-        (show_basic_var_type t1) (show_basic_var_type t2)
-    else if List.mem ~equal:equal_basic_var_type allowed_types t1 then Ok t1
+    are_same_type t1 t2 >>= fun () ->
+    if List.mem ~equal:equal_basic_var_type allowed_types t1 then Ok t1
     else
       errorf "Trying to %s sub-expressions of type %s" op
         (show_basic_var_type t1)
@@ -63,6 +68,9 @@ let get_operation_result_type (op : aexpr_bin_op) (t1 : basic_var_type)
   | Times -> check_binop [ TInteger; TReal; TBoolean ] "multiply" t1 t2
   | Xor -> check_binop [ TBoolean ] "xor" t1 t2
   | Mod -> check_binop [ TInteger ] "modulus" t1 t2
+  | Equal ->
+      check_binop [ TInteger; TReal; TBoolean ] "equality" t1 t2
+      >>| Fn.const TBoolean
 
 (** Check that an arithmetic expression is correctly defined given some variable
     typings, and convert it to IR. *)
@@ -82,6 +90,16 @@ let convert_aexpr ?(disallowed_qualifiers : var_qualifier list = [])
         let op = convert_binop op in
         get_operation_result_type op a1.tau a2.tau >>| fun tout ->
         { expr = Binop (op, a1, a2); tau = tout }
+    | TernaryOp (ag, a1, a2) ->
+        go ag >>= fun ag ->
+        go a1 >>= fun a1 ->
+        go a2 >>= fun a2 ->
+        if not (equal_basic_var_type TBoolean ag.tau) then
+          errorf "ternary opeartor has guard of type %s"
+            (show_basic_var_type ag.tau)
+        else
+          are_same_type a1.tau a2.tau >>| fun () ->
+          { expr = TernaryOp (ag, a1, a2); tau = a1.tau }
   in
   go
 

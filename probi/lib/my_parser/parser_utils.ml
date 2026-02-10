@@ -14,8 +14,7 @@ let typecheck_parsed_file (pf : parsed_file_ast) : parsed_file_ir Or_error.t =
   >>= fun p ->
   Or_error.tag ~tag:"Error in definition of q"
     (check_single_assertion_definitions vt ads pf.ast_q)
-  >>= fun q ->
-  return { p; q; variables_types = vt; assertion_definitions = ads }
+  >>= fun q -> return { p; q; variables_types = vt }
 
 let preprocess_parsed_file
     ((dd, pf) : distribution_definitions * parsed_file_ast) : parsed_file_ast =

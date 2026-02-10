@@ -39,7 +39,17 @@ let encode_typed_aexpr (ctx : Z3.context) (accessors : accessors_association) =
           | Times, Z3enums.BOOL_SORT -> (Z3.Boolean.mk_and ctx [ e1; e2 ], t1)
           | Xor, Z3enums.BOOL_SORT -> (Z3.Boolean.mk_xor ctx e1 e2, t1)
           | Mod, Z3enums.INT_SORT -> (Z3.Arithmetic.Integer.mk_mod ctx e1 e2, t1)
+          | Equal, Z3enums.INT_SORT
+          | Equal, Z3enums.REAL_SORT
+          | Equal, Z3enums.BOOL_SORT ->
+              (Z3.Boolean.mk_eq ctx e1 e2, Z3.Boolean.mk_sort ctx)
           | _ -> raise (Invalid_argument "Invalid type of operands"))
+    | TernaryOp (ag, a1, a2) ->
+        let eg, _tg = go ag in
+        let e1, t1 = go a1 in
+        let e2, _t2 = go a2 in
+        (* By typechecking we can assume sorts matches *)
+        (Z3.Boolean.mk_ite ctx eg e1 e2, t1)
   in
   go
 

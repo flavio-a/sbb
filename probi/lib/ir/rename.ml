@@ -22,6 +22,8 @@ let rename_var_aexpr (oldx : identifier) (newx : annotated_identifier) :
         { expr; tau = a.tau }
     | ValI _ | ValB _ | ValR _ -> a
     | Binop (op, a1, a2) -> { expr = Binop (op, go a1, go a2); tau = a.tau }
+    | TernaryOp (ag, a1, a2) ->
+        { expr = TernaryOp (ag, go a1, go a2); tau = a.tau }
   in
   go
 
@@ -44,6 +46,10 @@ let rec replace_var_aexpr (x : annotated_identifier) (v : value)
   | Binop (op, a1, a2) ->
       r a1 >>= fun a1 ->
       r a2 >>= fun a2 -> return { expr = Binop (op, a1, a2); tau = a.tau }
+  | TernaryOp (ag, a1, a2) ->
+      r ag >>= fun ag ->
+      r a1 >>= fun a1 ->
+      r a2 >>= fun a2 -> return { expr = TernaryOp (ag, a1, a2); tau = a.tau }
 
 let rec rename_var_bexpr (oldx : identifier) (newx : annotated_identifier)
     (b : bexpr) : bexpr =
@@ -127,19 +133,12 @@ let rec replace_var_indexed_bexpr (x : annotated_identifier) (v : value)
       rb b1 >>= fun b1 ->
       rb b2 >>= fun b2 -> return (BOr (b1, b2))
 
-(** Renaming of variables
-
-    Caveats: (1) assertion names are never renamed (even if they match), only
-    "regular" variables are (2) renaming doesn't go through named assertions,
-    all names in separately defined assertions are free. For instance, renaming
-    x to y in `(x ~ mu) * p` where `p := |(x = 0)<1>|` doesn't rename the x in
-    p. *)
+(** Renaming of variables *)
 let rec rename_variable (oldx : identifier) (newx : annotated_identifier)
     (p : assertion) : assertion =
   let r = rename_variable oldx newx in
   Utils.assertion_of_assertion_tree
     (match p.p with
-    | Id _ -> p.p
     | Pure b -> Pure (rename_var_bexpr oldx newx b)
     | And ps -> And (List.map ~f:r ps)
     | Star ps -> Star (List.map ~f:r ps)
@@ -162,14 +161,11 @@ let rec rename_variable (oldx : identifier) (newx : annotated_identifier)
             }
     | Relational ib -> Relational (rename_var_indexed_bexpr oldx newx ib))
 
-(** Instantiate a variable in assertion p with a value.
-
-    Does not go through named assertions (see docs of rename_variable) *)
+(** Instantiate a variable in assertion p with a value. *)
 let instantiate_var_in_p (p : assertion) (x : annotated_identifier) (v : value)
     : assertion Or_error.t =
   let rec go (p : assertion) =
     (match p.p with
-      | Id _ -> return p.p
       | Pure b -> replace_var_bexpr x v b >>| fun b -> Pure b
       | And ps -> List.map ~f:go ps |> Or_error.all >>| fun ps -> And ps
       | Star ps -> List.map ~f:go ps |> Or_error.all >>| fun ps -> Star ps

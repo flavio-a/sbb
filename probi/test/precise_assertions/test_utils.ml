@@ -14,6 +14,7 @@ let syntax_vars : variables_types =
     ("x", { var_type = Basic Integer; qualifier = VarProgram });
     ("y", { var_type = Basic Integer; qualifier = VarProgram });
     ("p", { var_type = Basic Real; qualifier = VarProbability });
+    ("v", { var_type = Basic Integer; qualifier = VarUniversal });
   ]
 
 (** k<1> ~ flip *)

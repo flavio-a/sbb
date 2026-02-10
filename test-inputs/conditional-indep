@@ -1,0 +1,31 @@
+// conditional independence
+p : Real @prob
+q : Real @prob
+z : Bool
+x : Bool
+y : Bool
+x1 : Bool
+y1 : Bool
+x2 : Bool
+y2 : Bool
+coin1 : Bool
+len : Int
+i : Int
+%
+flip := Ber(f0.5)
+berp := Ber(p)
+berq := Ber(q)
+%
+// Outl can be whatever
+Outl  := |true<1>|
+Outl1 := Outl * (coin1<1> ~ flip)
+Pi  := E mu : Distr(Int) . (C mu -> l . (|(len = l /\ l <= i)<1>| * Outl))
+Pi1 := E mu : Distr(Int) . (C mu -> l . (|(len = l /\ l + 1 <= i + 1)<1>| * Outl1))
+%
+
+(z<1> ~ flip) * (x1<1> ~ berp) * (y1<1> ~ berp) * (x2<1> ~ berq) * (y2<1> ~ berq)
+* |(x = z ? x1 : x2)<1>| * |(y = z ? y1 : y2)<1>|
+
+|-
+
+C flip -> b . |(z = b)<1>| * (E mux : Distr(Bool) . (x<1> ~ mux)) * (E muy : Distr(Bool) . (y<1> ~ muy))

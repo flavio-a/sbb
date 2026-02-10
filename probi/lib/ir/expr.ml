@@ -33,6 +33,7 @@ type aexpr_bin_op =
   | Times [@printer fun fmt () -> fprintf fmt "*"]
   | Xor [@printer fun fmt () -> fprintf fmt "⊕"]
   | Mod [@printer fun fmt () -> fprintf fmt "%%"]
+  | Equal [@printer fun fmt () -> fprintf fmt "="]
 [@@deriving eq, show { with_path = false }]
 
 (* Comparison operators between arithmetic expressions *)
@@ -76,6 +77,11 @@ and aexpr =
       [@printer
         fun fmt (op, a1, a2) ->
           fprintf fmt "%s %s %s" (show_aexpr a1.expr) (show_aexpr_bin_op op)
+            (show_aexpr a2.expr)]
+  | TernaryOp of typed_aexpr * typed_aexpr * typed_aexpr
+      [@printer
+        fun fmt (ag, a1, a2) ->
+          fprintf fmt "%s ? %s : %s" (show_aexpr ag.expr) (show_aexpr a1.expr)
             (show_aexpr a2.expr)]
 [@@deriving eq, show { with_path = false }]
 

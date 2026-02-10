@@ -14,19 +14,31 @@ let aoat = Ir.Utils.assertion_of_assertion_tree
     ie. in the biggest tree of *- and ∧-conjuncts *)
 let rec bunched_assertions (p : assertion) : assertion list =
   match p.p with
-  | Id _ -> failwith "Implement"
   | And ps | Star ps -> List.concat_map ~f:bunched_assertions ps
   | Pure _ | Exist _ | Sure _ | Conditioning _ | Relational _ | Dist _ -> [ p ]
 
 (* Checks if p has the shape |E<i> = v|. Returns Some E<i> if true, None otherwise *)
 let match_partition_expression (v : identifier) (p : assertion) :
     indexed_aexpr option =
-  let is_v (a : typed_aexpr) =
+  let is_v (a : typed_aexpr) : bool =
     match a.expr with Id x -> equal_identifier v x.id | _ -> false
   in
   match p.p with
-  | Sure (Comparison (Equal, a1, a2), i) ->
-      if is_v a1 then Some (a2, i) else if is_v a2 then Some (a1, i) else None
+  | Sure (b, i) ->
+      let rec is_comparison_b (b : bexpr) =
+        match b with
+        | BTrue -> None
+        | Comparison (Equal, a1, a2) ->
+            if is_v a1 then Some (a2, i)
+            else if is_v a2 then Some (a1, i)
+            else None
+        | Comparison (_, _, _) -> None
+        | BNot _ -> None
+        | BAnd (b1, b2) ->
+            Option.first_some (is_comparison_b b1) (is_comparison_b b2)
+        | BOr (_, _) -> None
+      in
+      is_comparison_b b
   | _ -> None
 
 (** Check that one assertion is correctly defined given some variable typings,
@@ -39,7 +51,7 @@ let check_single_assertion_definitions (var_types : variables_types)
     match p with
     | Id q -> (
         match List.Assoc.find ~equal:equal_identifier defs q with
-        | Some _ -> return (Id q |> aoat)
+        | Some q_def -> return q_def
         | None -> errorf "Variable %s is not defined, should be an assertion" q)
     | Pure b ->
         Expr.convert_bexpr ~disallowed_qualifiers:[ VarProgram ] var_types b
@@ -55,6 +67,7 @@ let check_single_assertion_definitions (var_types : variables_types)
           (List.Assoc.add ~equal:equal_identifier var_types x
              { var_type = Types.convert_var_type t; qualifier = VarExistential })
           p
+        >>| fun p -> Exist (x, Types.convert_var_type t, p) |> aoat
     | Dist ((a, i), mu) ->
         Expr.convert_aexpr var_types a >>= fun a ->
         Expr.convert_distribution var_types mu >>= fun mu ->

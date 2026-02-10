@@ -12,6 +12,8 @@ let rec fv_aexpr (a : typed_aexpr) : var_set =
   | Id x -> singleton x.id
   | ValI _ | ValB _ | ValR _ -> empty
   | Binop (_, a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
+  | TernaryOp (ag, a1, a2) ->
+      union (union (fv_aexpr ag) (fv_aexpr a1)) (fv_aexpr a2)
 
 let rec fv_bexpr (b : bexpr) : var_set =
   match b with

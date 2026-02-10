@@ -34,7 +34,6 @@ and decorated_conditioning = {
 }
 
 and assertion_tree =
-  | Id of identifier
   | Pure of bexpr
   | And of assertion list
   | Star of assertion list

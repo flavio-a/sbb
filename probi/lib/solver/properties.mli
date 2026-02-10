@@ -7,16 +7,14 @@ module IDX = Ir.Indices
 module IDXS = Ir.Indices.IdxSet
 open Base
 
-type context = assertion Ir.Expr.definitions
-
-val is_precise : context -> assertion -> bool
+val is_precise : assertion -> bool
 (** Check if an assertion is precise (conservative approximation) *)
 
-val is_persistent : context -> assertion -> bool
+val is_persistent : assertion -> bool
 (** Check if an assertion is persistent (conservative approximation) *)
 
-val fv : context -> assertion -> FV.var_set
+val fv : assertion -> FV.var_set
 (** Compute the set of free variables of an assertion *)
 
-val indices : context -> assertion -> IDXS.t
+val indices : assertion -> IDXS.t
 (** Compute the set of indices of an assertion (syntactic approximation) *)

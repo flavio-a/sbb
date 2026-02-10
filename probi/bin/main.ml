@@ -7,7 +7,6 @@ let () =
     (Ir.Printer.string_of_assertion parsed_file.p)
     (Ir.Printer.string_of_assertion parsed_file.q)
   |> Stdlib.print_endline;
-  let _context = parsed_file.assertion_definitions in
   let p_precise_error =
     Precise_assertions.Make_precise_assertion.precise_assertion_of_assertion
       parsed_file.p

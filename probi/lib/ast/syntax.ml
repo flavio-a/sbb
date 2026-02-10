@@ -23,6 +23,11 @@ type aexpr =
         fun fmt (op, a1, a2) ->
           fprintf fmt "%s %s %s" (show_aexpr a1) (show_aexpr_bin_op op)
             (show_aexpr a2)]
+  | TernaryOp of aexpr * aexpr * aexpr
+      [@printer
+        fun fmt (ag, a1, a2) ->
+          fprintf fmt "%s ? %s : %s" (show_aexpr ag) (show_aexpr a1)
+            (show_aexpr a2)]
 [@@deriving eq, show { with_path = false }]
 
 (* Comparison operators between arithmetic expressions *)

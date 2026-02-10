@@ -172,9 +172,28 @@ let%expect_test _ =
     invalid resource
     |}]
 
-(* (x - x) ~ U(5) . This is unsat *)
+(* 0 ~ U(5) . This is unsat *)
+let%expect_test _ =
+  Dist ((ValI 0, 1), Uniform 5) |> make_pspace |> print_pspace;
+  [%expect {|
+    invalid resource
+    |}]
+
+(* (y - y) ~ U(5) . This is unsat *)
 let%expect_test _ =
   Dist ((Binop (Minus, Id "y", Id "y"), 1), Uniform 5)
+  |> make_pspace |> print_pspace;
+  [%expect {|
+    invalid resource
+    |}]
+
+(* |x = v| * |x != v| . This is unsat *)
+let%expect_test _ =
+  Star
+    [
+      Sure (Comparison (Equal, Id "x", Id "v"), 1);
+      Sure (Comparison (NotEqual, Id "x", Id "v"), 1);
+    ]
   |> make_pspace |> print_pspace;
   [%expect {|
     invalid resource

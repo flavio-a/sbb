@@ -1,4 +1,4 @@
-// one time pad unary spec
+// markov extractor (Bluebell paper)
 coin1 : Bool
 coin2 : Bool
 len : Int

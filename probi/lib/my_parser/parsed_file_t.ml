@@ -9,7 +9,6 @@ type parsed_file_ast = {
 
 type parsed_file_ir = {
   variables_types : Ir.Expr.variables_types;
-  assertion_definitions : Ir.Assertions.assertion Ir.Expr.definitions;
   p : Ir.Assertions.assertion;
   q : Ir.Assertions.assertion;
 }

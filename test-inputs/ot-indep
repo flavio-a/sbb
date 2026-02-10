@@ -1,0 +1,34 @@
+// oblivious transfer   independency
+m0 : Int
+m1 : Int
+c : Bool
+r0 : Int
+r1 : Int
+d : Bool
+rd : Int
+r1d : Int
+e : Bool
+f0 : Int
+f1 : Int
+mc : Int
+f1c : Int
+mu0 : Distr(Int) @universal
+mu1 : Distr(Int) @universal
+muc : Distr(Bool) @universal
+%
+flip := Ber(f0.5)
+unifn := U(32)
+%
+init := (m0<1> ~ mu0) * (m1<1> ~ mu1) * (c<1> ~ muc)
+ru := (r0<1> ~ unifn) * (r1<1> ~ unifn)
+%
+// i is the bitstring with the bit to query   q0 and q1 are the queries sent    a0 and a1 are the servers responses    d is the database
+
+init * ru * |(rd = d ? r1 : r0)<1>| * |(r1d = d ? r0 : r1)<1>| * |(e = c ^ d)<1>|
+* |(f0 = m0 ^ (e ? r1 : r0))<1>| * |(f1 = m1 ^ (e ? r0 : r1))<1>|
+* |(mc = rd ^ (c ? f1 : f0))<1>| * |(f1c = (c ? m1 : m0) ^ r1d)<1>|
+
+|-
+
+(c<1> ~ muc) * own(r1) * own(r0) * own(e)
+/\ (C vc <- muc . |(c = vc)<1>| * ((m1c<1> ~ mu_vc) * own(d) * own(rd) * own(f0) * own(f1)))

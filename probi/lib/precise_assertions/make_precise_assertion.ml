@@ -27,7 +27,6 @@ let rec precise_assertion_of_assertion (p : Ir.Assertions.assertion) :
       else
         precise_assertion_of_assertion p >>| fun pp ->
         { conds = (eta, v) :: pp.conds; ps = pp.ps }
-  | Assertions.Id _ -> error_string "Formulae identifiers unsupported"
   | Assertions.And _ -> error_string "And is not precise"
   | Assertions.Exist _ -> error_string "Exist is not precise"
   | Assertions.Relational _ -> error_string "Relational not supported"

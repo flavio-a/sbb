@@ -1,0 +1,14 @@
+// one time pad unary spec
+p : Real @prob
+k : Bool
+m : Bool
+c : Bool
+%
+flip := Ber(f0.5)
+%
+
+%
+
+(k<1> ~ flip) * (m<1> ~ Ber(p)) * |(c = k ^ m)<1>|
+|-
+(m<1> ~ Ber(p)) * (c<1> ~ flip)

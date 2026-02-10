@@ -27,6 +27,7 @@ rule next_token = parse
   | '^'                                   { XOR }
   | '%'                                   { MOD }
   (* | '/'                                   { Parser.DIV } *)
+  | '?'                                   { QUESTIONMARK }
 
   | "<-"                                  { TAKES }
   | "->"                                  { PUTS }

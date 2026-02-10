@@ -5,7 +5,7 @@ open Assertions_utils
 open Base
 
 (** C-CONS *)
-let c_cons (_var_types, _assertion_defs) old_state : rule_output =
+let c_cons old_state : rule_output =
   let { p; q; gamma } = old_state in
   let untouched_output = ([ Goal old_state ], false) in
   (* Check that both p and q are conditioning with the same eta at top level *)

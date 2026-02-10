@@ -13,6 +13,7 @@ type aexpr =
   | ValB of bool
   | ValR of float
   | Binop of aexpr_bin_op * aexpr * aexpr
+  | TernaryOp of aexpr * aexpr * aexpr
 [@@deriving eq, show]
 
 (** Comparison operators between arithmetic expressions *)

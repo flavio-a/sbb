@@ -18,6 +18,7 @@
 %token CONDITION "C"
 %token DOT "."
 %token COLON ":"
+%token QUESTIONMARK "?"
 %token TILDE "~"
 %token TAKES "<-"
 %token PUTS "->"
@@ -84,6 +85,8 @@ aexpr:
     { Syntax.Binop (Syntax.Xor, a1, a2) }
   | a1 = aexpr MOD a2 = aexpr
     { Syntax.Binop (Syntax.Mod, a1, a2) }
+  | a1 = aexpr QUESTIONMARK a2 = aexpr COLON a3 = aexpr
+    { Syntax.TernaryOp (a1, a2, a3) }
 
 bexpr:
   | LPAREN e = bexpr RPAREN

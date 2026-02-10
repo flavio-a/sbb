@@ -1,14 +1,16 @@
-// one time pad binary spec
+// one time pad, binary spec, encoded in an explicit way
 k : Bool
 m : Bool
 c : Bool
+c2 : Bool
 p : Real    @prob
 %
 flip := Ber(f0.5)
 %
 
 %
+// c2 is bit c in the other program    the relational lifting condition is that c and c2 are equal
 
-(k<1> ~ flip) * (m<1> ~ Ber(p)) * (c<2> ~ flip) * |(c = k ^ m)<1>|
+((k<1> ~ flip) * (m<1> ~ Ber(p)) * |(c = k ^ m)<1>|) /\ (c2<1> ~ flip)
 |-
-|_ c<1> = c<2> _|
+(E mu : Distr(Bool) . (c<1> ~ mu) /\ |(c = c2)<1>|)

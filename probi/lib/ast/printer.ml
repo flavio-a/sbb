@@ -16,6 +16,11 @@ let rec string_of_aexpr_indexed (context : Types.variables_types) (a : aexpr)
         (string_of_aexpr_indexed context a1 i)
         (show_aexpr_bin_op op)
         (string_of_aexpr_indexed context a2 i)
+  | TernaryOp (ag, a1, a2) ->
+      Printf.sprintf "%s ? %s : %s"
+        (string_of_aexpr_indexed context ag i)
+        (string_of_aexpr_indexed context a1 i)
+        (string_of_aexpr_indexed context a2 i)
 
 let rec string_of_bexpr_indexed (context : Types.variables_types) (b : bexpr)
     (i : int) : string =

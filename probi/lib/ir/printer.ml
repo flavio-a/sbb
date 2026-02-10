@@ -15,6 +15,8 @@ let string_of_aexpr_indexed (a : typed_aexpr) (i : int) : string =
     | ValR v -> Float.to_string v
     | Binop (op, a1, a2) ->
         Printf.sprintf "%s %s %s" (go a1) (show_aexpr_bin_op op) (go a2)
+    | TernaryOp (ag, a1, a2) ->
+        Printf.sprintf "%s ? %s : %s" (go ag) (go a1) (go a2)
   in
   go a
 
@@ -50,7 +52,6 @@ let rec string_of_indexed_bexpr (bi : indexed_bexpr) : string =
 
 let rec string_of_assertion (p : assertion) : string =
   match p.p with
-  | Id p -> p
   | Pure b -> "[" ^ show_bexpr b ^ "]"
   | And ps ->
       "(" ^ String.concat ~sep:" ∧ " (List.map ~f:string_of_assertion ps) ^ ")"
