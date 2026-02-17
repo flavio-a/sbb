@@ -1,6 +1,7 @@
 (** Internal representation (IR) for assertions *)
 
 open Expr
+open Types
 open Base
 
 (** Explanation:
@@ -8,8 +9,9 @@ open Base
       false is
     - for IntegerB, the list contains all integers in the support *)
 type finite_distribution_support =
-  | Boolean of (bool * bool)
-  | IntegerF of int list
+  | FSBoolean of (bool * bool)
+  | FSInteger of int list
+  | FSPair of finite_distribution_support * finite_distribution_support
 [@@deriving eq]
 
 type infinite_distribution_support = IntegerI | RealI [@@deriving eq]
@@ -19,10 +21,6 @@ type distribution_support =
   | Infinite of infinite_distribution_support
 [@@deriving eq]
 
-(* Expressions |E<i> = v| that partitions a conditioning. We only store the E<i>
-   (v must be the conditioning variable) *)
-type partition_expression = indexed_aexpr [@@deriving eq]
-
 type assertion = { p : assertion_tree }
 (** Decorated assertions *)
 
@@ -30,16 +28,18 @@ and decorated_conditioning = {
   eta : distribution;
   v : identifier;
   p : assertion;
-  exprs : partition_expression list;
+  (* Expressions |E = v| that partitions a conditioning. We only store the
+     E (v must be the conditioning variable) *)
+  exprs : typed_expr list;
 }
 
 and assertion_tree =
-  | Pure of bexpr
+  | Pure of typed_expr
   | And of assertion list
   | Star of assertion list
   | Exist of string * var_type * assertion
-  | Dist of indexed_aexpr * distribution
-  | Sure of bexpr * int
+  | Dist of typed_expr * distribution
+  | Sure of typed_expr
   | Conditioning of decorated_conditioning
-  | Relational of indexed_bexpr
+  | Relational of typed_expr
 [@@deriving eq]

@@ -22,7 +22,9 @@ let c_cons old_state : rule_output =
             qualifier = VarConditioning;
           }
         in
-        let q'' = Ir.Rename.rename_variable vq { id = vp; tau = tau_vp } q' in
+        let q'' =
+          Ir.Rename.rename_variable vq { id = vp; tau = tau_vp; idx = None } q'
+        in
         ( [
             UniversalD
               ( vp,

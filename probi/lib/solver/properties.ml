@@ -37,15 +37,15 @@ let rec is_persistent (p : assertion) : bool =
 (** Compute the set of free variables of an assertion *)
 let rec fv (p : assertion) : FV.var_set =
   match p.p with
-  | Pure b -> FV.fv_bexpr b
+  | Pure b -> FV.fv_expr b
   | And ps | Star ps ->
       List.map ~f:fv ps |> List.fold_left ~f:FVS.union ~init:FVS.empty
   | Exist (x, _t, p) -> FVS.remove x (fv p)
-  | Dist ((a, _), mu) -> FVS.union (FV.fv_aexpr a) (FV.fv_distribution mu)
-  | Sure (b, _i) -> FV.fv_bexpr b
+  | Dist (a, mu) -> FVS.union (FV.fv_expr a) (FV.fv_distribution mu)
+  | Sure b -> FV.fv_expr b
   | Conditioning { eta; v; p; exprs = _ } ->
       FVS.union (FV.fv_distribution eta) (FVS.remove v (fv p))
-  | Relational bi -> FV.fv_indexed_bexpr bi
+  | Relational b -> FV.fv_expr b
 
 (** Compute the set of indices of an assertion (syntactic approximation) *)
 let rec indices (p : assertion) : IDXS.t =
@@ -54,6 +54,6 @@ let rec indices (p : assertion) : IDXS.t =
   | And ps | Star ps ->
       List.map ~f:indices ps |> List.fold_left ~f:IDXS.union ~init:IDXS.empty
   | Exist (_x, _t, p) -> indices p
-  | Dist ((_, i), _) | Sure (_, i) -> IDXS.singleton i
+  | Dist (a, _) | Sure a -> IDX.indices_typed_expr a
   | Conditioning { eta = _; _ } -> indices p
-  | Relational ib -> IDX.indices_indexed_bexpr ib
+  | Relational b -> IDX.indices_typed_expr b

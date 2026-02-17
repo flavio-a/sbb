@@ -40,12 +40,14 @@ let wrap_in_universal_vars ~(prefix : string) (ctx : context)
               get_variable_sort ctx t.var_type |> Option.value_exn
             in
             Some
-              (Expr.mk_const_s ctx v var_sort, encode_bexpr ctx accessors constr)
+              ( Expr.mk_const_s ctx v var_sort,
+                encode_typed_expr ctx accessors constr )
         | _ -> None)
     |> List.unzip
   in
   mk_forall_expr ctx u_vars
-    ((Boolean.mk_implies ctx (Boolean.mk_and ctx u_constrs)) expr)
+    ((Boolean.mk_implies ctx (Boolean.mk_and ctx (List.map ~f:fst u_constrs)))
+       expr)
 
 (** Wraps an expression in existential quantification for all state variables in
     vars.

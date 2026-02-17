@@ -11,25 +11,35 @@ open Program_states
 open Base
 open Base.Or_error.Let_syntax
 
-let rename_var_aexpr (oldx : identifier) (newx : annotated_identifier) :
-    typed_aexpr -> typed_aexpr =
+let rename_var_expr (oldx : identifier) (newx : annotated_identifier) :
+    typed_expr -> typed_expr =
   let rec go a =
     match a.expr with
     | Id x ->
-        let expr : aexpr =
-          Id (if equal_identifier x.id oldx then newx else x)
-        in
+        let expr : expr = Id (if equal_identifier x.id oldx then newx else x) in
         { expr; tau = a.tau }
     | ValI _ | ValB _ | ValR _ -> a
+    | Unop (op, a1) -> { expr = Unop (op, go a1); tau = a.tau }
     | Binop (op, a1, a2) -> { expr = Binop (op, go a1, go a2); tau = a.tau }
     | TernaryOp (ag, a1, a2) ->
         { expr = TernaryOp (ag, go a1, go a2); tau = a.tau }
   in
   go
 
-let rec replace_var_aexpr (x : annotated_identifier) (v : value)
-    (a : typed_aexpr) : typed_aexpr Or_error.t =
-  let r = replace_var_aexpr x v in
+let rec typed_expr_of_value (v : value) : typed_expr =
+  match v with
+  | BooleanV b -> { expr = ValB b; tau = TBoolean }
+  | IntegerV n -> { expr = ValI n; tau = TIntegerBounded (n + 1) }
+  | RealV x -> { expr = ValR x; tau = TReal }
+  | PairV (v1, v2) ->
+      let v1 = typed_expr_of_value v1 in
+      let v2 = typed_expr_of_value v2 in
+      { expr = Binop (Comma, v1, v2); tau = TPair (v1.tau, v2.tau) }
+
+let rec replace_var_expr (x : annotated_identifier) (v : value) (a : typed_expr)
+    : typed_expr Or_error.t =
+  let r = replace_var_expr x v in
+  let warp_a_type expr = { expr; tau = a.tau } in
   match a.expr with
   | Id y ->
       if equal_annotated_identifier x y then
@@ -39,45 +49,18 @@ let rec replace_var_aexpr (x : annotated_identifier) (v : value)
         | { var_type = TBasic tau_y; qualifier = _ } -> (
             match (tau_y, v) with
             | TBoolean, BooleanV _ | TInteger, IntegerV _ | TReal, RealV _ ->
-                return (Utils.typed_aexpr_of_value v)
+                return (typed_expr_of_value v)
             | _ -> Or_error.error_string "Type mismatch in replacement")
       else return a
   | ValI _ | ValB _ | ValR _ -> return a
+  | Unop (op, a1) -> r a1 >>| fun a1 -> Unop (op, a1) |> warp_a_type
   | Binop (op, a1, a2) ->
       r a1 >>= fun a1 ->
-      r a2 >>= fun a2 -> return { expr = Binop (op, a1, a2); tau = a.tau }
+      r a2 >>= fun a2 -> return (Binop (op, a1, a2) |> warp_a_type)
   | TernaryOp (ag, a1, a2) ->
       r ag >>= fun ag ->
       r a1 >>= fun a1 ->
-      r a2 >>= fun a2 -> return { expr = TernaryOp (ag, a1, a2); tau = a.tau }
-
-let rec rename_var_bexpr (oldx : identifier) (newx : annotated_identifier)
-    (b : bexpr) : bexpr =
-  let ra = rename_var_aexpr oldx newx in
-  let rb = rename_var_bexpr oldx newx in
-  match b with
-  | BTrue -> BTrue
-  | Comparison (op, a1, a2) -> Comparison (op, ra a1, ra a2)
-  | BNot b -> BNot (rb b)
-  | BAnd (b1, b2) -> BAnd (rb b1, rb b2)
-  | BOr (b1, b2) -> BOr (rb b1, rb b2)
-
-let rec replace_var_bexpr (x : annotated_identifier) (v : value) (b : bexpr) :
-    bexpr Or_error.t =
-  let ra = replace_var_aexpr x v in
-  let rb = replace_var_bexpr x v in
-  match b with
-  | BTrue -> return (BTrue : bexpr)
-  | Comparison (op, a1, a2) ->
-      ra a1 >>= fun a1 ->
-      ra a2 >>= fun a2 -> return (Comparison (op, a1, a2) : bexpr)
-  | BNot b -> rb b >>| fun b -> (BNot b : bexpr)
-  | BAnd (b1, b2) ->
-      rb b1 >>= fun b1 ->
-      rb b2 >>= fun b2 -> return (BAnd (b1, b2) : bexpr)
-  | BOr (b1, b2) ->
-      rb b1 >>= fun b1 ->
-      rb b2 >>= fun b2 -> return (BOr (b1, b2) : bexpr)
+      r a2 >>= fun a2 -> return (TernaryOp (ag, a1, a2) |> warp_a_type)
 
 let rename_var_distribution (oldx : identifier) (newx : annotated_identifier)
     (mu : distribution) : distribution =
@@ -101,54 +84,20 @@ let replace_var_distribution (x : annotated_identifier) (v : value)
       else return mu
   | BernoulliF _ | Uniform _ -> return mu
 
-let rename_var_indexed_aexpr (oldx : identifier) (newx : annotated_identifier)
-    ((a, i) : indexed_aexpr) : indexed_aexpr =
-  (rename_var_aexpr oldx newx a, i)
-
-let replace_var_indexed_aexpr (x : annotated_identifier) (v : value)
-    ((a, i) : indexed_aexpr) : indexed_aexpr Or_error.t =
-  replace_var_aexpr x v a >>| fun a -> (a, i)
-
-let rec rename_var_indexed_bexpr (oldx : identifier)
-    (newx : annotated_identifier) (bi : indexed_bexpr) : indexed_bexpr =
-  let ra = rename_var_indexed_aexpr oldx newx in
-  let rb = rename_var_indexed_bexpr oldx newx in
-  match bi with
-  | Comparison (op, a1, a2) -> Comparison (op, ra a1, ra a2)
-  | BAnd (b1, b2) -> BAnd (rb b1, rb b2)
-  | BOr (b1, b2) -> BOr (rb b1, rb b2)
-
-let rec replace_var_indexed_bexpr (x : annotated_identifier) (v : value)
-    (bi : indexed_bexpr) : indexed_bexpr Or_error.t =
-  let ra = replace_var_indexed_aexpr x v in
-  let rb = replace_var_indexed_bexpr x v in
-  match bi with
-  | Comparison (op, a1, a2) ->
-      ra a1 >>= fun a1 ->
-      ra a2 >>= fun a2 -> return (Comparison (op, a1, a2))
-  | BAnd (b1, b2) ->
-      rb b1 >>= fun b1 ->
-      rb b2 >>= fun b2 -> return (BAnd (b1, b2))
-  | BOr (b1, b2) ->
-      rb b1 >>= fun b1 ->
-      rb b2 >>= fun b2 -> return (BOr (b1, b2))
-
 (** Renaming of variables *)
 let rec rename_variable (oldx : identifier) (newx : annotated_identifier)
     (p : assertion) : assertion =
   let r = rename_variable oldx newx in
   Utils.assertion_of_assertion_tree
     (match p.p with
-    | Pure b -> Pure (rename_var_bexpr oldx newx b)
+    | Pure b -> Pure (rename_var_expr oldx newx b)
     | And ps -> And (List.map ~f:r ps)
     | Star ps -> Star (List.map ~f:r ps)
     | Exist (x, tau, p) ->
         Exist (x, tau, if equal_identifier x oldx then p else r p)
     | Dist (ia, mu) ->
-        Dist
-          ( rename_var_indexed_aexpr oldx newx ia,
-            rename_var_distribution oldx newx mu )
-    | Sure (b, i) -> Sure (rename_var_bexpr oldx newx b, i)
+        Dist (rename_var_expr oldx newx ia, rename_var_distribution oldx newx mu)
+    | Sure b -> Sure (rename_var_expr oldx newx b)
     | Conditioning { eta; v; p; exprs } ->
         if equal_identifier v oldx then p.p
         else
@@ -157,31 +106,30 @@ let rec rename_variable (oldx : identifier) (newx : annotated_identifier)
               eta;
               v;
               p = r p;
-              exprs = List.map ~f:(rename_var_indexed_aexpr oldx newx) exprs;
+              exprs = List.map ~f:(rename_var_expr oldx newx) exprs;
             }
-    | Relational ib -> Relational (rename_var_indexed_bexpr oldx newx ib))
+    | Relational ib -> Relational (rename_var_expr oldx newx ib))
 
 (** Instantiate a variable in assertion p with a value. *)
 let instantiate_var_in_p (p : assertion) (x : annotated_identifier) (v : value)
     : assertion Or_error.t =
   let rec go (p : assertion) =
     (match p.p with
-      | Pure b -> replace_var_bexpr x v b >>| fun b -> Pure b
+      | Pure b -> replace_var_expr x v b >>| fun b -> Pure b
       | And ps -> List.map ~f:go ps |> Or_error.all >>| fun ps -> And ps
       | Star ps -> List.map ~f:go ps |> Or_error.all >>| fun ps -> Star ps
       | Exist (x, tau, p) -> go p >>| fun p -> Exist (x, tau, p)
       | Dist (ia, mu) ->
-          replace_var_indexed_aexpr x v ia >>= fun ia ->
+          replace_var_expr x v ia >>= fun ia ->
           replace_var_distribution x v mu >>| fun mu -> Dist (ia, mu)
-      | Sure (b, i) -> replace_var_bexpr x v b >>| fun b -> Sure (b, i)
+      | Sure b -> replace_var_expr x v b >>| fun b -> Sure b
       | Conditioning { eta; v = v_cond; p; exprs } ->
           if equal_identifier v_cond x.id then return p.p
           else
             go p >>= fun p ->
-            List.map ~f:(replace_var_indexed_aexpr x v) exprs |> Or_error.all
+            List.map ~f:(replace_var_expr x v) exprs |> Or_error.all
             >>| fun exprs -> Conditioning { eta; v = v_cond; p; exprs }
-      | Relational ib ->
-          replace_var_indexed_bexpr x v ib >>| fun ib -> Relational ib)
+      | Relational ib -> replace_var_expr x v ib >>| fun ib -> Relational ib)
     >>| Utils.assertion_of_assertion_tree
   in
   go p

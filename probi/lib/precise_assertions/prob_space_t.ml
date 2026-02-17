@@ -6,9 +6,9 @@ open Ir.Assertions
 open Base
 
 type precise_assertion_leaf =
-  | PrecisePure of bexpr
-  | PreciseSure of bexpr * int
-  | PreciseDist of indexed_aexpr * distribution
+  | PrecisePure of typed_expr
+  | PreciseSure of typed_expr
+  | PreciseDist of typed_expr * distribution
 [@@deriving eq]
 
 type precise_assertion = {

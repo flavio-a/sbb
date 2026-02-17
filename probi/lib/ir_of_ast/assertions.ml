@@ -3,6 +3,7 @@
 module ASyntax = Ast.Syntax
 module ATypes = Ast.Types
 module APrinter = Ast.Printer
+open Ir.Types
 open Ir.Expr
 open Ir.Assertions
 open Base
@@ -41,25 +42,22 @@ let rec bunched_assertions (p : assertion) : assertion list =
   | And ps | Star ps -> List.concat_map ~f:bunched_assertions ps
   | Pure _ | Exist _ | Sure _ | Conditioning _ | Relational _ | Dist _ -> [ p ]
 
-(** Splits bexpr b in a list of bexprs that are conjoined in b. Implements step
+(** Splits expr b in a list of exprs that are conjoined in b. Used to implement
     |b1 /\ b2| = |b1| * |b2| *)
-let rec split_sure (b : bexpr) : bexpr list =
-  match b with
-  | BTrue -> [ BTrue ]
-  | Comparison _ -> [ b ]
-  | BNot b -> [ b ]
-  | BAnd (b1, b2) -> List.concat_map ~f:split_sure [ b1; b2 ]
-  | BOr _ -> [ b ]
+let rec split_sure (b : typed_expr) : typed_expr list =
+  match b.expr with
+  | Binop (And, b1, b2) -> List.concat_map ~f:split_sure [ b1; b2 ]
+  | Binop _ | Id _ | ValI _ | ValB _ | ValR _ | Unop _ | TernaryOp _ -> [ b ]
 
-(* Checks if p has the shape |E<i> = v|. Returns Some E<i> if true, None otherwise *)
+(* Checks if p has the shape |E = v|. Returns Some E if true, None otherwise *)
 let match_partition_expression (v : identifier) (p : assertion) :
-    indexed_aexpr option =
-  let is_v (a : typed_aexpr) : bool =
+    typed_expr option =
+  let is_v (a : typed_expr) : bool =
     match a.expr with Id x -> equal_identifier v x.id | _ -> false
   in
   match p.p with
-  | Sure (Comparison (Equal, a1, a2), i) ->
-      if is_v a1 then Some (a2, i) else if is_v a2 then Some (a1, i) else None
+  | Sure { expr = Binop (Equal, a1, a2); _ } ->
+      if is_v a1 then Some a2 else if is_v a2 then Some a1 else None
   | _ -> None
 
 (** Check that one assertion is correctly defined given some variable typings,
@@ -75,7 +73,8 @@ let check_single_assertion_definitions (var_types : variables_types)
         | Some q_def -> return q_def
         | None -> errorf "Variable %s is not defined, should be an assertion" q)
     | Pure b ->
-        Expr.convert_bexpr ~disallowed_qualifiers:[ VarProgram ] var_types b
+        Expr.convert_bexpr ~disallowed_qualifiers:[ VarProgram ] var_types None
+          b
         >>| fun b -> Pure b |> aoat
     | And ps ->
         List.map ~f:(go var_types) ps |> Or_error.all >>| fun ps ->
@@ -90,20 +89,19 @@ let check_single_assertion_definitions (var_types : variables_types)
           p
         >>| fun p -> Exist (x, Types.convert_var_type t, p) |> aoat
     | Dist ((a, i), mu) ->
-        Expr.convert_aexpr var_types a >>= fun a ->
+        Expr.convert_aexpr var_types (Some i) a >>= fun a ->
         Expr.convert_distribution var_types mu >>= fun mu ->
         let mu_ot = Ir.Utils.output_type_of_distribution mu in
-        if equal_basic_var_type mu_ot a.tau then
-          return (Dist ((a, i), mu) |> aoat)
+        if equal_basic_var_type mu_ot a.tau then return (Dist (a, mu) |> aoat)
         else
           errorf "(%s : %s) ~ (%s : %s), but they have different types"
-            (show_aexpr a.expr)
+            (show_expr a.expr)
             (show_basic_var_type a.tau)
             (show_distribution mu)
             (show_basic_var_type mu_ot)
     | Sure (b, i) ->
-        Expr.convert_bexpr var_types b >>| fun b ->
-        Star (List.map ~f:(fun b -> Sure (b, i) |> aoat) (split_sure b)) |> aoat
+        Expr.convert_bexpr var_types (Some i) b >>| fun b ->
+        Star (List.map ~f:(fun b -> Sure b |> aoat) (split_sure b)) |> aoat
     | Conditioning (eta, v, p) ->
         Expr.convert_distribution var_types eta >>= fun eta ->
         let eta_ot = Ir.Utils.output_type_of_distribution eta in

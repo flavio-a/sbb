@@ -12,8 +12,7 @@ let rec precise_assertion_of_assertion (p : Ir.Assertions.assertion) :
   | Assertions.Pure b -> { ps = [ PrecisePure b ]; conds = [] } |> return
   | Assertions.Dist (ai, mu) ->
       { ps = [ PreciseDist (ai, mu) ]; conds = [] } |> return
-  | Assertions.Sure (b, i) ->
-      { ps = [ PreciseSure (b, i) ]; conds = [] } |> return
+  | Assertions.Sure b -> { ps = [ PreciseSure b ]; conds = [] } |> return
   | Assertions.Star ps ->
       ps |> List.map ~f:precise_assertion_of_assertion |> Or_error.all
       >>| fun pps ->
@@ -37,12 +36,11 @@ let replace_variable_leaf (old_var : annotated_identifier)
     precise_assertion_leaf Or_error.t =
   match p with
   | PrecisePure b ->
-      Ir.Rename.replace_var_bexpr old_var v b >>| fun b -> PrecisePure b
+      Ir.Rename.replace_var_expr old_var v b >>| fun b -> PrecisePure b
   | PreciseDist (ai, mu) ->
-      Ir.Rename.replace_var_indexed_aexpr old_var v ai >>| fun ai ->
-      PreciseDist (ai, mu)
-  | PreciseSure (b, i) ->
-      Ir.Rename.replace_var_bexpr old_var v b >>| fun b -> PreciseSure (b, i)
+      Ir.Rename.replace_var_expr old_var v ai >>| fun ai -> PreciseDist (ai, mu)
+  | PreciseSure b ->
+      Ir.Rename.replace_var_expr old_var v b >>| fun b -> PreciseSure b
 
 let replace_variable ({ conds; ps } : precise_assertion)
     (old_var : annotated_identifier) (v : Ir.Program_states.value) :

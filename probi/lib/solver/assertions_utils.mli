@@ -6,8 +6,8 @@ open Base
 
 val is_star : assertion -> assertion list option
 val is_and : assertion -> assertion list option
-val is_dist : assertion -> (indexed_aexpr * distribution) option
-val is_sure : assertion -> (bexpr * int) option
+val is_dist : assertion -> (typed_expr * distribution) option
+val is_sure : assertion -> typed_expr option
 val is_conditioning : assertion -> decorated_conditioning option
 
 val remove_from_top_level : assertion_tree -> assertion -> assertion

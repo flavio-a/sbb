@@ -9,11 +9,11 @@ let is_star (p : assertion) : assertion list option =
 let is_and (p : assertion) : assertion list option =
   match p.p with And ps -> Some ps | _ -> None
 
-let is_dist (p : assertion) : (indexed_aexpr * distribution) option =
+let is_dist (p : assertion) : (typed_expr * distribution) option =
   match p.p with Dist (ai, mu) -> Some (ai, mu) | _ -> None
 
-let is_sure (p : assertion) : (bexpr * int) option =
-  match p.p with Sure (b, i) -> Some (b, i) | _ -> None
+let is_sure (p : assertion) : typed_expr option =
+  match p.p with Sure b -> Some b | _ -> None
 
 let is_conditioning (p : assertion) : decorated_conditioning option =
   match p.p with Conditioning c -> Some c | _ -> None

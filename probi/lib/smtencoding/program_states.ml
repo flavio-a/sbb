@@ -1,6 +1,7 @@
 (* Description and utilities of SMT-solver states. *)
 
 open Encode_expr
+open Ir.Types
 open Ir.Expr
 open Base
 
@@ -10,6 +11,8 @@ let get_variable_sort (ctx : Z3.context) (v_type : var_type) :
   | TDistribution _ -> None
   | TBasic TBoolean -> Some (Z3.Boolean.mk_sort ctx)
   | TBasic TInteger -> Some (Z3.Arithmetic.Integer.mk_sort ctx)
+  | TBasic (TIntegerBounded _) -> Some (Z3.Arithmetic.Integer.mk_sort ctx)
+  | TBasic (TPair _) -> failwith "Not implemented"
   | TBasic TReal -> Some (Z3.Arithmetic.Real.mk_sort ctx)
 
 (** Returns a list of variables that together make the state, and an association

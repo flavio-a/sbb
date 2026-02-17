@@ -2,13 +2,18 @@
 
 module ASyntax = Ast.Syntax
 module ATypes = Ast.Types
+open Ir.Types
 open Ir.Expr
 open Base
 open Base.Or_error
 
+(* Annotate an identifier given a context.
+
+  Non-program variables always have index None
+  *)
 let annotate_identifier (var_types : variables_types)
-    (disallowed_qualifiers : var_qualifier list) (x : identifier) :
-    (annotated_identifier * basic_var_type) Or_error.t =
+    (disallowed_qualifiers : var_qualifier list) (idx : int option)
+    (x : identifier) : (annotated_identifier * basic_var_type) Or_error.t =
   match List.Assoc.find ~equal:equal_identifier var_types x with
   | Some tau -> (
       match tau with
@@ -17,7 +22,11 @@ let annotate_identifier (var_types : variables_types)
           then
             errorf "Variable %s has qualifier %s, not allowed in this context" x
               (show_var_qualifier qualifier)
-          else Ok ({ id = x; tau }, tau_b)
+          else
+            let idx =
+              if Ir.Utils.is_program_variable_type tau then idx else None
+            in
+            Ok ({ id = x; tau; idx }, tau_b)
       | { var_type = TDistribution _; _ } ->
           errorf
             "Variable %s has type %s (not a basic type) in arithmetic \
@@ -26,15 +35,17 @@ let annotate_identifier (var_types : variables_types)
             (show_annotated_var_type tau))
   | None -> errorf "Variable %s is not defined in arithmetic expression" x
 
-let convert_binop (op : ASyntax.aexpr_bin_op) : aexpr_bin_op =
+let convert_binop (op : ASyntax.aexpr_bin_op) : expr_bin_op =
   match op with
   | ASyntax.Plus -> Plus
   | ASyntax.Minus -> Minus
   | ASyntax.Times -> Times
+  | ASyntax.And -> And
+  | ASyntax.Or -> Or
   | ASyntax.Xor -> Xor
   | ASyntax.Mod -> Mod
 
-(* let convert_comp_op (op : ASyntax.aexpr_comp_op) : aexpr_comp_op =
+(* let convert_comp_op (op : ASyntax.aexpr_comp_op) : expr_bin_op =
   match op with
   | ASyntax.Equal -> Equal
   | ASyntax.NotEqual -> NotEqual
@@ -52,7 +63,7 @@ let are_same_type (t1 : basic_var_type) (t2 : basic_var_type) : unit Or_error.t
 
 (** Given an operation and the types of the two operands, computes the type of
     the result *)
-let get_operation_result_type (op : aexpr_bin_op) (t1 : basic_var_type)
+let get_operation_result_type (op : expr_bin_op) (t1 : basic_var_type)
     (t2 : basic_var_type) : basic_var_type Or_error.t =
   let check_binop (allowed_types : basic_var_type list) (op : string)
       (t1 : basic_var_type) (t2 : basic_var_type) =
@@ -63,23 +74,32 @@ let get_operation_result_type (op : aexpr_bin_op) (t1 : basic_var_type)
         (show_basic_var_type t1)
   in
   match op with
-  | Plus -> check_binop [ TInteger; TReal; TBoolean ] "sum" t1 t2
+  | Plus -> check_binop [ TInteger; TReal ] "sum" t1 t2
   | Minus -> check_binop [ TInteger; TReal ] "subtract" t1 t2
-  | Times -> check_binop [ TInteger; TReal; TBoolean ] "multiply" t1 t2
-  | Xor -> check_binop [ TBoolean ] "xor" t1 t2
+  | Times -> check_binop [ TInteger; TReal ] "multiply" t1 t2
   | Mod -> check_binop [ TInteger ] "modulus" t1 t2
+  | Xor -> check_binop [ TBoolean ] "xor" t1 t2
+  | Or -> check_binop [ TBoolean ] "or" t1 t2
+  | And -> check_binop [ TBoolean ] "and" t1 t2
   | Equal ->
       check_binop [ TInteger; TReal; TBoolean ] "equality" t1 t2
       >>| Fn.const TBoolean
+  | NotEqual ->
+      check_binop [ TInteger; TReal; TBoolean ] "inequality" t1 t2
+      >>| Fn.const TBoolean
+  | LessOrEqual | LessThan | GreaterOrEqual | GreaterThan ->
+      check_binop [ TInteger; TReal ] "comparison" t1 t2 >>| Fn.const TBoolean
+  | Comma -> return (TPair (t1, t2))
 
 (** Check that an arithmetic expression is correctly defined given some variable
     typings, and convert it to IR. *)
 let convert_aexpr ?(disallowed_qualifiers : var_qualifier list = [])
-    (var_types : variables_types) : Ast.Syntax.aexpr -> typed_aexpr Or_error.t =
+    (var_types : variables_types) (idx : int option) :
+    Ast.Syntax.aexpr -> typed_expr Or_error.t =
   let rec go (a : Ast.Syntax.aexpr) =
     match a with
     | Id x ->
-        annotate_identifier var_types disallowed_qualifiers x
+        annotate_identifier var_types disallowed_qualifiers idx x
         >>| fun (x', tau_b) -> { expr = Id x'; tau = tau_b }
     | ValI n -> return { expr = ValI n; tau = TInteger }
     | ValB b -> return { expr = ValB b; tau = TBoolean }
@@ -105,13 +125,14 @@ let convert_aexpr ?(disallowed_qualifiers : var_qualifier list = [])
 
 let check_same_type ?(disallowed_qualifiers : var_qualifier list = [])
     (var_types : variables_types) (allowed_types : basic_var_type list)
-    (op_str : string) (a1 : ASyntax.aexpr) (a2 : ASyntax.aexpr) :
-    (typed_aexpr * typed_aexpr) Or_error.t =
-  convert_aexpr ~disallowed_qualifiers var_types a1 >>= fun a1 ->
-  convert_aexpr ~disallowed_qualifiers var_types a2 >>= fun a2 ->
+    (op_str : string) (a1 : ASyntax.aexpr) (idx1 : int option)
+    (a2 : ASyntax.aexpr) (idx2 : int option) :
+    (typed_expr * typed_expr) Or_error.t =
+  convert_aexpr ~disallowed_qualifiers var_types idx1 a1 >>= fun a1 ->
+  convert_aexpr ~disallowed_qualifiers var_types idx2 a2 >>= fun a2 ->
   if not (equal_basic_var_type a1.tau a2.tau) then
     errorf "Sub-expressions (%s) and (%s) have different types"
-      (show_typed_aexpr a1) (show_typed_aexpr a2)
+      (show_typed_expr a1) (show_typed_expr a2)
   else if List.mem ~equal:equal_basic_var_type allowed_types a1.tau then
     return (a1, a2)
   else
@@ -121,19 +142,35 @@ let check_same_type ?(disallowed_qualifiers : var_qualifier list = [])
 (** Check that a boolean expression is correctly defined given some variable
     typings, and convert it to IR. *)
 let convert_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
-    (var_types : variables_types) : ASyntax.bexpr -> bexpr t =
-  let check_equal =
+    (var_types : variables_types) (idx : int option) :
+    ASyntax.bexpr -> typed_expr t =
+  let check_equal op_str a1 a2 =
     check_same_type ~disallowed_qualifiers var_types
       [ TInteger; TReal; TBoolean ]
+      op_str a1 idx a2 idx
   in
-  let check_comparison =
+  let check_comparison a1 a2 =
     check_same_type ~disallowed_qualifiers var_types [ TInteger; TReal ]
-      "compare"
+      "compare" a1 idx a2 idx
   in
-  let repack constructor (a1, a2) : bexpr = Comparison (constructor, a1, a2) in
+  let repack constructor (a1, a2) : typed_expr =
+    { expr = Binop (constructor, a1, a2); tau = TBoolean }
+  in
   let rec go (b : ASyntax.bexpr) =
+    let check_bools op_str b1 b2 =
+      go b1 >>= fun b1 ->
+      if not (equal_basic_var_type b1.tau TBoolean) then
+        errorf "Sub-expressions (%s) of %s should be type bool"
+          (show_typed_expr b1) op_str
+      else
+        go b2 >>= fun b2 ->
+        if not (equal_basic_var_type b2.tau TBoolean) then
+          errorf "Sub-expressions (%s) of %s should be type bool"
+            (show_typed_expr b2) op_str
+        else return (b1, b2)
+    in
     match b with
-    | BTrue -> return BTrue
+    | BTrue -> return { expr = ValB true; tau = TBoolean }
     | Comparison (op, a1, a2) -> (
         match op with
         | Equal -> check_equal "equate" a1 a2 >>| repack Equal
@@ -142,12 +179,8 @@ let convert_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
         | LessThan -> check_comparison a1 a2 >>| repack LessThan
         | GreaterOrEqual -> check_comparison a1 a2 >>| repack GreaterOrEqual
         | GreaterThan -> check_comparison a1 a2 >>| repack GreaterThan)
-    | BAnd (b1, b2) ->
-        go b1 >>= fun b1 ->
-        go b2 >>= fun b2 -> return (BAnd (b1, b2) : bexpr)
-    | BOr (b1, b2) ->
-        go b1 >>= fun b1 ->
-        go b2 >>= fun b2 -> return (BOr (b1, b2) : bexpr)
+    | BAnd (b1, b2) -> check_bools "and" b1 b2 >>| repack And
+    | BOr (b1, b2) -> check_bools "or" b1 b2 >>| repack Or
   in
   go
 
@@ -155,35 +188,43 @@ let convert_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
     variable typings, and convert it to IR.. *)
 let convert_indexed_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
     (var_types : variables_types) :
-    ASyntax.indexed_bexpr -> indexed_bexpr Base.Or_error.t =
-  let check_equal op a1 a2 =
+    ASyntax.indexed_bexpr -> typed_expr Base.Or_error.t =
+  let check_equal op (a1, i1) (a2, i2) =
     check_same_type ~disallowed_qualifiers var_types
       [ TInteger; TReal; TBoolean ]
-      op a1 a2
+      op a1 (Some i1) a2 (Some i2)
   in
-  let check_comparison a1 a2 =
+  let check_comparison (a1, i1) (a2, i2) =
     check_same_type ~disallowed_qualifiers var_types [ TInteger; TReal ]
-      "compare" a1 a2
+      "compare" a1 (Some i1) a2 (Some i2)
+  in
+  let repack constructor (a1, a2) : typed_expr =
+    { expr = Binop (constructor, a1, a2); tau = TBoolean }
   in
   let rec go (b : ASyntax.indexed_bexpr) =
+    let check_bools op_str b1 b2 =
+      go b1 >>= fun b1 ->
+      if not (equal_basic_var_type b1.tau TBoolean) then
+        errorf "Sub-expressions (%s) of %s should be type bool"
+          (show_typed_expr b1) op_str
+      else
+        go b2 >>= fun b2 ->
+        if not (equal_basic_var_type b2.tau TBoolean) then
+          errorf "Sub-expressions (%s) of %s should be type bool"
+            (show_typed_expr b2) op_str
+        else return (b1, b2)
+    in
     match b with
-    | Comparison (op, (a1, i1), (a2, i2)) -> (
-        let repack constructor (a1, a2) : indexed_bexpr =
-          Comparison (constructor, (a1, i1), (a2, i2))
-        in
+    | Comparison (op, ai1, ai2) -> (
         match op with
-        | Equal -> check_equal "equate" a1 a2 >>| repack Equal
-        | NotEqual -> check_equal "disequate" a1 a2 >>| repack NotEqual
-        | LessOrEqual -> check_comparison a1 a2 >>| repack LessOrEqual
-        | LessThan -> check_comparison a1 a2 >>| repack LessThan
-        | GreaterOrEqual -> check_comparison a1 a2 >>| repack GreaterOrEqual
-        | GreaterThan -> check_comparison a1 a2 >>| repack GreaterThan)
-    | BAnd (b1, b2) ->
-        go b1 >>= fun b1 ->
-        go b2 >>= fun b2 -> return (BAnd (b1, b2))
-    | BOr (b1, b2) ->
-        go b1 >>= fun b1 ->
-        go b2 >>= fun b2 -> return (BOr (b1, b2))
+        | Equal -> check_equal "equate" ai1 ai2 >>| repack Equal
+        | NotEqual -> check_equal "disequate" ai1 ai2 >>| repack NotEqual
+        | LessOrEqual -> check_comparison ai1 ai2 >>| repack LessOrEqual
+        | LessThan -> check_comparison ai1 ai2 >>| repack LessThan
+        | GreaterOrEqual -> check_comparison ai1 ai2 >>| repack GreaterOrEqual
+        | GreaterThan -> check_comparison ai1 ai2 >>| repack GreaterThan)
+    | BAnd (b1, b2) -> check_bools "and" b1 b2 >>| repack And
+    | BOr (b1, b2) -> check_bools "or" b1 b2 >>| repack Or
   in
   go
 
@@ -199,7 +240,7 @@ let convert_distribution ?(_disallowed_qualifiers : var_qualifier list = [])
         errorf "The probability of %s should be between 0 and 1"
           (ASyntax.show_distribution mu)
   | BernoulliI i ->
-      annotate_identifier var_types [ VarProgram ] i >>= fun (i, _) ->
+      annotate_identifier var_types [ VarProgram ] None i >>= fun (i, _) ->
       if equal_var_type (TBasic TReal) i.tau.var_type then return (BernoulliI i)
       else
         errorf "Variable %s in %s should be a real variable" i.id
@@ -209,6 +250,7 @@ let convert_distribution ?(_disallowed_qualifiers : var_qualifier list = [])
       match List.Assoc.find ~equal:equal_identifier var_types i with
       | Some tau -> (
           match tau with
-          | { var_type = TDistribution _; _ } -> return (Id { id = i; tau })
+          | { var_type = TDistribution _; _ } ->
+              return (Id { id = i; tau; idx = None })
           | _ -> errorf "Variable %s does not define a distribution" i)
       | None -> errorf "Variable %s is not defined" i)

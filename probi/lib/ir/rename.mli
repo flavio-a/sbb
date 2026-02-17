@@ -19,14 +19,8 @@ val instantiate_var_in_p :
 
     Does not go through named assertions (see docs of rename_variable) *)
 
-val replace_var_bexpr :
-  annotated_identifier -> value -> Expr.bexpr -> Expr.bexpr Or_error.t
-
-val replace_var_indexed_aexpr :
-  annotated_identifier ->
-  value ->
-  Expr.indexed_aexpr ->
-  Expr.indexed_aexpr Or_error.t
+val replace_var_expr :
+  annotated_identifier -> value -> Expr.typed_expr -> Expr.typed_expr Or_error.t
 
 val replace_var_distribution :
   annotated_identifier ->

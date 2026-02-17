@@ -106,6 +106,7 @@ let probspace_of_precise_assertion (ctx : Z3.context) (vars : variables_types)
                     var_type = TBasic (Utils.output_type_of_distribution eta);
                     qualifier = VarConditioning;
                   };
+                idx = None;
               }
             in
             let { conds = new_conds; ps = new_pls } =

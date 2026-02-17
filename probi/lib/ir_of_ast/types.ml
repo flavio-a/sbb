@@ -1,5 +1,6 @@
 (** Utilities to convert AST types to IR types *)
 
+open Ir.Types
 open Ir.Expr
 open! Base
 
@@ -20,24 +21,29 @@ let convert_annotated_var_type
       identifier * Ast.Types.annotated_var_type) :
     identifier * annotated_var_type =
   let var_type = convert_var_type var_type in
+  let wrap_bool expr = { expr; tau = TBoolean } in
   (match qualifier with
     | Ast.Types.VarProgram -> VarProgram
-    | Ast.Types.VarUniversal -> VarUniversal BTrue
+    | Ast.Types.VarUniversal -> VarUniversal (ValB true |> wrap_bool)
     | Ast.Types.VarProbability ->
         if equal_var_type var_type (TBasic TReal) then
-          let e_real expr : typed_aexpr = { expr; tau = TReal } in
+          let e_real expr : typed_expr = { expr; tau = TReal } in
           let var_real : annotated_identifier =
             {
               id = var_name;
               tau = { var_type = TBasic TReal; qualifier = VarSelfConstraint };
+              idx = None;
             }
           in
+
           VarUniversal
-            (BAnd
-               ( Comparison
-                   (LessOrEqual, e_real (Id var_real), e_real (ValR 1.0)),
-                 Comparison
-                   (LessOrEqual, e_real (ValR 0.0), e_real (Id var_real)) ))
+            (Binop
+               ( And,
+                 Binop (LessOrEqual, e_real (Id var_real), e_real (ValR 1.0))
+                 |> wrap_bool,
+                 Binop (LessOrEqual, e_real (ValR 0.0), e_real (Id var_real))
+                 |> wrap_bool )
+            |> wrap_bool)
         else failwith "AAAAAA")
   |> fun qualifier -> (var_name, { var_type; qualifier })
 

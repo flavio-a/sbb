@@ -4,15 +4,6 @@ module ASyntax = Ast.Syntax
 module ATypes = Ast.Types
 open Ir.Expr
 open Base
-open Base.Or_error
-
-(* let annotate_identifier (var_types : variables_types)
-    (disallowed_qualifiers : var_qualifier list) (x : identifier) :
-    (annotated_identifier * basic_var_type) Or_error.t *)
-
-(* let convert_binop (op : ASyntax.aexpr_bin_op) : aexpr_bin_op *)
-
-(* let convert_comp_op (op : ASyntax.aexpr_comp_op) : aexpr_comp_op = *)
 
 (** Given an operation and the types of the two operands, computes the type of
     the result *)
@@ -22,21 +13,23 @@ open Base.Or_error
 val convert_aexpr :
   ?disallowed_qualifiers:var_qualifier list ->
   variables_types ->
+  int option ->
   Ast.Syntax.aexpr ->
-  typed_aexpr Or_error.t
+  typed_expr Or_error.t
 (** Check that an arithmetic expression is correctly defined given some variable
     typings, and convert it to IR. *)
 
 (* let check_same_type ?(disallowed_qualifiers : var_qualifier list = [])
     (var_types : variables_types) (allowed_types : basic_var_type list)
     (op_str : string) (a1 : ASyntax.aexpr) (a2 : ASyntax.aexpr) :
-    (typed_aexpr * typed_aexpr) Or_error.t = *)
+    (typed_expr * typed_expr) Or_error.t = *)
 
 val convert_bexpr :
   ?disallowed_qualifiers:var_qualifier list ->
   variables_types ->
+  int option ->
   ASyntax.bexpr ->
-  bexpr t
+  typed_expr Or_error.t
 (** Check that a boolean expression is correctly defined given some variable
     typings, and convert it to IR. *)
 
@@ -44,7 +37,7 @@ val convert_indexed_bexpr :
   ?disallowed_qualifiers:var_qualifier list ->
   variables_types ->
   ASyntax.indexed_bexpr ->
-  indexed_bexpr Base.Or_error.t
+  typed_expr Base.Or_error.t
 (** Check that an indexed boolean expression is correctly defined given some
     variable typings, and convert it to IR.. *)
 

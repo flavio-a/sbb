@@ -7,29 +7,14 @@ type var_set = VarSet.t
 
 open VarSet
 
-let rec fv_aexpr (a : typed_aexpr) : var_set =
+let rec fv_expr (a : typed_expr) : var_set =
   match a.expr with
   | Id x -> singleton x.id
   | ValI _ | ValB _ | ValR _ -> empty
-  | Binop (_, a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
+  | Unop (_, a1) -> fv_expr a1
+  | Binop (_, a1, a2) -> union (fv_expr a1) (fv_expr a2)
   | TernaryOp (ag, a1, a2) ->
-      union (union (fv_aexpr ag) (fv_aexpr a1)) (fv_aexpr a2)
-
-let rec fv_bexpr (b : bexpr) : var_set =
-  match b with
-  | BTrue -> empty
-  | Comparison (_, a1, a2) -> union (fv_aexpr a1) (fv_aexpr a2)
-  | BNot b -> fv_bexpr b
-  | BAnd (b1, b2) -> union (fv_bexpr b1) (fv_bexpr b2)
-  | BOr (b1, b2) -> union (fv_bexpr b1) (fv_bexpr b2)
-
-let fv_indexed_aexpr ((a, _) : indexed_aexpr) : var_set = fv_aexpr a
-
-let rec fv_indexed_bexpr (b : indexed_bexpr) : var_set =
-  match b with
-  | Comparison (_, (a1, _), (a2, _)) -> union (fv_aexpr a1) (fv_aexpr a2)
-  | BAnd (b1, b2) -> union (fv_indexed_bexpr b1) (fv_indexed_bexpr b2)
-  | BOr (b1, b2) -> union (fv_indexed_bexpr b1) (fv_indexed_bexpr b2)
+      union (union (fv_expr ag) (fv_expr a1)) (fv_expr a2)
 
 let fv_distribution (mu : distribution) : var_set =
   match mu with

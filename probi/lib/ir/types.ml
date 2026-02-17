@@ -1,0 +1,33 @@
+(** Internal representation (IR) for expressions
+
+    Expressions are internally annotated with types and some other useful
+    information. *)
+
+open Base
+
+(* Identifiers *)
+type identifier = string [@@deriving eq, show]
+
+(* Basic (ie. not distributions) types *)
+type basic_var_type =
+  | TBoolean [@printer fun fmt () -> fprintf fmt "Bool"]
+  | TIntegerBounded of int [@printer fun fmt n -> fprintf fmt "Int[%d]" n]
+  | TInteger [@printer fun fmt () -> fprintf fmt "Int"]
+  | TReal [@printer fun fmt () -> fprintf fmt "Real"]
+  | TPair of basic_var_type * basic_var_type
+      [@printer
+        fun fmt (t1, t2) ->
+          fprintf fmt "(%s, %s)" (show_basic_var_type t1)
+            (show_basic_var_type t2)]
+[@@deriving eq, show { with_path = false }]
+
+(* Type of variables *)
+type var_type =
+  | TBasic of basic_var_type [@printer pp_basic_var_type]
+  | TDistribution of basic_var_type
+      [@printer
+        fun fmt t ->
+          fprintf fmt "Distr(";
+          pp_basic_var_type fmt t;
+          fprintf fmt ")"]
+[@@deriving eq, show { with_path = false }]

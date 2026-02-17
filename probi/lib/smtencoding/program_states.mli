@@ -1,6 +1,7 @@
 (** Encoding of (program) state in the SMT-solver. *)
 
 open Encode_expr
+open Ir.Types
 open Ir.Expr
 open Base
 

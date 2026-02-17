@@ -21,8 +21,7 @@ let c_intro old_state : rule_output =
       let ai, mu = a_distr |> is_dist |> Option.value_exn in
       let dist = Dist (ai, mu) in
       let dist_fv =
-        Properties.FVS.union
-          (Properties.FV.fv_indexed_aexpr ai)
+        Properties.FVS.union (Properties.FV.fv_expr ai)
           (Properties.FV.fv_distribution mu)
       in
       let p' = remove_from_top_level dist p in
