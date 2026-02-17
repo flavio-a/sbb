@@ -20,8 +20,7 @@ let preprocess_parsed_file
     ((dd, pf) : distribution_definitions * parsed_file_ast) : parsed_file_ast =
   let dd = Inline_distributions.simplify_defs dd in
   let process_one_assertion =
-    Fn.compose Ast.Utils.flatten_and_star
-      (Inline_distributions.inline_distribution_definitions dd)
+    Inline_distributions.inline_distribution_definitions dd
   in
   {
     ast_variables_types = pf.ast_variables_types;

@@ -17,6 +17,7 @@ let rec precise_assertion_of_assertion (p : Ir.Assertions.assertion) :
   | Assertions.Star ps ->
       ps |> List.map ~f:precise_assertion_of_assertion |> Or_error.all
       >>| fun pps ->
+      (* TODO rename bound variables on conds to avoid captures *)
       {
         ps = List.concat_map pps ~f:(fun pp -> pp.ps);
         conds = List.concat_map pps ~f:(fun pp -> pp.conds);
