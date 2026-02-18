@@ -22,7 +22,7 @@ let rec precise_assertion_of_assertion (p : Ir.Assertions.assertion) :
         conds = List.concat_map pps ~f:(fun pp -> pp.conds);
       }
   | Assertions.Conditioning { eta; v; p; exprs } ->
-      if Ir.Utils.is_distribution_id eta || List.is_empty exprs then
+      if Ir.Distribution.is_distribution_id eta || List.is_empty exprs then
         error_string "Imprecise conditioning"
       else
         precise_assertion_of_assertion p >>| fun pp ->

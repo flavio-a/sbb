@@ -6,6 +6,7 @@
       types mismatch) *)
 
 open Expr
+open Distribution
 open Assertions
 open Program_states
 open Base

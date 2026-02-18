@@ -89,14 +89,5 @@ and expr =
 and typed_expr = { expr : expr; tau : basic_var_type }
 [@@deriving eq, show { with_path = false }]
 
-(* Distributions *)
-type distribution =
-  | BernoulliF of float [@printer fun fmt p -> fprintf fmt "Ber(%.2f)" p]
-  | BernoulliI of annotated_identifier
-      [@printer fun fmt x -> fprintf fmt "Ber(%s)" x.id]
-  | Uniform of int [@printer fun fmt n -> fprintf fmt "U(%n)" n]
-  | Id of annotated_identifier [@printer fun fmt d -> fprintf fmt "%s" d.id]
-[@@deriving eq, show { with_path = false }]
-
 type 'a definitions = (identifier, 'a) List.Assoc.t
 type variables_types = annotated_var_type definitions

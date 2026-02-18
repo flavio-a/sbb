@@ -25,7 +25,7 @@ let%expect_test _ =
     ]
   |> Test_utils.solver_of_syntax |> print_assertion;
   [%expect
-    {| [0. ≠ p] * (k<1> ~ Ber(0.50) ∧ |c<1> = k<1> ⊕ m<1>|) * m<1> ~ Ber(p) |}]
+    {| [(0. ≠ p)] * (k<1> ~ Ber(0.50) ∧ |(c<1> = (k<1> ⊕ m<1>))|) * m<1> ~ Ber(p) |}]
 
 (* Conditioning: extract the correct expressions *)
 let%expect_test _ =
@@ -54,7 +54,7 @@ let%expect_test _ =
     exprs;
   [%expect
     {|
-    C Ber(0.50) -> v . ([true ≠ v] * |c<1> = k<1> ⊕ v| * (k<1> ~ Ber(0.50) ∧ |v = k<1> ∨ m<1>|) * m<1> ~ Ber(p) * |v = c<2>|)
-    k<1> ∨ m<1>
+    C Ber(0.50) -> v . ([(true ≠ v)] * |(c<1> = (k<1> ⊕ v))| * (k<1> ~ Ber(0.50) ∧ |(v = (k<1> ∨ m<1>))|) * m<1> ~ Ber(p) * |(v = c<2>)|)
+    (k<1> ∨ m<1>)
     c<2>
     |}]

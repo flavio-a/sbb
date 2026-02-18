@@ -1,4 +1,5 @@
 open Ir.Expr
+open Ir.Distribution
 open Ir.Assertions
 open State_t
 open Assertions_utils
@@ -18,7 +19,7 @@ let c_cons old_state : rule_output =
         (* Apply the rule *)
         let tau_vp : annotated_var_type =
           {
-            var_type = TBasic (Ir.Utils.output_type_of_distribution etap);
+            var_type = TBasic (output_type_of_distribution etap);
             qualifier = VarConditioning;
           }
         in
@@ -27,8 +28,6 @@ let c_cons old_state : rule_output =
         in
         ( [
             UniversalD
-              ( vp,
-                Ir.Utils.support_of_distribution etap,
-                Goal { gamma; p = p'; q = q'' } );
+              (vp, support_of_distribution etap, Goal { gamma; p = p'; q = q'' });
           ],
           true )

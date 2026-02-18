@@ -2,7 +2,7 @@
 
 open Ir.Program_states
 open Ir.Expr
-open Ir.Assertions
+open Ir.Distribution
 open Base
 
 type precise_assertion_leaf =

@@ -1,10 +1,9 @@
 (* Utils to work with symbolic expression representing probabilities *)
 
 open Ir.Expr
+open Ir.Distribution
+open Utils
 open Base
-
-let mk_real_of_float (ctx : Z3.context) (p : float) : Z3.Expr.expr =
-  Z3.Arithmetic.Real.mk_numeral_s ctx (Float.to_string p)
 
 let z3_0f ctx = mk_real_of_float ctx 0.0
 let z3_1f ctx = mk_real_of_float ctx 1.0

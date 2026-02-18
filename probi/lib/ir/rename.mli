@@ -1,4 +1,5 @@
 open Expr
+open Distribution
 open Assertions
 open Program_states
 open Base
@@ -23,7 +24,4 @@ val replace_var_expr :
   annotated_identifier -> value -> Expr.typed_expr -> Expr.typed_expr Or_error.t
 
 val replace_var_distribution :
-  annotated_identifier ->
-  value ->
-  Expr.distribution ->
-  Expr.distribution Or_error.t
+  annotated_identifier -> value -> distribution -> distribution Or_error.t

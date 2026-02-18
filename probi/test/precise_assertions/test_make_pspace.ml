@@ -86,10 +86,10 @@ let%expect_test _ =
   |> make_pspace |> print_pspace;
   [%expect
     {|
-    mu(AtPair ((BooleanV true), (AtList [(AtBase 0); (AtBase 0); (AtBase 0)]))) = (* (/ 1.0 2.0) p)
-    mu(AtPair ((BooleanV true), (AtList [(AtBase 1); (AtBase 0); (AtBase 0)]))) = (* (/ 1.0 2.0) p)
     mu(AtPair ((BooleanV false), (AtList [(AtBase 0); (AtBase 0); (AtBase 0)]))) = (+ (/ 1.0 2.0) (* (- (/ 1.0 2.0)) p))
     mu(AtPair ((BooleanV false), (AtList [(AtBase 1); (AtBase 0); (AtBase 0)]))) = (+ (/ 1.0 2.0) (* (- (/ 1.0 2.0)) p))
+    mu(AtPair ((BooleanV true), (AtList [(AtBase 0); (AtBase 0); (AtBase 0)]))) = (* (/ 1.0 2.0) p)
+    mu(AtPair ((BooleanV true), (AtList [(AtBase 1); (AtBase 0); (AtBase 0)]))) = (* (/ 1.0 2.0) p)
     |}]
 
 (* C U(3) -> v . [0 <= v && v < 3] * |(x + y = v)<1>| * x<1> ~ U(2) *)

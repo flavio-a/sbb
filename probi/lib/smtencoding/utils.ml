@@ -1,6 +1,9 @@
 open Z3
 open Base
 
+let mk_real_of_float (ctx : Z3.context) (p : float) : Z3.Expr.expr =
+  Z3.Arithmetic.Real.mk_numeral_s ctx (Float.to_string p)
+
 (** Return a Z3 expression encoding that exactly one of the given boolean
     expressions is true *)
 let mk_exactly_one (ctx : context) (bool_exprs : Expr.expr list) : Expr.expr =

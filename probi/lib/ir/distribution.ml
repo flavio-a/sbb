@@ -1,0 +1,126 @@
+(** Internal representation (IR) for distributions
+
+    We define a small monadic language to define distributions on more complex
+    types. *)
+
+open Types
+open Expr
+open Program_states
+open Base
+open Base.Or_error.Let_syntax
+
+(* Distributions *)
+type distribution =
+  | BernoulliF of float [@printer fun fmt p -> fprintf fmt "Ber(%.2f)" p]
+  | BernoulliI of annotated_identifier
+      [@printer fun fmt x -> fprintf fmt "Ber(%s)" x.id]
+  | Uniform of int [@printer fun fmt n -> fprintf fmt "U(%n)" n]
+  | Id of annotated_identifier [@printer fun fmt d -> fprintf fmt "%s" d.id]
+[@@deriving eq, show { with_path = false }]
+
+(** Explanation:
+    - for Boolean, first is whether false is in the support, second is whether
+      true is
+    - for IntegerB, the list contains all integers in the support *)
+type finite_distribution_support =
+  | FSBoolean of (bool * bool)
+  | FSInteger of int list
+  | FSPair of finite_distribution_support * finite_distribution_support
+[@@deriving eq]
+
+type infinite_distribution_support = IntegerI | RealI [@@deriving eq]
+
+type distribution_support =
+  | Finite of finite_distribution_support
+  | Infinite of infinite_distribution_support
+[@@deriving eq]
+
+(* Utility functions *)
+
+let is_distribution_id (mu : distribution) : bool =
+  match mu with
+  | Id _ -> true
+  | BernoulliF _ | BernoulliI _ | Uniform _ -> false
+
+(** The output type of a distribution. *)
+let output_type_of_distribution (mu : distribution) : basic_var_type =
+  match mu with
+  | BernoulliF _ | BernoulliI _ -> TBoolean
+  | Uniform _ -> TInteger
+  | Id { tau; _ } -> (
+      match tau.var_type with
+      | TDistribution t -> t
+      | TBasic _ -> failwith "Shouldn't happen if it typechecks")
+
+(** Support of a distribution type (best-effor over-approximation) *)
+let support_of_distribution_type (tau : var_type) : distribution_support =
+  match tau with
+  | TDistribution TBoolean -> Finite (FSBoolean (true, true))
+  | TDistribution (TIntegerBounded n) ->
+      Finite (FSInteger (List.init n ~f:Fn.id))
+  | TDistribution TInteger -> Infinite IntegerI
+  | TDistribution TReal -> Infinite RealI
+  | _ -> raise (Invalid_argument "Didn't this type check???")
+
+(** Support of a finite distribution type (best-effor over-approximation) *)
+let rec support_of_finite_distribution_type (tau : basic_var_type) :
+    finite_distribution_support Or_error.t =
+  match tau with
+  | TBoolean -> return (FSBoolean (true, true))
+  | TIntegerBounded n -> return (FSInteger (List.init n ~f:Fn.id))
+  | TInteger | TReal ->
+      Or_error.error_string "Distribution doesn't have (known) finite support"
+  | TPair (tau1, tau2) ->
+      support_of_finite_distribution_type tau1 >>= fun supp1 ->
+      support_of_finite_distribution_type tau2 >>= fun supp2 ->
+      return (FSPair (supp1, supp2))
+
+(** Support of a distribution *)
+let support_of_distribution (mu : distribution) : distribution_support =
+  match mu with
+  | BernoulliF p -> Finite (FSBoolean (Float.( > ) p 0.0, Float.( < ) p 1.0))
+  | BernoulliI _ -> Finite (FSBoolean (true, true))
+  | Uniform n -> Finite (FSInteger (List.init n ~f:Fn.id))
+  | Id { tau; _ } -> support_of_distribution_type tau.var_type
+
+(** Support of a finite distribution *)
+let support_of_finite_distribution (mu : distribution) :
+    finite_distribution_support =
+  match mu with
+  | BernoulliF p -> FSBoolean (Float.( > ) p 0.0, Float.( < ) p 1.0)
+  | BernoulliI _ -> FSBoolean (true, true)
+  | Uniform n -> FSInteger (List.init n ~f:Fn.id)
+  | Id { tau; _ } -> (
+      match tau.var_type with
+      | TBasic _ -> raise (Failure "This shouldn't happen if it typechecks")
+      | TDistribution t ->
+          support_of_finite_distribution_type t |> Or_error.ok_exn)
+
+(** Compute the size of a finite support. It is guaranteed that `size_support
+    supp == List.length (all_support supp)` *)
+let rec size_support (supp : finite_distribution_support) : int =
+  match supp with
+  | FSBoolean (f, t) -> List.filter [ f; t ] ~f:Fn.id |> List.length
+  | FSInteger vs -> List.length vs
+  | FSPair (supp1, supp2) -> size_support supp1 * size_support supp2
+
+(** The list of all values in a finite distribution support *)
+let rec all_support (supp : finite_distribution_support) :
+    Program_states.value list =
+  match supp with
+  | FSBoolean (f, t) ->
+      [
+        Option.some_if f (Program_states.BooleanV false);
+        Option.some_if t (Program_states.BooleanV true);
+      ]
+      |> List.concat_map ~f:Option.to_list
+  | FSInteger vs -> List.map vs ~f:(fun v -> Program_states.IntegerV v)
+  | FSPair (supp1, supp2) ->
+      List.cartesian_product (all_support supp1) (all_support supp2)
+      |> List.map ~f:(fun (v1, v2) -> PairV (v1, v2))
+
+(** Gets n-th value in the support, as sorted in all_support. It is guaranteed
+    that `nth_support supp i == List.nth_exn (all_support supp) i` *)
+let nth_support (supp : finite_distribution_support) :
+    int -> Program_states.value =
+  List.nth_exn (all_support supp)

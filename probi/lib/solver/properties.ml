@@ -17,7 +17,7 @@ let rec is_precise (p : assertion) : bool =
   | Dist _ -> true
   | Sure _ -> true
   | Conditioning { p; eta; v = _v; exprs } ->
-      (not (Ir.Utils.is_distribution_id eta))
+      (not (Ir.Distribution.is_distribution_id eta))
       && (not (List.is_empty exprs))
       && is_precise p
   | Relational _ -> false

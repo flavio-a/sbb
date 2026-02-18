@@ -4,6 +4,7 @@ module ASyntax = Ast.Syntax
 module ATypes = Ast.Types
 open Ir.Types
 open Ir.Expr
+open Ir.Distribution
 open Base
 open Base.Or_error
 

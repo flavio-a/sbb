@@ -14,8 +14,8 @@ respectively).
 
 open Prob_space_t
 open Atoms_utils
-open Ir
 open Ir.Expr
+open Ir.Distribution
 open Ir.Program_states
 open Smtencoding.Symbolic_probabilities
 open Smtencoding.Encode_expr
@@ -65,7 +65,7 @@ let probspace_of_star (ctx : Z3.context) (vars : variables_types)
   in
   { atoms; mk_state_in_atom; mu; has_model_constraint }
 
-let mu_cond (ctx : Z3.context) (eta : Expr.distribution)
+let mu_cond (ctx : Z3.context) (eta : distribution)
     (probspaces_p : (value, prob_space) List.Assoc.t) : prob_measure =
   match_atom_pair (fun v at ->
       let mu_p : prob_measure =
@@ -74,7 +74,7 @@ let mu_cond (ctx : Z3.context) (eta : Expr.distribution)
       let eta_factor : Z3.Expr.expr = probability_of_outcome ctx eta v in
       Z3.Arithmetic.mk_mul ctx [ mu_p at; eta_factor ] |> z3_simplify_prob_expr)
 
-let has_model_constraint_cond (ctx : Z3.context) (eta : Expr.distribution)
+let has_model_constraint_cond (ctx : Z3.context) (eta : distribution)
     (prob_spaces : (value, prob_space) Base.List.Assoc.t) accessors :
     Z3.Expr.expr =
   prob_spaces
@@ -89,21 +89,21 @@ let has_model_constraint_cond (ctx : Z3.context) (eta : Expr.distribution)
 
 let probspace_of_precise_assertion (ctx : Z3.context) (vars : variables_types)
     ({ conds; ps } : precise_assertion) : prob_space =
-  let rec iterate_conds (conds : (Expr.distribution * identifier) list) pls :
+  let rec iterate_conds (conds : (distribution * identifier) list) pls :
       prob_space =
     match conds with
     | [] -> probspace_of_star ctx vars pls
     | (eta, v_name) :: conds ->
-        let support_of_eta = Utils.support_of_finite_distribution eta in
+        let support_of_eta = support_of_finite_distribution eta in
         let pp_inner = { conds; ps = pls } in
-        Utils.all_support support_of_eta
+        all_support support_of_eta
         |> List.map ~f:(fun v ->
             let v_var : annotated_identifier =
               {
                 id = v_name;
                 tau =
                   {
-                    var_type = TBasic (Utils.output_type_of_distribution eta);
+                    var_type = TBasic (output_type_of_distribution eta);
                     qualifier = VarConditioning;
                   };
                 idx = None;

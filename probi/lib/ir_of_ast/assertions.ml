@@ -5,6 +5,7 @@ module ATypes = Ast.Types
 module APrinter = Ast.Printer
 open Ir.Types
 open Ir.Expr
+open Ir.Distribution
 open Ir.Assertions
 open Base
 open Base.Or_error
@@ -91,7 +92,7 @@ let check_single_assertion_definitions (var_types : variables_types)
     | Dist ((a, i), mu) ->
         Expr.convert_aexpr var_types (Some i) a >>= fun a ->
         Expr.convert_distribution var_types mu >>= fun mu ->
-        let mu_ot = Ir.Utils.output_type_of_distribution mu in
+        let mu_ot = Ir.Distribution.output_type_of_distribution mu in
         if equal_basic_var_type mu_ot a.tau then return (Dist (a, mu) |> aoat)
         else
           errorf "(%s : %s) ~ (%s : %s), but they have different types"
@@ -104,7 +105,7 @@ let check_single_assertion_definitions (var_types : variables_types)
         Star (List.map ~f:(fun b -> Sure b |> aoat) (split_sure b)) |> aoat
     | Conditioning (eta, v, p) ->
         Expr.convert_distribution var_types eta >>= fun eta ->
-        let eta_ot = Ir.Utils.output_type_of_distribution eta in
+        let eta_ot = Ir.Distribution.output_type_of_distribution eta in
         go
           (List.Assoc.add ~equal:equal_identifier var_types v
              { var_type = TBasic eta_ot; qualifier = VarConditioning })

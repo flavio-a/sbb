@@ -18,7 +18,7 @@ let rec all_atoms_of (atoms_set : atoms_set) : atom list =
   match atoms_set with
   | ASFinite n -> List.init n ~f:(fun i -> AtBase i)
   | ASPair (ds, as2) ->
-      List.bind (Ir.Utils.all_support ds) ~f:(fun v ->
+      List.bind (Ir.Distribution.all_support ds) ~f:(fun v ->
           List.Assoc.find_exn as2 v ~equal:equal_value
           |> all_atoms_of
           |> List.map ~f:(fun at -> AtPair (v, at)))

@@ -45,6 +45,6 @@ val convert_distribution :
   ?_disallowed_qualifiers:var_qualifier list ->
   variables_types ->
   ASyntax.distribution ->
-  distribution Or_error.t
+  Ir.Distribution.distribution Or_error.t
 (** Check that one distribution is correctly defined given some variable
     typings, and convert it to IR. *)

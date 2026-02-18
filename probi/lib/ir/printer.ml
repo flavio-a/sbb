@@ -2,7 +2,7 @@
 
 open Types
 open Expr
-open Assertions
+open Distribution
 open Base
 
 let string_of_expr (a : typed_expr) : string =
@@ -23,7 +23,7 @@ let string_of_expr (a : typed_expr) : string =
   in
   go a
 
-let rec string_of_assertion (p : assertion) : string =
+let rec string_of_assertion (p : Assertions.assertion) : string =
   match p.p with
   | Pure b -> "[" ^ string_of_expr b ^ "]"
   | And ps ->

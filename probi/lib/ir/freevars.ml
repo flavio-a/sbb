@@ -1,6 +1,7 @@
 (** List of free variables in an assertion *)
 
 open Expr
+open Distribution
 module VarSet = Set.Make (String)
 
 type var_set = VarSet.t

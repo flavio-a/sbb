@@ -1,6 +1,7 @@
 (** Mostly deconstructors *)
 
 open Ir.Expr
+open Ir.Distribution
 open Ir.Assertions
 open Base
 
