@@ -12,6 +12,7 @@ type aexpr_bin_op =
   | Or [@printer fun fmt () -> fprintf fmt "∨"]
   | Xor [@printer fun fmt () -> fprintf fmt "⊕"]
   | Mod [@printer fun fmt () -> fprintf fmt "%%"]
+  | Comma [@printer fun fmt () -> fprintf fmt ","]
 [@@deriving eq, show { with_path = false }]
 
 (* Arithmetic expressions *)
@@ -72,6 +73,12 @@ type syntax_basic_type =
   | Boolean [@printer fun fmt () -> fprintf fmt "Bool"]
   | Integer [@printer fun fmt () -> fprintf fmt "Int"]
   | Real [@printer fun fmt () -> fprintf fmt "Real"]
+  | Pair of syntax_basic_type * syntax_basic_type
+      [@printer
+        fun fmt (t1, t2) ->
+          fprintf fmt "(%s, %s)"
+            (show_syntax_basic_type t1)
+            (show_syntax_basic_type t2)]
 [@@deriving eq, show { with_path = false }]
 
 type syntax_type =

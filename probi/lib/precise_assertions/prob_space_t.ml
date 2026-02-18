@@ -50,12 +50,12 @@ type prob_measure = atom -> Z3.Expr.expr
 type prob_space = {
   atoms : atoms_set;
   mk_state_in_atom :
-    Smtencoding.Encode_expr.accessors_association -> atom -> Z3.Expr.expr;
+    Smtencoding.Program_states.accessors_association -> atom -> Z3.Expr.expr;
       (** Given an expression (the state) and an atom for the current σ-algebra,
           returns a Z3 expression encoding that the state is in the atom *)
   mu : prob_measure;
   has_model_constraint :
-    Smtencoding.Encode_expr.accessors_association -> Z3.Expr.expr;
+    Smtencoding.Program_states.accessors_association -> Z3.Expr.expr;
 }
 (** A probability space is described by a set of atoms, a function encoding
     belonging of a state to an atom (these two defines the σ-algebra), a

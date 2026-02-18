@@ -44,6 +44,7 @@ let convert_binop (op : ASyntax.aexpr_bin_op) : expr_bin_op =
   | ASyntax.Or -> Or
   | ASyntax.Xor -> Xor
   | ASyntax.Mod -> Mod
+  | ASyntax.Comma -> Comma
 
 (* let convert_comp_op (op : ASyntax.aexpr_comp_op) : expr_bin_op =
   match op with
@@ -124,7 +125,7 @@ let convert_aexpr ?(disallowed_qualifiers : var_qualifier list = [])
   go
 
 let check_same_type ?(disallowed_qualifiers : var_qualifier list = [])
-    (var_types : variables_types) (allowed_types : basic_var_type list)
+    (var_types : variables_types) (allowed_types : basic_var_type list option)
     (op_str : string) (a1 : ASyntax.aexpr) (idx1 : int option)
     (a2 : ASyntax.aexpr) (idx2 : int option) :
     (typed_expr * typed_expr) Or_error.t =
@@ -133,11 +134,17 @@ let check_same_type ?(disallowed_qualifiers : var_qualifier list = [])
   if not (equal_basic_var_type a1.tau a2.tau) then
     errorf "Sub-expressions (%s) and (%s) have different types"
       (show_typed_expr a1) (show_typed_expr a2)
-  else if List.mem ~equal:equal_basic_var_type allowed_types a1.tau then
-    return (a1, a2)
   else
-    errorf "Trying to %s sub-expressions of type %s" op_str
-      (show_basic_var_type a1.tau)
+    let is_type_allowed : bool =
+      match allowed_types with
+      | None -> true
+      | Some allowed_types ->
+          List.mem ~equal:equal_basic_var_type allowed_types a1.tau
+    in
+    if is_type_allowed then return (a1, a2)
+    else
+      errorf "Trying to %s sub-expressions of type %s" op_str
+        (show_basic_var_type a1.tau)
 
 (** Check that a boolean expression is correctly defined given some variable
     typings, and convert it to IR. *)
@@ -145,12 +152,11 @@ let convert_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
     (var_types : variables_types) (idx : int option) :
     ASyntax.bexpr -> typed_expr t =
   let check_equal op_str a1 a2 =
-    check_same_type ~disallowed_qualifiers var_types
-      [ TInteger; TReal; TBoolean ]
-      op_str a1 idx a2 idx
+    check_same_type ~disallowed_qualifiers var_types None op_str a1 idx a2 idx
   in
   let check_comparison a1 a2 =
-    check_same_type ~disallowed_qualifiers var_types [ TInteger; TReal ]
+    check_same_type ~disallowed_qualifiers var_types
+      (Some [ TInteger; TReal ])
       "compare" a1 idx a2 idx
   in
   let repack constructor (a1, a2) : typed_expr =
@@ -191,11 +197,12 @@ let convert_indexed_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
     ASyntax.indexed_bexpr -> typed_expr Base.Or_error.t =
   let check_equal op (a1, i1) (a2, i2) =
     check_same_type ~disallowed_qualifiers var_types
-      [ TInteger; TReal; TBoolean ]
+      (Some [ TInteger; TReal; TBoolean ])
       op a1 (Some i1) a2 (Some i2)
   in
   let check_comparison (a1, i1) (a2, i2) =
-    check_same_type ~disallowed_qualifiers var_types [ TInteger; TReal ]
+    check_same_type ~disallowed_qualifiers var_types
+      (Some [ TInteger; TReal ])
       "compare" a1 (Some i1) a2 (Some i2)
   in
   let repack constructor (a1, a2) : typed_expr =

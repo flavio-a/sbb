@@ -4,7 +4,7 @@ type identifier = string [@@deriving eq, show]
 (** Identifiers *)
 
 (** Binary operators between arithmetic expressions *)
-type aexpr_bin_op = Plus | Minus | Times | And | Or | Xor | Mod
+type aexpr_bin_op = Plus | Minus | Times | And | Or | Xor | Mod | Comma
 [@@deriving eq, show]
 
 (** Arithmetic expressions *)
@@ -43,7 +43,12 @@ type distribution =
   | Id of identifier
 [@@deriving eq, show]
 
-type syntax_basic_type = Boolean | Integer | Real [@@deriving eq, show]
+type syntax_basic_type =
+  | Boolean
+  | Integer
+  | Real
+  | Pair of syntax_basic_type * syntax_basic_type
+[@@deriving eq, show]
 
 type syntax_type =
   | Basic of syntax_basic_type

@@ -4,12 +4,14 @@ open Ir.Types
 open Ir.Expr
 open! Base
 
-let convert_basic_var_type (tau : Ast.Types.syntax_basic_type) : basic_var_type
-    =
+let rec convert_basic_var_type (tau : Ast.Types.syntax_basic_type) :
+    basic_var_type =
   match tau with
   | Ast.Syntax.Boolean -> TBoolean
   | Ast.Syntax.Integer -> TInteger
   | Ast.Syntax.Real -> TReal
+  | Ast.Syntax.Pair (tau1, tau2) ->
+      TPair (convert_basic_var_type tau1, convert_basic_var_type tau2)
 
 let convert_var_type (tau : Ast.Types.syntax_type) : var_type =
   match tau with

@@ -44,7 +44,7 @@ type inclusion_map_encoding = {
     (expressions that are true iff atom at2 is included in atom at1) and a list
     of probabilities of each atom (as expressions). *)
 let mk_smt_inclusion_map (ctx : Z3.context)
-    (accessors : Encode_expr.accessors_association)
+    (accessors : Program_states.accessors_association)
     (state_vars : Z3.Expr.expr list) (p1 : prob_space) (p2 : prob_space) :
     inclusion_map_encoding =
   (* Giving "names" to probabilities of atoms *)

@@ -1,38 +1,54 @@
 (* Description and utilities of SMT-solver states. *)
 
-open Encode_expr
 open Ir.Types
 open Ir.Expr
 open Base
+
+type accessors_association = (identifier, Z3.Expr.expr) Hashtbl.t
+type pair_names = { sort : string; fst : string; snd : string; mkpair : string }
+
+let get_pair_names (sort1 : Z3.Sort.sort) (sort2 : Z3.Sort.sort) : pair_names =
+  let wrap (name : string) : string =
+    "#S_" ^ name ^ Z3.Sort.to_string sort1 ^ Z3.Sort.to_string sort2
+  in
+  {
+    sort = wrap "Pair";
+    fst = wrap "fst";
+    snd = wrap "snd";
+    mkpair = wrap "mkpair";
+  }
+
+(** Create the sort of pairs given the types to put in it
+
+    TODO: polymorphic datatypes were added in the Ocaml bindings in z3-4.15.5
+    but that's not yet on opam *)
+let rec make_pair_sort (ctx : Z3.context) (tau1 : basic_var_type)
+    (tau2 : basic_var_type) : Z3.Sort.sort =
+  let sort1 = mk_basic_sort ctx tau1 in
+  let sort2 = mk_basic_sort ctx tau2 in
+  let pair_names = get_pair_names sort1 sort2 in
+  let sort_symbol = Z3.Symbol.mk_string ctx pair_names.sort in
+  let fst_symbol = Z3.Symbol.mk_string ctx pair_names.fst in
+  let snd_symbol = Z3.Symbol.mk_string ctx pair_names.snd in
+  Z3.Datatype.mk_sort ctx sort_symbol
+    [
+      Z3.Datatype.mk_constructor_s ctx pair_names.mkpair sort_symbol
+        [ fst_symbol; snd_symbol ] [ Some sort1; Some sort2 ] [ 1; 1 ];
+    ]
+
+and mk_basic_sort (ctx : Z3.context) (tau : basic_var_type) : Z3.Sort.sort =
+  match tau with
+  | TBoolean -> Z3.Boolean.mk_sort ctx
+  | TInteger -> Z3.Arithmetic.Integer.mk_sort ctx
+  | TIntegerBounded _ -> Z3.Arithmetic.Integer.mk_sort ctx
+  | TPair (tau1, tau2) -> make_pair_sort ctx tau1 tau2
+  | TReal -> Z3.Arithmetic.Real.mk_sort ctx
 
 let get_variable_sort (ctx : Z3.context) (v_type : var_type) :
     Z3.Sort.sort option =
   match v_type with
   | TDistribution _ -> None
-  | TBasic TBoolean -> Some (Z3.Boolean.mk_sort ctx)
-  | TBasic TInteger -> Some (Z3.Arithmetic.Integer.mk_sort ctx)
-  | TBasic (TIntegerBounded _) -> Some (Z3.Arithmetic.Integer.mk_sort ctx)
-  | TBasic (TPair _) -> failwith "Not implemented"
-  | TBasic TReal -> Some (Z3.Arithmetic.Real.mk_sort ctx)
-
-(** Returns a list of variables that together make the state, and an association
-    to access them. *)
-let make_split_accessors ?(prefix : string = "_u_st_") (ctx : Z3.context)
-    (state_sort : Z3.Sort.sort) : Z3.Expr.expr list * accessors_association =
-  let names_with_sorts =
-    Z3.Datatype.get_accessors state_sort
-    |> List.hd_exn
-    |> List.map ~f:(fun f_decl ->
-        ( Z3.Symbol.get_string (Z3.FuncDecl.get_name f_decl),
-          Z3.FuncDecl.get_range f_decl ))
-  in
-  ( List.map names_with_sorts ~f:(fun (name, sort) ->
-        Z3.Expr.mk_const_s ctx (prefix ^ name) sort),
-    Hashtbl.of_alist_exn ~growth_allowed:false
-      (module Base.String)
-      names_with_sorts
-    |> Hashtbl.mapi ~f:(fun ~key ~data ->
-        Z3.Expr.mk_const_s ctx (prefix ^ key) data) )
+  | TBasic tau -> Some (mk_basic_sort ctx tau)
 
 (** Returns a list of accessors (Z3 expr) to varaibles. Return an association
     identifier -> Z3 expression and a list of the expressions that make up the

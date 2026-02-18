@@ -129,14 +129,19 @@ let%expect_test _ =
     mu(AtList [(AtBase 1); (AtBase 1)]) = (* p p)
     |}]
 
-(* C U(2) -> v . |x = v * 2| * |x = v|. This is unsat *)
+(* C U(2) -> v . |(x, x) = (v, v * 2)| * |x = v|. This is unsat *)
 let%expect_test _ =
   Conditioning
     ( Uniform 2,
       "v",
       Star
         [
-          Sure (Comparison (Equal, Id "x", Binop (Times, Id "v", ValI 2)), 1);
+          Sure
+            ( Comparison
+                ( Equal,
+                  Binop (Comma, Id "x", Id "x"),
+                  Binop (Comma, Id "v", Binop (Times, Id "v", ValI 2)) ),
+              1 );
           Sure (Comparison (Equal, Id "x", Id "v"), 1);
         ] )
   |> make_pspace |> print_pspace;

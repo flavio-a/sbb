@@ -1,19 +1,18 @@
 (** Encoding of (program) state in the SMT-solver. *)
 
-open Encode_expr
 open Ir.Types
 open Ir.Expr
 open Base
 
-val get_variable_sort : Z3.context -> var_type -> Z3.Sort.sort option
+type accessors_association = (identifier, Z3.Expr.expr) Hashtbl.t
+(** Variables accessors: it's an association from identifiers to Z3 expressions
+    that retrieves that value. *)
 
-val make_split_accessors :
-  ?prefix:string ->
-  Z3.context ->
-  Z3.Sort.sort ->
-  Z3.Expr.expr list * accessors_association
-(** Returns a list of variables that together make the state, and an association
-    to access them. *)
+type pair_names = { sort : string; fst : string; snd : string; mkpair : string }
+
+val get_pair_names : Z3.Sort.sort -> Z3.Sort.sort -> pair_names
+val mk_basic_sort : Z3.context -> basic_var_type -> Z3.Sort.sort
+val get_variable_sort : Z3.context -> var_type -> Z3.Sort.sort option
 
 val make_vars_accessors :
   prefix:string ->

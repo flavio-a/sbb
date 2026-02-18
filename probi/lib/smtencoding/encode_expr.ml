@@ -1,11 +1,14 @@
 (** Utils to encode an Assertions.Syntax.aexpr in the SMT *)
 
+open Program_states
 open Ir.Expr
 open Base
 
-type accessors_association = (identifier, Z3.Expr.expr) Hashtbl.t
-(** Variables accessors: it's an association from identifiers to Z3 expressions
-    that retrieves that value. *)
+let encode_comma (ctx : Z3.context) tau1 (e1 : Z3.Expr.expr) tau2
+    (e2 : Z3.Expr.expr) : Z3.Expr.expr * Z3.Sort.sort =
+  let pair_sort = mk_basic_sort ctx (TPair (tau1, tau2)) in
+  let mkpair = Z3.Datatype.get_constructors pair_sort |> List.hd_exn in
+  (Z3.FuncDecl.apply mkpair [ e1; e2 ], pair_sort)
 
 (** Returns a Z3 expression encoding the aexpr evaluated on state st (with given
     accessors) *)
@@ -33,7 +36,7 @@ let encode_typed_expr (ctx : Z3.context) (accessors : accessors_association) =
         let e1, t1 = go a1 in
         let e2, t2 = go a2 in
         (* Comma is treated separately because it can work on operands of different types *)
-        if equal_expr_bin_op op Comma then failwith "not implemented"
+        if equal_expr_bin_op op Comma then encode_comma ctx a1.tau e1 a2.tau e2
         else if not (Z3.Sort.equal t1 t2) then
           raise (Invalid_argument "Should not happen if typechecks")
         else
