@@ -8,6 +8,6 @@ unif := U(32)
 %
 
 %
-(m<1> ~ msgsampl) * (k<1> ~ unif) * |(c = (k + m) % 32)<1>|
+(m{1} ~ msgsampl) * (k{1} ~ unif) * |(c = (k + m) % 32){1}|
 |-
-(m<1> ~ msgsampl) * (c<1> ~ unif)
+(m{1} ~ msgsampl) * (c{1} ~ unif)

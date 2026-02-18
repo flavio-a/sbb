@@ -19,15 +19,15 @@ muc : Distr(Bool) @universal
 flip := Ber(f0.5)
 unifn := U(32)
 %
-init := (m0<1> ~ mu0) * (m1<1> ~ mu1) * (c<1> ~ muc)
-ru := (r0<1> ~ unifn) * (r1<1> ~ unifn)
+init := (m0{1} ~ mu0) * (m1{1} ~ mu1) * (c{1} ~ muc)
+ru := (r0{1} ~ unifn) * (r1{1} ~ unifn)
 %
 // i is the bitstring with the bit to query   q0 and q1 are the queries sent    a0 and a1 are the servers responses    d is the database
 
-init * ru * |(rd = d ? r1 : r0)<1>| * |(r1d = d ? r0 : r1)<1>| * |(e = c ^ d)<1>|
-* |(f0 = m0 ^ (e ? r1 : r0))<1>| * |(f1 = m1 ^ (e ? r0 : r1))<1>|
-* |(mc = rd ^ (c ? f1 : f0))<1>| * |(f1c = (c ? m1 : m0) ^ r1d)<1>|
+init * ru * |(rd = d ? r1 : r0){1}| * |(r1d = d ? r0 : r1){1}| * |(e = c ^ d){1}|
+* |(f0 = m0 ^ (e ? r1 : r0)){1}| * |(f1 = m1 ^ (e ? r0 : r1)){1}|
+* |(mc = rd ^ (c ? f1 : f0)){1}| * |(f1c = (c ? m1 : m0) ^ r1d){1}|
 
 |-
 
-(e<1> ~ flip * r0<1> ~ unifn * r1<1> ~ unifn) /\ (d<1> ~ flip * rd<1> ~ unifn * f1c<1> ~ unifn)
+((e{1} ~ flip) * (r0{1} ~ unifn) * (r1{1} ~ unifn)) /\ ((d{1} ~ flip) * (rd{1} ~ unifn) * (f1c{1} ~ unifn))

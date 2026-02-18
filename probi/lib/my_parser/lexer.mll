@@ -53,10 +53,13 @@ rule next_token = parse
   | ")"                                   { RPAREN }
   | "["                                   { LBRACKET }
   | "]"                                   { RBRACKET }
+  | "{"                                   { LBRACE }
+  | "}"                                   { RBRACE }
   | "E"                                   { EXISTS }
   | "C"                                   { CONDITION }
   | "."                                   { DOT }
   | ":"                                   { COLON }
+  | ","                                   { COMMA }
   | "~"                                   { TILDE }
   | "|"                                   { ALMOSTSURE }
   | "|_"                                  { LFLOOR }

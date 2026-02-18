@@ -12,7 +12,7 @@ let rec string_of_aexpr_indexed (context : Types.variables_types) (a : aexpr)
   | ValB b -> Bool.to_string b
   | ValR v -> Float.to_string v
   | Binop (op, a1, a2) ->
-      Printf.sprintf "%s %s %s"
+      Printf.sprintf "(%s %s %s)"
         (string_of_aexpr_indexed context a1 i)
         (show_aexpr_bin_op op)
         (string_of_aexpr_indexed context a2 i)

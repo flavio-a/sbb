@@ -12,12 +12,15 @@
 %token RPAREN ")"
 %token LBRACKET "["
 %token RBRACKET "]"
+%token LBRACE "{"
+%token RBRACE "}"
 %token LFLOOR "|_"
 %token RFLOOR "_|"
 %token EXISTS
 %token CONDITION "C"
 %token DOT "."
 %token COLON ":"
+%token COMMA ","
 %token QUESTIONMARK "?"
 %token TILDE "~"
 %token TAKES "<-"
@@ -46,6 +49,7 @@
 // %nonassoc LESSOREQUAL GREATEROREQUAL
 %nonassoc LANGLE RANGLE
 %left PLUS MINUS
+%left COMMA
 
 %type <(Syntax.aexpr)> aexpr
 %type <(Syntax.bexpr)> bexpr
@@ -73,6 +77,8 @@ aexpr:
     { Syntax.ValI v }
   | v = FLOAT
     { Syntax.ValR v }
+  | TRUE
+    { Syntax.ValB true }
   | LPAREN e = aexpr RPAREN
     { e }
   | aexpr PLUS aexpr
@@ -81,14 +87,22 @@ aexpr:
     { Syntax.Binop (Syntax.Minus, $1, $3) }
   | a1 = aexpr TIMES a2 = aexpr
     { Syntax.Binop (Syntax.Times, a1, a2) }
+  | a1 = aexpr AND a2 = aexpr
+    { Syntax.Binop (Syntax.And, a1, a2) }
+  | a1 = aexpr OR a2 = aexpr
+    { Syntax.Binop (Syntax.Or, a1, a2) }
   | a1 = aexpr XOR a2 = aexpr
     { Syntax.Binop (Syntax.Xor, a1, a2) }
   | a1 = aexpr MOD a2 = aexpr
     { Syntax.Binop (Syntax.Mod, a1, a2) }
+  | "(" a1 = aexpr "," a2 = aexpr ")"
+    { Syntax.Binop (Syntax.Comma, a1, a2) }
   | a1 = aexpr QUESTIONMARK a2 = aexpr COLON a3 = aexpr
     { Syntax.TernaryOp (a1, a2, a3) }
 
 bexpr:
+  | TRUE
+    { Syntax.BTrue }
   | LPAREN e = bexpr RPAREN
     { e }
   | aexpr EQUAL aexpr
@@ -107,8 +121,6 @@ bexpr:
     { Syntax.BAnd ($1, $3) }
   | bexpr OR bexpr
     { Syntax.BOr ($1, $3) }
-  | TRUE
-    { Syntax.BTrue }
 
 %public distribution:
   | "Ber" "(" p = FLOAT ")"
@@ -127,6 +139,8 @@ bexpr:
     { Syntax.Integer }
   | REAL_T
     { Syntax.Real }
+  | t1 = syntax_type_base COMMA t2 = syntax_type_base
+    { Syntax.Pair (t1, t2) }
 
 %public syntax_type:
   | syntax_type_base
@@ -135,7 +149,7 @@ bexpr:
     { Syntax.Distribution t }
 
 index:
-  | "<" i = INT ">"
+  | "{" i = INT "}"
     { i }
 
 indexed_aexpr:
