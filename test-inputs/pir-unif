@@ -1,6 +1,5 @@
 // private information retrieval   uniformity
-i0 : Bool
-i1 : Bool
+i : Bool, Bool
 q00 : Bool
 q01 : Bool
 q10 : Bool
@@ -19,9 +18,9 @@ flip := Ber(f0.5)
 %
 // i is the bitstring with the bit to query   q0 and q1 are the queries sent    a0 and a1 are the servers responses    d is the database
 
-(((i0, i1){1} ~ mui))
-* C flip -> v0 . (|(q00 = v0){1}| * |(q10 = v0 ^ i0){1}| * |(a00 = v0 /\ d0){1}|)
-* C flip -> v1 . (|(q01 = v1){1}| * |(q11 = v1 ^ i1){1}| * |(a01 = v1 /\ d1){1}|)
+(i{1} ~ mui)
+* C flip -> v0 . (|(q00 = v0){1}| * |(q10 = v0 ^ fst(i)){1}| * |(a00 = v0 ? d0 : false){1}|)
+* C flip -> v1 . (|(q01 = v1){1}| * |(q11 = v1 ^ snd(i)){1}| * |(a01 = v1 ? d1 : false){1}|)
 
 |-
 

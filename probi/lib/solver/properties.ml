@@ -31,7 +31,7 @@ let rec is_persistent (p : assertion) : bool =
   | Exist (_x, _t, p) -> is_persistent p
   | Dist _ -> false
   | Sure _ -> true
-  | Conditioning _ -> false (* TODO check *)
+  | Conditioning _ -> false
   | Relational _ -> false (* TODO check *)
 
 (** Compute the set of free variables of an assertion *)

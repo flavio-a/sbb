@@ -29,7 +29,7 @@ rule next_token = parse
   (* | '/'                                   { Parser.DIV } *)
   | '?'                                   { QUESTIONMARK }
 
-  | "<-"                                  { TAKES }
+  (* | "<-"                                  { TAKES } *)
   | "->"                                  { PUTS }
   | ":="                                  { DEFINED }
   (* | "%"                                   { SECTIONEND } *)
@@ -45,6 +45,9 @@ rule next_token = parse
   | "/\\"                                 { AND }
   | "\\/"                                 { OR }
   | "true"                                { TRUE }
+  | "false"                               { FALSE }
+  | "fst"                                 { FST }
+  | "snd"                                 { SND }
 
   | "Ber"                                 { BERNOULLI }
   | "U"                                   { UNIFORM }

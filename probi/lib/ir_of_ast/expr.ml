@@ -36,6 +36,9 @@ let annotate_identifier (var_types : variables_types)
             (show_annotated_var_type tau))
   | None -> errorf "Variable %s is not defined in arithmetic expression" x
 
+let convert_unop (op : ASyntax.aexpr_un_op) : expr_un_op =
+  match op with ASyntax.First -> First | ASyntax.Second -> Second
+
 let convert_binop (op : ASyntax.aexpr_bin_op) : expr_bin_op =
   match op with
   | ASyntax.Plus -> Plus
@@ -65,7 +68,19 @@ let are_same_type (t1 : basic_var_type) (t2 : basic_var_type) : unit Or_error.t
 
 (** Given an operation and the types of the two operands, computes the type of
     the result *)
-let get_operation_result_type (op : expr_bin_op) (t1 : basic_var_type)
+let get_unop_result_type (op : expr_un_op) (t : basic_var_type) :
+    basic_var_type Or_error.t =
+  match (op, t) with
+  | Not, TBoolean -> return TBoolean
+  | First, TPair (tau, _) -> return tau
+  | Second, TPair (_, tau) -> return tau
+  | _ ->
+      errorf "Can apply %s to type %s" (show_expr_un_op op)
+        (show_basic_var_type t)
+
+(** Given an operation and the types of the two operands, computes the type of
+    the result *)
+let get_binop_result_type (op : expr_bin_op) (t1 : basic_var_type)
     (t2 : basic_var_type) : basic_var_type Or_error.t =
   let check_binop (allowed_types : basic_var_type list) (op : string)
       (t1 : basic_var_type) (t2 : basic_var_type) =
@@ -106,11 +121,16 @@ let convert_aexpr ?(disallowed_qualifiers : var_qualifier list = [])
     | ValI n -> return { expr = ValI n; tau = TInteger }
     | ValB b -> return { expr = ValB b; tau = TBoolean }
     | ValR v -> return { expr = ValR v; tau = TReal }
+    | Unop (op, a) ->
+        go a >>= fun a ->
+        let op = convert_unop op in
+        get_unop_result_type op a.tau >>| fun tout ->
+        { expr = Unop (op, a); tau = tout }
     | Binop (op, a1, a2) ->
         go a1 >>= fun a1 ->
         go a2 >>= fun a2 ->
         let op = convert_binop op in
-        get_operation_result_type op a1.tau a2.tau >>| fun tout ->
+        get_binop_result_type op a1.tau a2.tau >>| fun tout ->
         { expr = Binop (op, a1, a2); tau = tout }
     | TernaryOp (ag, a1, a2) ->
         go ag >>= fun ag ->

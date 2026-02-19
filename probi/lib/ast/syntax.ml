@@ -3,6 +3,12 @@ open Base
 (* Identifiers *)
 type identifier = string [@@deriving eq, show { with_path = false }]
 
+(* Unary operators between arithmetic expressions *)
+type aexpr_un_op =
+  | First [@printer fun fmt () -> fprintf fmt "fst"]
+  | Second [@printer fun fmt () -> fprintf fmt "snd"]
+[@@deriving eq, show { with_path = false }]
+
 (* Binary operators between arithmetic expressions *)
 type aexpr_bin_op =
   | Plus [@printer fun fmt () -> fprintf fmt "+"]
@@ -21,6 +27,10 @@ type aexpr =
   | ValI of int [@printer fun fmt n -> fprintf fmt "%d" n]
   | ValB of bool [@printer fun fmt b -> fprintf fmt "%b" b]
   | ValR of float [@printer fun fmt v -> fprintf fmt "%.2f" v]
+  | Unop of aexpr_un_op * aexpr
+      [@printer
+        fun fmt (op, a) ->
+          fprintf fmt "%s(%s)" (show_aexpr_un_op op) (show_aexpr a)]
   | Binop of aexpr_bin_op * aexpr * aexpr
       [@printer
         fun fmt (op, a1, a2) ->

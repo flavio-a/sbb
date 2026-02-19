@@ -26,11 +26,18 @@ let encode_typed_expr (ctx : Z3.context) (accessors : accessors_association) =
     | ValR v ->
         ( Z3.Arithmetic.Real.mk_numeral_s ctx (Float.to_string v),
           Z3.Arithmetic.Real.mk_sort ctx )
-    | Unop (op, a1) -> (
-        let e1, t1 = go a1 in
-        match (op, Z3.Sort.get_sort_kind t1) with
-        | First, _ | Second, _ -> failwith "not implemented"
-        | Not, Z3enums.BOOL_SORT -> (Z3.Boolean.mk_not ctx e1, bool_sort)
+    | Unop (op, a) -> (
+        let e, t = go a in
+        match (op, Z3.Sort.get_sort_kind t) with
+        | First, Z3enums.DATATYPE_SORT ->
+            let accessors = Z3.Datatype.get_accessors t |> List.hd_exn in
+            let fst = List.nth_exn accessors 0 in
+            (Z3.FuncDecl.apply fst [ e ], Z3.FuncDecl.get_range fst)
+        | Second, Z3enums.DATATYPE_SORT ->
+            let accessors = Z3.Datatype.get_accessors t |> List.hd_exn in
+            let snd = List.nth_exn accessors 1 in
+            (Z3.FuncDecl.apply snd [ e ], Z3.FuncDecl.get_range snd)
+        | Not, Z3enums.BOOL_SORT -> (Z3.Boolean.mk_not ctx e, bool_sort)
         | _ -> raise (Invalid_argument "Invalid type of operands"))
     | Binop (op, a1, a2) -> (
         let e1, t1 = go a1 in

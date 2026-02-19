@@ -3,6 +3,9 @@ open Base
 type identifier = string [@@deriving eq, show]
 (** Identifiers *)
 
+(** Unary operators between arithmetic expressions *)
+type aexpr_un_op = First | Second [@@deriving eq, show]
+
 (** Binary operators between arithmetic expressions *)
 type aexpr_bin_op = Plus | Minus | Times | And | Or | Xor | Mod | Comma
 [@@deriving eq, show]
@@ -13,6 +16,7 @@ type aexpr =
   | ValI of int
   | ValB of bool
   | ValR of float
+  | Unop of aexpr_un_op * aexpr
   | Binop of aexpr_bin_op * aexpr * aexpr
   | TernaryOp of aexpr * aexpr * aexpr
 [@@deriving eq, show]

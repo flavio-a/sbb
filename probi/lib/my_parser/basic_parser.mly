@@ -23,11 +23,12 @@
 %token COMMA ","
 %token QUESTIONMARK "?"
 %token TILDE "~"
-%token TAKES "<-"
+// %token TAKES "<-"
 %token PUTS "->"
 %token ALMOSTSURE "|"
 
-%token TRUE
+%token TRUE FALSE
+%token FST SND
 %token BERNOULLI "Ber"
 %token UNIFORM "U"
 
@@ -45,8 +46,8 @@
 %left OR
 %left TIMES
 %left AND
-// %nonassoc EQUAL NOTEQUAL
-// %nonassoc LESSOREQUAL GREATEROREQUAL
+%nonassoc EQUAL NOTEQUAL
+%nonassoc LESSOREQUAL GREATEROREQUAL
 %nonassoc LANGLE RANGLE
 %left PLUS MINUS
 %left COMMA
@@ -79,6 +80,8 @@ aexpr:
     { Syntax.ValR v }
   | TRUE
     { Syntax.ValB true }
+  | FALSE
+    { Syntax.ValB false }
   | LPAREN e = aexpr RPAREN
     { e }
   | aexpr PLUS aexpr
@@ -97,6 +100,10 @@ aexpr:
     { Syntax.Binop (Syntax.Mod, a1, a2) }
   | "(" a1 = aexpr "," a2 = aexpr ")"
     { Syntax.Binop (Syntax.Comma, a1, a2) }
+  | FST "(" a = aexpr ")"
+    { Syntax.Unop (Syntax.First, a) }
+  | SND "(" a = aexpr ")"
+    { Syntax.Unop (Syntax.Second, a) }
   | a1 = aexpr QUESTIONMARK a2 = aexpr COLON a3 = aexpr
     { Syntax.TernaryOp (a1, a2, a3) }
 

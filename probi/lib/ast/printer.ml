@@ -11,6 +11,9 @@ let rec string_of_aexpr_indexed (context : Types.variables_types) (a : aexpr)
   | ValI n -> Int.to_string n
   | ValB b -> Bool.to_string b
   | ValR v -> Float.to_string v
+  | Unop (op, a) ->
+      Printf.sprintf "%s(%s)" (show_aexpr_un_op op)
+        (string_of_aexpr_indexed context a i)
   | Binop (op, a1, a2) ->
       Printf.sprintf "(%s %s %s)"
         (string_of_aexpr_indexed context a1 i)
