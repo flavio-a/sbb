@@ -25,8 +25,8 @@ ru := (r0{1} ~ unifn) * (r1{1} ~ unifn)
 // i is the bitstring with the bit to query   q0 and q1 are the queries sent    a0 and a1 are the servers responses    d is the database
 
 init * ru * |(rd = d ? r1 : r0){1}| * |(r1d = d ? r0 : r1){1}| * |(e = c ^ d){1}|
-* |(f0 = m0 ^ (e ? r1 : r0)){1}| * |(f1 = m1 ^ (e ? r0 : r1)){1}|
-* |(mc = rd ^ (c ? f1 : f0)){1}| * |(f1c = (c ? m1 : m0) ^ r1d){1}|
+* |(f0 = (m0 + (e ? r1 : r0)) % 32){1}| * |(f1 = (m1 + (e ? r0 : r1)) % 32){1}|
+* |(mc = (rd + (c ? f1 : f0)) % 32){1}| * |(f1c = ((c ? m1 : m0) + r1d) % 32){1}|
 
 |-
 

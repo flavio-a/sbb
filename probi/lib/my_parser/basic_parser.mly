@@ -26,6 +26,7 @@
 // %token TAKES "<-"
 %token PUTS "->"
 %token ALMOSTSURE "|"
+%token OWN
 
 %token TRUE FALSE
 %token FST SND
@@ -206,5 +207,7 @@ indexed_bexpr:
     { Syntax.Conditioning (mu, v, p) }
   | "|_" bi = indexed_bexpr "_|"
     { Syntax.Relational bi }
+  | OWN "(" ei = indexed_aexpr ")"
+    { Syntax.Own ei }
 
 %%

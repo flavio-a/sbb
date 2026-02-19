@@ -48,3 +48,4 @@ let rec inline_distribution_definitions
       let _, newmu = replace_distr defs mu in
       Conditioning (newmu, x, inline_rec p)
   | Relational _ -> p
+  | Own _ -> p

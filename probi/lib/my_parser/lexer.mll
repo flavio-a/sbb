@@ -67,6 +67,7 @@ rule next_token = parse
   | "|"                                   { ALMOSTSURE }
   | "|_"                                  { LFLOOR }
   | "_|"                                  { RFLOOR }
+  | "own"                                 { OWN }
 
   | "Bool"                                { BOOL_T }
   | "Int"                                 { INT_T }

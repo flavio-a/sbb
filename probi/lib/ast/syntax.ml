@@ -122,4 +122,5 @@ type assertion =
   | Sure of bexpr * int
   | Conditioning of distribution * identifier * assertion
   | Relational of indexed_bexpr
+  | Own of indexed_aexpr
 [@@deriving eq]

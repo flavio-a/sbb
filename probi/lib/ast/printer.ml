@@ -88,3 +88,4 @@ let rec string_of_assertion (context : Types.variables_types) (p : assertion) :
         (string_of_assertion context p)
   | Relational bi ->
       Printf.sprintf "|_ %s _|" (string_of_indexed_bexpr context bi)
+  | Own ei -> Printf.sprintf "own(%s)" (string_of_indexed_aexpr context ei)

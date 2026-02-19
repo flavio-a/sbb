@@ -124,6 +124,7 @@ let check_single_assertion_definitions (var_types : variables_types)
     | Relational bi ->
         Expr.convert_indexed_bexpr var_types bi >>| fun bi ->
         Relational bi |> aoat
+    | Own _ -> error_string "own not implemented yet"
   in
   go var_types p >>| flatten_and_star
 
