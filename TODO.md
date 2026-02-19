@@ -5,7 +5,7 @@
 - tests:
   - `Solver.Properties.is_precise`
 - `precise_assertions.make_precise_assertion`: TODO rename bound variables on conds to avoid captures
-- there's a test failing
+- `precise_assertions.make_precise_assertion`: TODO check if mu is finite support
 
 - complex distributions
   - extend types: pairs

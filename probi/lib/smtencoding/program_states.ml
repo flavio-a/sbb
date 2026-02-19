@@ -99,12 +99,9 @@ let update_st_vars_accessors (vars : variables_types)
     (accessors : accessors_association)
     (accessors_st_vars : accessors_association) : accessors_association =
   Hashtbl.mapi accessors ~f:(fun ~key ~data ->
-      if
-        (* if key is a program variable *)
-        equal_var_qualifier
-          (List.Assoc.find_exn ~equal:equal_identifier vars key).qualifier
-          VarProgram
+      (* if key is a program variable *)
+      if Ir.Utils.is_program_variable vars key
       (* Use the existential accessor *)
       then Hashtbl.find_exn accessors_st_vars key
-        (* Else forward the previous accessor *)
-      else data)
+      (* Else forward the previous accessor *)
+        else data)

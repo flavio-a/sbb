@@ -11,6 +11,7 @@ let rec precise_assertion_of_assertion (p : Ir.Assertions.assertion) :
   match p.p with
   | Assertions.Pure b -> { ps = [ PrecisePure b ]; conds = [] } |> return
   | Assertions.Dist (ai, mu) ->
+      (* TODO check if mu is (known) finite support *)
       { ps = [ PreciseDist (ai, mu) ]; conds = [] } |> return
   | Assertions.Sure b -> { ps = [ PreciseSure b ]; conds = [] } |> return
   | Assertions.Star ps ->

@@ -17,8 +17,16 @@ let syntax_vars : variables_types =
     ("v", { var_type = Basic Integer; qualifier = VarUniversal });
   ]
 
+let flip : distribution = BernoulliF 0.5
+
+(** \e1 e2 -> |(e1 = e2){1}| *)
+let sure_eq e1 e2 = Sure (Comparison (Equal, e1, e2), 1)
+
+(** \x y z -> |(x = y ^ z){1}| *)
+let sure_xor x y z = Sure (Comparison (Equal, Id x, Binop (Xor, Id y, Id z)), 1)
+
 (** k<1> ~ flip *)
-let kflip : assertion = Dist ((Id "k", 1), BernoulliF 0.5)
+let kflip : assertion = Dist ((Id "k", 1), flip)
 
 (** m<1> ~ Ber(p) *)
 let mber : assertion = Dist ((Id "m", 1), BernoulliI "p")
@@ -27,23 +35,22 @@ let mber : assertion = Dist ((Id "m", 1), BernoulliI "p")
 let mber7 : assertion = Dist ((Id "m", 1), BernoulliF 0.7)
 
 (** m<1> ~ flip *)
-let mflip : assertion = Dist ((Id "m", 1), BernoulliF 0.5)
+let mflip : assertion = Dist ((Id "m", 1), flip)
 
-(** |(c = k ^ m)<1>| *)
-let csure : assertion =
-  Sure (Comparison (Equal, Id "c", Binop (Xor, Id "k", Id "m")), 1)
+(** |(c = k ^ m){1}| *)
+let csure : assertion = sure_xor "c" "k" "m"
 
 (** c<1> ~ flip *)
-let cflip : assertion = Dist ((Id "c", 1), BernoulliF 0.5)
+let cflip : assertion = Dist ((Id "c", 1), flip)
 
 (** c<1> ~ Ber(0.6) *)
 let cber6 : assertion = Dist ((Id "c", 1), BernoulliF 0.6)
 
-(** |(k = m)<1>| *)
-let kmequal : assertion = Sure (Comparison (Equal, Id "k", Id "m"), 1)
+(** |(k = m){1}| *)
+let kmequal : assertion = sure_eq (Id "k") (Id "m")
 
-(** |(m = mv)<1>| *)
-let mvequal : assertion = Sure (Comparison (Equal, Id "m", Id "mv"), 1)
+(** |(m = mv){1}| *)
+let mvequal : assertion = sure_eq (Id "m") (Id "mv")
 
 (** \[(p = 0) \/ p = 1\] *)
 let purep01 : assertion =
@@ -53,13 +60,16 @@ let purep01 : assertion =
          Comparison (Equal, Id "p", ValR 1.0) ))
 
 let print = Stdio.print_string
-let vars = Ir_of_ast.Types.convert_variables_types syntax_vars
 
 let pspace_of_precise_assertion =
-  Precise_assertions.Prob_space.probspace_of_precise_assertion ctx vars
+  Precise_assertions.Prob_space.probspace_of_precise_assertion ctx
 
-let make_pspace p =
+let make_pspace_vars vars p =
   p
   |> Ir_of_ast.Assertions.convert_assertion_exn vars []
   |> Precise_assertions.Make_precise_assertion.precise_assertion_of_assertion
-  |> Or_error.ok_exn |> pspace_of_precise_assertion
+  |> Or_error.ok_exn
+  |> pspace_of_precise_assertion vars
+
+let vars = Ir_of_ast.Types.convert_variables_types syntax_vars
+let make_pspace = make_pspace_vars vars

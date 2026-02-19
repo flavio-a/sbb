@@ -74,6 +74,7 @@ let mu_cond (ctx : Z3.context) (eta : distribution)
       let eta_factor : Z3.Expr.expr = probability_of_outcome ctx eta v in
       Z3.Arithmetic.mk_mul ctx [ mu_p at; eta_factor ] |> z3_simplify_prob_expr)
 
+(* Conditioning has a model if, for every value v, (η(v) > 0) => has_model(P(v)) *)
 let has_model_constraint_cond (ctx : Z3.context) (eta : distribution)
     (prob_spaces : (value, prob_space) Base.List.Assoc.t) accessors :
     Z3.Expr.expr =

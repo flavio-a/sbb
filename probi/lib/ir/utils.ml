@@ -15,7 +15,7 @@ let is_program_variable (context : variables_types) (id : identifier) : bool =
   match List.Assoc.find ~equal:equal_identifier context id with
   | Some { qualifier = VarProgram; _ } -> true
   | Some { qualifier = _; _ } -> false
-  | None -> false
+  | None -> raise (Failure ("Unknown variable " ^ id))
 
 let get_identifier_idx : int option -> int = Option.value ~default:1
 

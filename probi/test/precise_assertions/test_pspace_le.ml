@@ -4,10 +4,12 @@ open Base
 open Precise_assertions
 open Test_utils
 
-let print_le_wrapped p q =
-  let p_pspace = make_pspace p in
-  let q_pspace = make_pspace q in
+let print_le_wrapped_vars vars p q =
+  let p_pspace = make_pspace_vars vars p in
+  let q_pspace = make_pspace_vars vars q in
   Pspace_ordering.le ctx vars p_pspace q_pspace |> Bool.to_string |> print
+
+let print_le_wrapped = print_le_wrapped_vars vars
 
 (* Reflexivity *)
 let%expect_test _ =
@@ -75,3 +77,72 @@ let%expect_test _ =
   print " ";
   print_le_wrapped q p;
   [%expect {| true true |}]
+
+(* private information retrieval - uniformity. It's an and, so we check the two
+   entailments one after the other *)
+let%expect_test _ =
+  let tau_boolbool : Ast.Syntax.syntax_basic_type = Pair (Boolean, Boolean) in
+  let vars =
+    [
+      ("i0", { var_type = Basic Boolean; qualifier = VarProgram });
+      ("i1", { var_type = Basic Boolean; qualifier = VarProgram });
+      ("q00", { var_type = Basic Boolean; qualifier = VarProgram });
+      ("q01", { var_type = Basic Boolean; qualifier = VarProgram });
+      ("q10", { var_type = Basic Boolean; qualifier = VarProgram });
+      ("q11", { var_type = Basic Boolean; qualifier = VarProgram });
+      ("a00", { var_type = Basic Boolean; qualifier = VarProgram });
+      ("a01", { var_type = Basic Boolean; qualifier = VarProgram });
+      ("a10", { var_type = Basic Boolean; qualifier = VarProgram });
+      ("a11", { var_type = Basic Boolean; qualifier = VarProgram });
+      ("d0", { var_type = Basic Boolean; qualifier = VarProgram });
+      ("d1", { var_type = Basic Boolean; qualifier = VarProgram });
+      ("mui", { var_type = Distribution tau_boolbool; qualifier = VarUniversal });
+    ]
+    |> Ir_of_ast.Types.convert_variables_types
+  in
+
+  (* (((i0, i1){1} ~ mui))
+   * C flip -> v0 . (|(q00 = v0){1}| * |(q10 = v0 ^ i0){1}| * |(a00 = v0 /\ d0){1}|)
+   * C flip -> v1 . (|(q01 = v1){1}| * |(q11 = v1 ^ i1){1}| * |(a01 = v1 /\ d1){1}|) *)
+  let p : Ast.Syntax.assertion =
+    Star
+      [
+        Dist ((Binop (Comma, Id "i0", Id "i1"), 1), Id "mui");
+        Conditioning
+          ( flip,
+            "v0",
+            Star
+              [
+                sure_eq (Id "q00") (Id "v0");
+                sure_xor "q10" "v0" "i0";
+                sure_eq (Id "a00") (Binop (Or, Id "v0", Id "d0"));
+              ] );
+        Conditioning
+          ( flip,
+            "v1",
+            Star
+              [
+                sure_eq (Id "q01") (Id "v1");
+                sure_xor "q11" "v1" "i1";
+                sure_eq (Id "a01") (Binop (Or, Id "v1", Id "d1"));
+              ] );
+      ]
+  in
+  (* ((q00{1} ~ flip) * (q01{1} ~ flip)) *)
+  let q1 : Ast.Syntax.assertion =
+    Star [ Dist ((Id "q00", 1), flip); Dist ((Id "q01", 1), flip) ]
+  in
+  (* ((q10{1} ~ flip) * (q11{1} ~ flip)) *)
+  let q2 : Ast.Syntax.assertion =
+    Star [ Dist ((Id "q10", 1), flip); Dist ((Id "q11", 1), flip) ]
+  in
+  (* ((q10{1} ~ flip) * (q11{1} ~ Ber(0.7))) *)
+  let q3 : Ast.Syntax.assertion =
+    Star [ Dist ((Id "q00", 1), flip); Dist ((Id "q01", 1), BernoulliF 0.7) ]
+  in
+  print_le_wrapped_vars vars q1 p;
+  print " ";
+  print_le_wrapped_vars vars q2 p;
+  print " ";
+  print_le_wrapped_vars vars q3 p;
+  [%expect {| true true false |}]
