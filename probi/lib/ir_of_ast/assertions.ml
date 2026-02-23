@@ -7,48 +7,11 @@ open Ir.Types
 open Ir.Expr
 open Ir.Distribution
 open Ir.Assertions
+open Ir.Transformations
 open Base
 open Base.Or_error
 
-let aoat = Ir.Utils.assertion_of_assertion_tree
-
-let and_to_list (p : assertion) : assertion list =
-  match p.p with And ps -> ps | _ -> [ p ]
-
-let star_to_list (p : assertion) : assertion list =
-  match p.p with Star ps -> ps | _ -> [ p ]
-
-(** Flattens nested * and /\ *)
-let rec flatten_and_star (p : assertion) : assertion =
-  match p.p with
-  | Pure _ -> p
-  | Dist _ -> p
-  | Sure _ -> p
-  | Exist (x, t, p') -> Exist (x, t, flatten_and_star p') |> aoat
-  | Conditioning { p; eta; v; exprs } ->
-      Conditioning { p = flatten_and_star p; eta; v; exprs } |> aoat
-  | And ps ->
-      And (ps |> List.map ~f:flatten_and_star |> List.concat_map ~f:and_to_list)
-      |> aoat
-  | Star ps ->
-      Star
-        (ps |> List.map ~f:flatten_and_star |> List.concat_map ~f:star_to_list)
-      |> aoat
-  | Relational _ -> p
-
-(** Given an assertion, returns the list of assertions in the top level bunch,
-    ie. in the biggest tree of *- and ∧-conjuncts *)
-let rec bunched_assertions (p : assertion) : assertion list =
-  match p.p with
-  | And ps | Star ps -> List.concat_map ~f:bunched_assertions ps
-  | Pure _ | Exist _ | Sure _ | Conditioning _ | Relational _ | Dist _ -> [ p ]
-
-(** Splits expr b in a list of exprs that are conjoined in b. Used to implement
-    |b1 /\ b2| = |b1| * |b2| *)
-let rec split_sure (b : typed_expr) : typed_expr list =
-  match b.expr with
-  | Binop (And, b1, b2) -> List.concat_map ~f:split_sure [ b1; b2 ]
-  | Binop _ | Id _ | ValI _ | ValB _ | ValR _ | Unop _ | TernaryOp _ -> [ b ]
+let aoat = assertion_of_assertion_tree
 
 (* Checks if p has the shape |E = v|. Returns Some E if true, None otherwise *)
 let match_partition_expression (v : identifier) (p : assertion) :
@@ -100,9 +63,7 @@ let check_single_assertion_definitions (var_types : variables_types)
             (show_basic_var_type a.tau)
             (show_distribution mu)
             (show_basic_var_type mu_ot)
-    | Sure (b, i) ->
-        Expr.convert_bexpr var_types (Some i) b >>| fun b ->
-        Star (List.map ~f:(fun b -> Sure b |> aoat) (split_sure b)) |> aoat
+    | Sure (b, i) -> Expr.convert_bexpr var_types (Some i) b >>| split_sure
     | Conditioning (eta, v, p) ->
         Expr.convert_distribution var_types eta >>= fun eta ->
         let eta_ot = Ir.Distribution.output_type_of_distribution eta in
@@ -126,7 +87,7 @@ let check_single_assertion_definitions (var_types : variables_types)
         Relational bi |> aoat
     | Own _ -> error_string "own not implemented yet"
   in
-  go var_types p >>| flatten_and_star
+  go var_types p >>| simplify_and_star
 
 (** Checks that a list of assertions definitions works with respect to given
     variable typings and distribution definitions (non-recursive definitions

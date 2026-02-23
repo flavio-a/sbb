@@ -9,7 +9,7 @@ open IdxSet
 
 let rec indices_typed_expr (e : typed_expr) : idx_set =
   match e.expr with
-  | Id { idx; _ } -> Utils.get_identifier_idx idx |> singleton
+  | Id { idx; _ } -> get_identifier_idx idx |> singleton
   | ValI _ -> empty
   | ValB _ -> empty
   | ValR _ -> empty

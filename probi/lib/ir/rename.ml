@@ -89,7 +89,7 @@ let replace_var_distribution (x : annotated_identifier) (v : value)
 let rec rename_variable (oldx : identifier) (newx : annotated_identifier)
     (p : assertion) : assertion =
   let r = rename_variable oldx newx in
-  Utils.assertion_of_assertion_tree
+  assertion_of_assertion_tree
     (match p.p with
     | Pure b -> Pure (rename_var_expr oldx newx b)
     | And ps -> And (List.map ~f:r ps)
@@ -131,6 +131,6 @@ let instantiate_var_in_p (p : assertion) (x : annotated_identifier) (v : value)
             List.map ~f:(replace_var_expr x v) exprs |> Or_error.all
             >>| fun exprs -> Conditioning { eta; v = v_cond; p; exprs }
       | Relational ib -> replace_var_expr x v ib >>| fun ib -> Relational ib)
-    >>| Utils.assertion_of_assertion_tree
+    >>| assertion_of_assertion_tree
   in
   go p

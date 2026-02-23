@@ -1,5 +1,4 @@
 open Ir.Assertions
-open Ir.Utils
 open State_t
 open Assertions_utils
 open Base

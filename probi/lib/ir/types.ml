@@ -31,3 +31,6 @@ type var_type =
           pp_basic_var_type fmt t;
           fprintf fmt ")"]
 [@@deriving eq, show { with_path = false }]
+
+let get_basic_type (tau : var_type) : basic_var_type option =
+  match tau with TBasic tau -> Some tau | TDistribution _ -> None

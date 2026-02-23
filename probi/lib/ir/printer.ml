@@ -9,8 +9,8 @@ let string_of_expr (a : typed_expr) : string =
   let rec go (a : typed_expr) =
     match a.expr with
     | Id { id; tau; idx } ->
-        if Utils.is_program_variable_type tau then
-          Printf.sprintf "%s<%n>" id (idx |> Utils.get_identifier_idx)
+        if is_program_variable_type tau then
+          Printf.sprintf "%s<%n>" id (idx |> get_identifier_idx)
         else id
     | ValI n -> Int.to_string n
     | ValB b -> Bool.to_string b

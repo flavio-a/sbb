@@ -74,13 +74,13 @@ let make_vars_accessors ~(prefix : string) (ctx : Z3.context)
     (vars : variables_types) : accessors_association * Z3.Expr.expr list =
   let vars_with_sort =
     List.filter_map vars ~f:(fun (v, t) ->
-        if Ir.Utils.is_distribution_type t.var_type then None
-        else
-          let is_program_var = Ir.Utils.is_program_variable_type t in
-          let var_sort = get_variable_sort ctx t.var_type |> Option.value_exn in
-          let var_name = if is_program_var then prefix ^ v else v in
-          let var_expr = Z3.Expr.mk_const_s ctx var_name var_sort in
-          Some (v, (var_sort, var_expr, is_program_var)))
+        Ir.Types.get_basic_type t.var_type
+        |> Option.map ~f:(fun tau_out ->
+            let is_program_var = is_program_variable_type t in
+            let var_sort = mk_basic_sort ctx tau_out in
+            let var_name = if is_program_var then prefix ^ v else v in
+            let var_expr = Z3.Expr.mk_const_s ctx var_name var_sort in
+            (v, (var_sort, var_expr, is_program_var))))
   in
   let association =
     Hashtbl.of_alist_exn ~growth_allowed:false
@@ -100,7 +100,7 @@ let update_st_vars_accessors (vars : variables_types)
     (accessors_st_vars : accessors_association) : accessors_association =
   Hashtbl.mapi accessors ~f:(fun ~key ~data ->
       (* if key is a program variable *)
-      if Ir.Utils.is_program_variable vars key
+      if is_program_variable vars key
       (* Use the existential accessor *)
       then Hashtbl.find_exn accessors_st_vars key
       (* Else forward the previous accessor *)

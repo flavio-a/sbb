@@ -24,7 +24,7 @@ let is_conditioning (p : assertion) : decorated_conditioning option =
     or if f is not one of the conjuncts, raises Invalid_argument. *)
 let remove_from_top_level (f : assertion_tree) (p : assertion) : assertion =
   let ps = Option.value_exn (is_star p) in
-  Ir.Utils.assertion_of_assertion_tree
+  assertion_of_assertion_tree
     (Star
        (List.filter ~f:(fun (q : assertion) -> equal_assertion_tree q.p f) ps))
 

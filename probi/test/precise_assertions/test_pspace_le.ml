@@ -42,6 +42,11 @@ let%expect_test _ =
   print_le_wrapped (Star [ mber; cflip ]) (Star [ kflip; mber; csure ]);
   [%expect {| true |}]
 
+(* OTP but we don't have ownership of m so it doesn't work *)
+let%expect_test _ =
+  print_le_wrapped (Star [ cflip ]) (Star [ kflip; csure ]);
+  [%expect {| false |}]
+
 (* This is roughly C-UNIT-R.
    (k ~ flip) * (m ~ Ber(p)) * |(c = k ^ m)|
     ⊣⊢

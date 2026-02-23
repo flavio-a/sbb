@@ -91,3 +91,20 @@ and typed_expr = { expr : expr; tau : basic_var_type }
 
 type 'a definitions = (identifier, 'a) List.Assoc.t
 type variables_types = annotated_var_type definitions
+
+let is_program_variable_type (tau : annotated_var_type) : bool =
+  equal_var_qualifier VarProgram tau.qualifier
+
+let is_program_variable (context : variables_types) (id : identifier) : bool =
+  match List.Assoc.find ~equal:equal_identifier context id with
+  | Some { qualifier = VarProgram; _ } -> true
+  | Some { qualifier = _; _ } -> false
+  | None -> raise (Failure ("Unknown variable " ^ id))
+
+let get_identifier_idx : int option -> int = Option.value ~default:1
+
+let is_universal_variable (v : annotated_var_type) : bool =
+  match v.qualifier with VarUniversal _ -> true | _ -> false
+
+let get_universal_variables : variables_types -> variables_types =
+  List.filter ~f:(fun (_, v) -> is_universal_variable v)

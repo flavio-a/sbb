@@ -97,8 +97,7 @@ let%expect_test _ =
    the value p = 1.0 *)
 let%expect_test _ =
   get_inclusion_map_wrapped
-    (Conditioning
-       (BernoulliI "p", "b", Sure (Comparison (Equal, Id "b", ValB true), 1)))
+    (Conditioning (BernoulliI "p", "b", sure_eq (Id "b") (ValB true)))
     (Pure (Comparison (Equal, Id "p", ValR 1.0)))
   |> print_hashtbl;
   [%expect
@@ -108,8 +107,7 @@ let%expect_test _ =
    p = 0.5, because they are both unsatisfiable. *)
 let%expect_test _ =
   get_inclusion_map_wrapped
-    (Conditioning
-       (BernoulliI "p", "b", Sure (Comparison (Equal, Id "b", ValB false), 1)))
+    (Conditioning (BernoulliI "p", "b", sure_eq (Id "b") (ValB false)))
     (Pure (Comparison (Equal, Id "p", ValR 1.0)))
   |> print_hashtbl;
   [%expect

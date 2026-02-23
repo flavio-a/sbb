@@ -24,9 +24,7 @@ let annotate_identifier (var_types : variables_types)
             errorf "Variable %s has qualifier %s, not allowed in this context" x
               (show_var_qualifier qualifier)
           else
-            let idx =
-              if Ir.Utils.is_program_variable_type tau then idx else None
-            in
+            let idx = if is_program_variable_type tau then idx else None in
             Ok ({ id = x; tau; idx }, tau_b)
       | { var_type = TDistribution _; _ } ->
           errorf
