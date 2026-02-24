@@ -26,7 +26,7 @@ let rec is_precise (p : assertion) : bool =
 let rec is_persistent (p : assertion) : bool =
   match p.p with
   | Pure _ -> true
-  | And _ -> false (* TODO: check, but probably true *)
+  | And ps -> List.for_all ~f:is_persistent ps
   | Star ps -> List.for_all ~f:is_persistent ps
   | Exist (_x, _t, p) -> is_persistent p
   | Dist _ -> false

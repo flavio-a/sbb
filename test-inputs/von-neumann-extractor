@@ -3,14 +3,15 @@ coin1 : Bool
 coin2 : Bool
 len : Int
 i : Int
+p : Real @prob
 %
 flip := Ber(f0.5)
 %
 // Outl can be whatever
-Outl  := |true{1}|
+Outl  := [true]
 Outl1 := Outl * (coin1{1} ~ flip)
 Pi  := E mu  : Distr(Int) . (C mu  -> l  . (|((len = l) /\ (l <= i)){1}| * Outl))
 Pi1 := E mu1 : Distr(Int) . (C mu1 -> l1 . (|((len = l1 - 1) /\ (l1 <= i + 1)){1}| * Outl1))
 %
 
-|(coin1 != coin2){1}| * ((coin1{1} ~ flip) /\ (coin2{1} ~ flip)) * Pi |- Pi1
+|(coin1 != coin2){1}| * ((coin1{1} ~ Ber(p) /\ coin2{1} ~ Ber(p))) * Pi |- Pi1

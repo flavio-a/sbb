@@ -88,5 +88,5 @@ let%expect_test _ =
   [%expect
     {|
     ("Error in definition of p"
-     "(x : Int) ~ (Ber(0.50) : Bool), but they have different types")
+     "(x : Int) ~ (Ber(0.50) : Distr(Bool)), but they have different types")
     |}]

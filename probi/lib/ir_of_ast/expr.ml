@@ -276,7 +276,12 @@ let convert_distribution ?(_disallowed_qualifiers : var_qualifier list = [])
       match List.Assoc.find ~equal:equal_identifier var_types i with
       | Some tau -> (
           match tau with
-          | { var_type = TDistribution _; _ } ->
+          | { var_type = TDistribution _; qualifier = VarUniversal _ }
+          | { var_type = TDistribution _; qualifier = VarExistential } ->
               return (Id { id = i; tau; idx = None })
-          | _ -> errorf "Variable %s does not define a distribution" i)
+          | { var_type = TDistribution _; qualifier } ->
+              errorf "A variable distribution can't have qualifier %s"
+                (show_var_qualifier qualifier)
+          | { var_type = TBasic _; _ } ->
+              errorf "Variable %s does not define a distribution" i)
       | None -> errorf "Variable %s is not defined" i)

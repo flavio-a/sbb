@@ -58,7 +58,7 @@ let check_single_assertion_definitions (var_types : variables_types)
         let mu_ot = Ir.Distribution.output_type_of_distribution mu in
         if equal_basic_var_type mu_ot a.tau then return (Dist (a, mu) |> aoat)
         else
-          errorf "(%s : %s) ~ (%s : %s), but they have different types"
+          errorf "(%s : %s) ~ (%s : Distr(%s)), but they have different types"
             (show_expr a.expr)
             (show_basic_var_type a.tau)
             (show_distribution mu)

@@ -42,7 +42,7 @@ type expr_bin_op =
 (** Qualifier for variables
 
     - VarProgram describes program variables
-    - VarUniversal describes universally quantified variables. The bexpr
+    - VarUniversal describes universally quantified variables. The expr
       constrains the universe of the variable
     - VarSelfConstraint is used to reference a variable inside its own universal
       constraint *)
