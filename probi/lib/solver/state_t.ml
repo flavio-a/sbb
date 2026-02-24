@@ -1,7 +1,6 @@
 (** Description of the internal representation of the solver's state *)
 
 open Ir.Types
-open Ir.Expr
 open Ir.Distribution
 open Ir.Assertions
 open Base

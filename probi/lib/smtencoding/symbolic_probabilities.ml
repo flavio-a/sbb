@@ -1,7 +1,6 @@
 (* Utils to work with symbolic expression representing probabilities *)
 
 open Ir.Types
-open Ir.Expr
 open Ir.Distribution
 open Utils
 open Base

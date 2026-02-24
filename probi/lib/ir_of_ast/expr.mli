@@ -2,6 +2,7 @@
 
 module ASyntax = Ast.Syntax
 module ATypes = Ast.Types
+open Ir.Types
 open Ir.Expr
 open Ir.Environemnt
 open Base

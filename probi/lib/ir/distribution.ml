@@ -4,7 +4,6 @@
     types. *)
 
 open Types
-open Expr
 open Program_states
 open Base
 open Base.Or_error.Let_syntax

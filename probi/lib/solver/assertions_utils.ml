@@ -1,3 +1,4 @@
+open Ir.Types
 open Ir.Expr
 open Ir.Distribution
 open Ir.Assertions

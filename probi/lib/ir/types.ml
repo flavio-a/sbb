@@ -32,5 +32,33 @@ type var_type =
           fprintf fmt ")"]
 [@@deriving eq, show { with_path = false }]
 
+type var_qualifier =
+  | VarProgram
+  | VarUniversal
+  | VarExistential
+  | VarConditioning
+  | VarSelfConstraint
+[@@deriving eq, show { with_path = false }]
+
+type annotated_var_type = { var_type : var_type; qualifier : var_qualifier }
+[@@deriving eq, show]
+
+type annotated_identifier = {
+  id : identifier;
+  idx : int option;
+  tau : annotated_var_type;
+}
+[@@deriving eq, show]
+
+type 'a definitions = (identifier, 'a) List.Assoc.t
+
 let get_basic_type (tau : var_type) : basic_var_type option =
   match tau with TBasic tau -> Some tau | TDistribution _ -> None
+
+let is_program_variable_type (tau : annotated_var_type) : bool =
+  equal_var_qualifier VarProgram tau.qualifier
+
+let get_identifier_idx : int option -> int = Option.value ~default:1
+
+let is_universal_variable (v : annotated_var_type) : bool =
+  match v.qualifier with VarUniversal -> true | _ -> false

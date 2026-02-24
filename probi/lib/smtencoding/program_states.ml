@@ -2,7 +2,6 @@
 
 open Ir.Types
 open Ir.Program_states
-open Ir.Expr
 open Ir.Environemnt
 open Base
 

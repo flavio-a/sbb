@@ -6,9 +6,6 @@
 open Types
 open Base
 
-(* Identifiers *)
-type identifier = string [@@deriving eq, show]
-
 (* Unary operators on expressions *)
 type expr_un_op =
   (* Unary operations on numbers and booleans *)
@@ -39,24 +36,6 @@ type expr_bin_op =
   | Comma [@printer fun fmt () -> fprintf fmt ","]
 [@@deriving eq, show { with_path = false }]
 
-type var_qualifier =
-  | VarProgram
-  | VarUniversal
-  | VarExistential
-  | VarConditioning
-  | VarSelfConstraint
-[@@deriving eq, show { with_path = false }]
-
-type annotated_var_type = { var_type : var_type; qualifier : var_qualifier }
-[@@deriving eq, show]
-
-type annotated_identifier = {
-  id : identifier;
-  idx : int option;
-  tau : annotated_var_type;
-}
-[@@deriving eq, show]
-
 (* Arithmetic expressions *)
 type expr =
   | Id of annotated_identifier [@printer fun fmt id -> fprintf fmt "%s" id.id]
@@ -81,13 +60,3 @@ type expr =
 
 and typed_expr = { expr : expr; tau : basic_var_type }
 [@@deriving eq, show { with_path = false }]
-
-type 'a definitions = (identifier, 'a) List.Assoc.t
-
-let is_program_variable_type (tau : annotated_var_type) : bool =
-  equal_var_qualifier VarProgram tau.qualifier
-
-let get_identifier_idx : int option -> int = Option.value ~default:1
-
-let is_universal_variable (v : annotated_var_type) : bool =
-  match v.qualifier with VarUniversal -> true | _ -> false

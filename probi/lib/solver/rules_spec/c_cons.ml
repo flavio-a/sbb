@@ -1,4 +1,4 @@
-open Ir.Expr
+open Ir.Types
 open Ir.Distribution
 open Ir.Assertions
 open State_t

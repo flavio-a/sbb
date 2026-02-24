@@ -2,7 +2,7 @@
 
 open Prob_space_t
 open Ir
-open Ir.Expr
+open Ir.Types
 open Base
 open Base.Or_error
 

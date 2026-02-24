@@ -1,5 +1,6 @@
 (** Type for probability spaces of precise assertions *)
 
+open Ir.Types
 open Ir.Program_states
 open Ir.Expr
 open Ir.Distribution

@@ -5,6 +5,7 @@
     - "replace" functions replace a variable with a value (possibly failing if
       types mismatch) *)
 
+open Types
 open Expr
 open Distribution
 open Assertions

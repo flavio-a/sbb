@@ -1,4 +1,4 @@
-open Expr
+open Types
 open Distribution
 open Assertions
 open Program_states
