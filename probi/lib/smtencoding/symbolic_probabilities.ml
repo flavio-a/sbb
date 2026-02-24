@@ -66,7 +66,7 @@ let probability_of_outcome (ctx : Z3.context) (mu : distribution)
       else z3_0f ctx
   | Id { id; tau; idx = _ }, v -> (
       match tau with
-      | { var_type = TDistribution tau_output; qualifier = VarUniversal _ } ->
+      | { var_type = TDistribution tau_output; qualifier = VarUniversal } ->
           Z3.Expr.mk_const ctx
             (get_prob_of_outcome_name ctx id tau_output v)
             (Z3.Arithmetic.Real.mk_sort ctx)

@@ -1,6 +1,7 @@
 (* Description and utilities of SMT-solver states. *)
 
 open Ir.Expr
+open Ir.Environemnt
 open Ir.Distribution
 open Encode_expr
 open Program_states
@@ -30,7 +31,8 @@ let mk_exists_expr (ctx : context) (e_vars : Expr.expr list) (expr : Expr.expr)
    Gets the list of variables representing probabilities and return them,
    together with the constraint that they are >= 0 and sum 1. *)
 let universal_distribution_to_vars (ctx : context) (mu_name : identifier)
-    (tau_output : Ir.Types.basic_var_type) : Expr.expr list * Expr.expr =
+    (tau_output : Ir.Types.basic_var_type) (constr : Expr.expr) :
+    Expr.expr list * Expr.expr =
   let supp =
     support_of_finite_distribution_type tau_output |> Or_error.ok_exn
   in
@@ -42,7 +44,7 @@ let universal_distribution_to_vars (ctx : context) (mu_name : identifier)
   in
   let constrs =
     Z3.Boolean.mk_and ctx
-      (mk_sum_1 ctx all_prob_vars
+      (constr :: mk_sum_1 ctx all_prob_vars
       :: List.map all_prob_vars ~f:(mk_between_0_1 ctx))
   in
   (all_prob_vars, constrs)
@@ -53,18 +55,22 @@ let universal_distribution_to_vars (ctx : context) (mu_name : identifier)
     ASSUMPTION: the accessors used in [expr] were produced by
     [Program_states.make_vars_accessors] with the same [prefix]. *)
 let wrap_in_universal_vars ~(prefix : string) (ctx : context)
-    (vars : variables_types) (expr : Expr.expr) : Expr.expr =
+    (vars : variables_environment) (expr : Expr.expr) : Expr.expr =
   let accessors, _ = make_vars_accessors ~prefix ctx vars in
   let u_vars, u_constrs =
     List.filter_map vars ~f:(fun (v, tau) ->
         match tau with
-        | { var_type = TBasic var_type; qualifier = VarUniversal constr } ->
+        | { var_type = TBasic var_type; qualifier = EnvVarUniversal constr } ->
             let var_sort = mk_basic_sort ctx var_type in
             Some
               ( [ Expr.mk_const_s ctx v var_sort ],
                 encode_typed_expr ctx accessors constr |> fst )
-        | { var_type = TDistribution var_type; qualifier = VarUniversal _ } ->
-            Some (universal_distribution_to_vars ctx v var_type)
+        | {
+         var_type = TDistribution var_type;
+         qualifier = EnvVarUniversal constr;
+        } ->
+            let constr_z3 = encode_typed_expr ctx accessors constr |> fst in
+            Some (universal_distribution_to_vars ctx v var_type constr_z3)
         | _ -> None)
     |> List.unzip
     |> fun (u_vars, u_constrs) -> (List.concat u_vars, u_constrs)
@@ -78,10 +84,10 @@ let wrap_in_universal_vars ~(prefix : string) (ctx : context)
     ASSUMPTION: the accessors used in [expr] were produced by
     [Program_states.make_vars_accessors] with the same [prefix]. *)
 let wrap_in_exists_state ~(prefix : string) (ctx : context)
-    (vars : variables_types) (expr : Expr.expr) : Expr.expr =
+    (vars : variables_environment) (expr : Expr.expr) : Expr.expr =
   let prog_vars =
     List.filter_map vars ~f:(fun (v, t) ->
-        if equal_var_qualifier VarProgram t.qualifier then
+        if is_program_variable_type t then
           let var_sort = get_variable_sort ctx t.var_type |> Option.value_exn in
           Some (Expr.mk_const_s ctx (prefix ^ v) var_sort)
         else None)

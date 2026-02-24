@@ -15,9 +15,9 @@ open Base
     Internally, encodes everything as a single, big SMT query and retrieves the
     association a-posteriori. This allows better handling of non-trivially empty
     atoms. *)
-let get_inclusion_map (ctx : Z3.context) (vars : Ir.Expr.variables_types)
-    (p1 : prob_space) (p2 : prob_space) :
-    (atom, atom option) List.Assoc.t option =
+let get_inclusion_map (ctx : Z3.context)
+    (vars : Ir.Environemnt.variables_environment) (p1 : prob_space)
+    (p2 : prob_space) : (atom, atom option) List.Assoc.t option =
   let solver = Z3.Solver.mk_solver ctx None in
   let accessors, state_vars =
     Program_states.make_vars_accessors ~prefix:"_u_st_" ctx vars

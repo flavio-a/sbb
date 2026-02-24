@@ -3,6 +3,7 @@
 open Ir.Types
 open Ir.Program_states
 open Ir.Expr
+open Ir.Environemnt
 open Base
 
 type accessors_association = (identifier, Z3.Expr.expr) Hashtbl.t
@@ -20,14 +21,14 @@ val encode_program_value : Z3.context -> value -> Z3.Expr.expr * Z3.Sort.sort
 val make_vars_accessors :
   prefix:string ->
   Z3.context ->
-  variables_types ->
+  variables_environment ->
   accessors_association * Z3.Expr.expr list
 (** Returns a list of accessors (Z3 expr) to varaibles. Return an association
     identifier -> Z3 expression and a list of the expressions that make up the
     program state. [prefix] is added to program variables. *)
 
 val update_st_vars_accessors :
-  variables_types ->
+  variables_environment ->
   accessors_association ->
   accessors_association ->
   accessors_association

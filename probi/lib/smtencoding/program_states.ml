@@ -3,6 +3,7 @@
 open Ir.Types
 open Ir.Program_states
 open Ir.Expr
+open Ir.Environemnt
 open Base
 
 type accessors_association = (identifier, Z3.Expr.expr) Hashtbl.t
@@ -71,7 +72,7 @@ let get_variable_sort (ctx : Z3.context) (v_type : var_type) :
     identifier -> Z3 expression and a list of the expressions that make up the
     program state. [prefix] is added to program variables. *)
 let make_vars_accessors ~(prefix : string) (ctx : Z3.context)
-    (vars : variables_types) : accessors_association * Z3.Expr.expr list =
+    (vars : variables_environment) : accessors_association * Z3.Expr.expr list =
   let vars_with_sort =
     List.filter_map vars ~f:(fun (v, t) ->
         Ir.Types.get_basic_type t.var_type
@@ -95,7 +96,7 @@ let make_vars_accessors ~(prefix : string) (ctx : Z3.context)
 
 (** Overwrites accessors to state variables in [accessors] taking them from
     [accessors_st_vars]. *)
-let update_st_vars_accessors (vars : variables_types)
+let update_st_vars_accessors (vars : variables_environment)
     (accessors : accessors_association)
     (accessors_st_vars : accessors_association) : accessors_association =
   Hashtbl.mapi accessors ~f:(fun ~key ~data ->

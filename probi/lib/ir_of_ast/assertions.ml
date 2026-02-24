@@ -5,6 +5,7 @@ module ATypes = Ast.Types
 module APrinter = Ast.Printer
 open Ir.Types
 open Ir.Expr
+open Ir.Environemnt
 open Ir.Distribution
 open Ir.Assertions
 open Ir.Transformations
@@ -26,11 +27,10 @@ let match_partition_expression (v : identifier) (p : assertion) :
 
 (** Check that one assertion is correctly defined given some variable typings,
     some other assertion definitions, and convert it to IR. *)
-let check_single_assertion_definitions (var_types : variables_types)
+let check_single_assertion_definitions (var_types : variables_environment)
     (defs : assertion definitions) (p : ASyntax.assertion) :
     assertion Or_error.t =
-  let rec go (var_types : variables_types) (p : ASyntax.assertion) :
-      assertion Or_error.t =
+  let rec go var_types (p : ASyntax.assertion) : assertion Or_error.t =
     match p with
     | Id q -> (
         match List.Assoc.find ~equal:equal_identifier defs q with
@@ -49,7 +49,10 @@ let check_single_assertion_definitions (var_types : variables_types)
     | Exist (x, t, p) ->
         go
           (List.Assoc.add ~equal:equal_identifier var_types x
-             { var_type = Types.convert_var_type t; qualifier = VarExistential })
+             {
+               var_type = Types.convert_var_type t;
+               qualifier = EnvVarExistential;
+             })
           p
         >>| fun p -> Exist (x, Types.convert_var_type t, p) |> aoat
     | Dist ((a, i), mu) ->
@@ -69,7 +72,7 @@ let check_single_assertion_definitions (var_types : variables_types)
         let eta_ot = Ir.Distribution.output_type_of_distribution eta in
         go
           (List.Assoc.add ~equal:equal_identifier var_types v
-             { var_type = TBasic eta_ot; qualifier = VarConditioning })
+             { var_type = TBasic eta_ot; qualifier = EnvVarConditioning })
           p
         >>| fun p ->
         Conditioning
@@ -92,7 +95,7 @@ let check_single_assertion_definitions (var_types : variables_types)
 (** Checks that a list of assertions definitions works with respect to given
     variable typings and distribution definitions (non-recursive definitions
     only, must be sorted) *)
-let check_assertion_definitions (var_types : variables_types)
+let check_assertion_definitions (var_types : variables_environment)
     (defs : ATypes.assertion_definitions) : assertion definitions Or_error.t =
   let fold_fun (prev_defs : assertion definitions Or_error.t) (i, d) :
       assertion definitions Or_error.t =
@@ -106,6 +109,6 @@ let check_assertion_definitions (var_types : variables_types)
 
 let convert_assertion = check_single_assertion_definitions
 
-let convert_assertion_exn (var_types : variables_types)
+let convert_assertion_exn (var_types : variables_environment)
     (defs : assertion definitions) (p : Ast.Syntax.assertion) : assertion =
   convert_assertion var_types defs p |> Or_error.ok_exn

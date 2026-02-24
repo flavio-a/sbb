@@ -4,6 +4,7 @@ module ASyntax = Ast.Syntax
 module ATypes = Ast.Types
 open Ir.Types
 open Ir.Expr
+open Ir.Environemnt
 open Ir.Distribution
 open Base
 open Base.Or_error
@@ -12,12 +13,13 @@ open Base.Or_error
 
   Non-program variables always have index None
   *)
-let annotate_identifier (var_types : variables_types)
+let annotate_identifier (var_types : variables_environment)
     (disallowed_qualifiers : var_qualifier list) (idx : int option)
     (x : identifier) : (annotated_identifier * basic_var_type) Or_error.t =
   match List.Assoc.find ~equal:equal_identifier var_types x with
   | Some tau -> (
-      match tau with
+      let tau' = env_to_var_type tau in
+      match tau' with
       | { var_type = TBasic tau_b; qualifier } ->
           if List.mem ~equal:equal_var_qualifier disallowed_qualifiers qualifier
           then
@@ -25,13 +27,13 @@ let annotate_identifier (var_types : variables_types)
               (show_var_qualifier qualifier)
           else
             let idx = if is_program_variable_type tau then idx else None in
-            Ok ({ id = x; tau; idx }, tau_b)
+            Ok ({ id = x; tau = tau'; idx }, tau_b)
       | { var_type = TDistribution _; _ } ->
           errorf
             "Variable %s has type %s (not a basic type) in arithmetic \
              expression"
             x
-            (show_annotated_var_type tau))
+            (show_annotated_var_type tau'))
   | None -> errorf "Variable %s is not defined in arithmetic expression" x
 
 let convert_unop (op : ASyntax.aexpr_un_op) : expr_un_op =
@@ -109,7 +111,7 @@ let get_binop_result_type (op : expr_bin_op) (t1 : basic_var_type)
 (** Check that an arithmetic expression is correctly defined given some variable
     typings, and convert it to IR. *)
 let convert_aexpr ?(disallowed_qualifiers : var_qualifier list = [])
-    (var_types : variables_types) (idx : int option) :
+    (var_types : variables_environment) (idx : int option) :
     Ast.Syntax.aexpr -> typed_expr Or_error.t =
   let rec go (a : Ast.Syntax.aexpr) =
     match a with
@@ -144,10 +146,10 @@ let convert_aexpr ?(disallowed_qualifiers : var_qualifier list = [])
   go
 
 let check_same_type ?(disallowed_qualifiers : var_qualifier list = [])
-    (var_types : variables_types) (allowed_types : basic_var_type list option)
-    (op_str : string) (a1 : ASyntax.aexpr) (idx1 : int option)
-    (a2 : ASyntax.aexpr) (idx2 : int option) :
-    (typed_expr * typed_expr) Or_error.t =
+    (var_types : variables_environment)
+    (allowed_types : basic_var_type list option) (op_str : string)
+    (a1 : ASyntax.aexpr) (idx1 : int option) (a2 : ASyntax.aexpr)
+    (idx2 : int option) : (typed_expr * typed_expr) Or_error.t =
   convert_aexpr ~disallowed_qualifiers var_types idx1 a1 >>= fun a1 ->
   convert_aexpr ~disallowed_qualifiers var_types idx2 a2 >>= fun a2 ->
   if not (equal_basic_var_type a1.tau a2.tau) then
@@ -168,7 +170,7 @@ let check_same_type ?(disallowed_qualifiers : var_qualifier list = [])
 (** Check that a boolean expression is correctly defined given some variable
     typings, and convert it to IR. *)
 let convert_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
-    (var_types : variables_types) (idx : int option) :
+    (var_types : variables_environment) (idx : int option) :
     ASyntax.bexpr -> typed_expr t =
   let check_equal op_str a1 a2 =
     check_same_type ~disallowed_qualifiers var_types None op_str a1 idx a2 idx
@@ -212,7 +214,7 @@ let convert_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
 (** Check that an indexed boolean expression is correctly defined given some
     variable typings, and convert it to IR.. *)
 let convert_indexed_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
-    (var_types : variables_types) :
+    (var_types : variables_environment) :
     ASyntax.indexed_bexpr -> typed_expr Base.Or_error.t =
   let check_equal op (a1, i1) (a2, i2) =
     check_same_type ~disallowed_qualifiers var_types
@@ -257,7 +259,7 @@ let convert_indexed_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
 (** Check that one distribution is correctly defined given some variable
     typings, and convert it to IR. *)
 let convert_distribution ?(_disallowed_qualifiers : var_qualifier list = [])
-    (var_types : variables_types) (mu : ASyntax.distribution) :
+    (var_types : variables_environment) (mu : ASyntax.distribution) :
     distribution Or_error.t =
   match mu with
   | BernoulliF p ->
@@ -275,10 +277,11 @@ let convert_distribution ?(_disallowed_qualifiers : var_qualifier list = [])
   | Id i -> (
       match List.Assoc.find ~equal:equal_identifier var_types i with
       | Some tau -> (
-          match tau with
-          | { var_type = TDistribution _; qualifier = VarUniversal _ }
+          let tau' = env_to_var_type tau in
+          match tau' with
+          | { var_type = TDistribution _; qualifier = VarUniversal }
           | { var_type = TDistribution _; qualifier = VarExistential } ->
-              return (Id { id = i; tau; idx = None })
+              return (Id { id = i; tau = tau'; idx = None })
           | { var_type = TDistribution _; qualifier } ->
               errorf "A variable distribution can't have qualifier %s"
                 (show_var_qualifier qualifier)

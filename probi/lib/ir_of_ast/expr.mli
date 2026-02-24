@@ -3,6 +3,7 @@
 module ASyntax = Ast.Syntax
 module ATypes = Ast.Types
 open Ir.Expr
+open Ir.Environemnt
 open Base
 
 (** Given an operation and the types of the two operands, computes the type of
@@ -12,7 +13,7 @@ open Base
 
 val convert_aexpr :
   ?disallowed_qualifiers:var_qualifier list ->
-  variables_types ->
+  variables_environment ->
   int option ->
   Ast.Syntax.aexpr ->
   typed_expr Or_error.t
@@ -26,7 +27,7 @@ val convert_aexpr :
 
 val convert_bexpr :
   ?disallowed_qualifiers:var_qualifier list ->
-  variables_types ->
+  variables_environment ->
   int option ->
   ASyntax.bexpr ->
   typed_expr Or_error.t
@@ -35,7 +36,7 @@ val convert_bexpr :
 
 val convert_indexed_bexpr :
   ?disallowed_qualifiers:var_qualifier list ->
-  variables_types ->
+  variables_environment ->
   ASyntax.indexed_bexpr ->
   typed_expr Base.Or_error.t
 (** Check that an indexed boolean expression is correctly defined given some
@@ -43,7 +44,7 @@ val convert_indexed_bexpr :
 
 val convert_distribution :
   ?_disallowed_qualifiers:var_qualifier list ->
-  variables_types ->
+  variables_environment ->
   ASyntax.distribution ->
   Ir.Distribution.distribution Or_error.t
 (** Check that one distribution is correctly defined given some variable

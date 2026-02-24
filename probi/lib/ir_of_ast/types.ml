@@ -2,6 +2,7 @@
 
 open Ir.Types
 open Ir.Expr
+open Ir.Environemnt
 open! Base
 
 let rec convert_basic_var_type (tau : Ast.Types.syntax_basic_type) :
@@ -18,15 +19,14 @@ let convert_var_type (tau : Ast.Types.syntax_type) : var_type =
   | Ast.Syntax.Basic t -> TBasic (convert_basic_var_type t)
   | Ast.Syntax.Distribution t -> TDistribution (convert_basic_var_type t)
 
-let convert_annotated_var_type
+let convert_env_var_type
     ((var_name, { var_type; qualifier }) :
-      identifier * Ast.Types.annotated_var_type) :
-    identifier * annotated_var_type =
+      identifier * Ast.Types.annotated_var_type) : identifier * env_var_type =
   let var_type = convert_var_type var_type in
   let wrap_bool expr = { expr; tau = TBoolean } in
   (match qualifier with
-    | Ast.Types.VarProgram -> VarProgram
-    | Ast.Types.VarUniversal -> VarUniversal (ValB true |> wrap_bool)
+    | Ast.Types.VarProgram -> EnvVarProgram
+    | Ast.Types.VarUniversal -> EnvVarUniversal (ValB true |> wrap_bool)
     | Ast.Types.VarProbability ->
         if equal_var_type var_type (TBasic TReal) then
           let e_real expr : typed_expr = { expr; tau = TReal } in
@@ -38,7 +38,7 @@ let convert_annotated_var_type
             }
           in
 
-          VarUniversal
+          EnvVarUniversal
             (Binop
                ( And,
                  Binop (LessOrEqual, e_real (Id var_real), e_real (ValR 1.0))
@@ -49,5 +49,6 @@ let convert_annotated_var_type
         else failwith "AAAAAA")
   |> fun qualifier -> (var_name, { var_type; qualifier })
 
-let convert_variables_types : Ast.Types.variables_types -> variables_types =
-  List.map ~f:convert_annotated_var_type
+let convert_variables_types : Ast.Types.variables_types -> variables_environment
+    =
+  List.map ~f:convert_env_var_type

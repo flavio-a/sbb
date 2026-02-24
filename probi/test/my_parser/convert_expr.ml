@@ -3,6 +3,7 @@
 open Ast.Syntax
 open Ir.Types
 open Ir.Expr
+open Ir.Environemnt
 open Base
 
 let compare_expected (expected : Ir.Expr.typed_expr)
@@ -14,14 +15,16 @@ let compare_expected (expected : Ir.Expr.typed_expr)
       |> Stdlib.print_endline
   | Error e -> Stdlib.print_endline (Error.to_string_hum e)
 
-let tau_varprob =
+let tau_varprob_env =
   {
     var_type = TBasic TReal;
-    qualifier = VarUniversal { tau = TBoolean; expr = ValB true };
+    qualifier = EnvVarUniversal { tau = TBoolean; expr = ValB true };
   }
 
+let tau_varprob = env_to_var_type tau_varprob_env
+
 let%expect_test _ =
-  let vars : Ir.Expr.variables_types = [ ("p", tau_varprob) ] in
+  let vars : variables_environment = [ ("p", tau_varprob_env) ] in
   let expr : bexpr = Comparison (NotEqual, ValR 0.0, Id "p") in
   let expected : typed_expr =
     {
@@ -42,8 +45,8 @@ let%expect_test _ =
 (* Pairs and comma *)
 let%expect_test _ =
   let tau_pair : basic_var_type = TPair (TBoolean, TInteger) in
-  let tau_q = { var_type = TBasic tau_pair; qualifier = VarProgram } in
-  let vars : Ir.Expr.variables_types = [ ("q", tau_q) ] in
+  let tau_q = { var_type = TBasic tau_pair; qualifier = EnvVarProgram } in
+  let vars : variables_environment = [ ("q", tau_q) ] in
   let expr : bexpr =
     Comparison (Equal, Binop (Comma, ValB true, ValI 42), Id "q")
   in
@@ -61,8 +64,10 @@ let%expect_test _ =
                     { tau = TBoolean; expr = ValB true },
                     { tau = TInteger; expr = ValI 42 } );
             },
-            { tau = tau_pair; expr = Id { id = "q"; tau = tau_q; idx = None } }
-          );
+            {
+              tau = tau_pair;
+              expr = Id { id = "q"; tau = env_to_var_type tau_q; idx = None };
+            } );
     }
   in
   Ir_of_ast.Expr.convert_bexpr vars None expr |> compare_expected expected;

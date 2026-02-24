@@ -15,6 +15,7 @@ respectively).
 open Prob_space_t
 open Atoms_utils
 open Ir.Expr
+open Ir.Environemnt
 open Ir.Distribution
 open Ir.Program_states
 open Smtencoding.Symbolic_probabilities
@@ -27,7 +28,7 @@ let mu_null_wrapper (ctx : Z3.context) (mu : prob_measure) (at : atom) :
     Z3.Expr.expr =
   if equal_atom at AtNull then z3_0f ctx else mu at
 
-let probspace_of_star (ctx : Z3.context) (vars : variables_types)
+let probspace_of_star (ctx : Z3.context) (vars : variables_environment)
     (pls : precise_assertion_leaf list) : prob_space =
   let accessors_e_vars, e_prog_vars =
     make_vars_accessors ~prefix:"_e_st_" ctx vars
@@ -88,8 +89,9 @@ let has_model_constraint_cond (ctx : Z3.context) (eta : distribution)
         (prob_space.has_model_constraint accessors))
   |> Z3.Boolean.mk_and ctx
 
-let probspace_of_precise_assertion (ctx : Z3.context) (vars : variables_types)
-    ({ conds; ps } : precise_assertion) : prob_space =
+let probspace_of_precise_assertion (ctx : Z3.context)
+    (vars : variables_environment) ({ conds; ps } : precise_assertion) :
+    prob_space =
   let rec iterate_conds (conds : (distribution * identifier) list) pls :
       prob_space =
     match conds with

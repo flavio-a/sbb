@@ -39,29 +39,27 @@ val show_expr_bin_op : expr_bin_op -> string
 (** Qualifier for variables
 
     - VarProgram describes program variables
-    - VarUniversal describes universally quantified variables. The bexpr
-      constrains the universe of the variable
-    - VarSelfConstraint is used to reference a variable inside its own universal
-      constraint *)
+    - VarUniversal describes universally quantified variables. The expr
+      constrains the universe of the variable *)
 type var_qualifier =
   | VarProgram
-  | VarUniversal of typed_expr
+  | VarUniversal
   | VarExistential
   | VarConditioning
   | VarSelfConstraint
 
-and annotated_var_type = {
+type annotated_var_type = {
   var_type : Types.var_type;
   qualifier : var_qualifier;
 }
 
-and annotated_identifier = {
+type annotated_identifier = {
   id : identifier;
   idx : int option;
   tau : annotated_var_type;
 }
 
-and expr =
+type expr =
   | Id of annotated_identifier
   | ValI of int
   | ValB of bool
@@ -92,10 +90,7 @@ val pp_typed_expr : Format.formatter -> typed_expr -> unit
 val show_typed_expr : typed_expr -> string
 
 type 'a definitions = (identifier, 'a) Base.List.Assoc.t
-type variables_types = annotated_var_type definitions
 
 val is_program_variable_type : annotated_var_type -> bool
-val is_program_variable : variables_types -> string -> bool
 val get_identifier_idx : int option -> int
 val is_universal_variable : annotated_var_type -> bool
-val get_universal_variables : variables_types -> variables_types
