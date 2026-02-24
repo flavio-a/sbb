@@ -41,6 +41,14 @@ let is_distribution_id (mu : distribution) : bool =
   | Id _ -> true
   | BernoulliF _ | BernoulliI _ | Uniform _ -> false
 
+let rec flatten_finite_distribution_support (supp : finite_distribution_support)
+    : finite_distribution_support list =
+  match supp with
+  | FSPair (supp1, supp2) ->
+      flatten_finite_distribution_support supp1
+      @ flatten_finite_distribution_support supp2
+  | FSBoolean _ | FSInteger _ -> [ supp ]
+
 (** The output type of a distribution. *)
 let output_type_of_distribution (mu : distribution) : basic_var_type =
   match mu with

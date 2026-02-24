@@ -20,17 +20,15 @@ let c_intro old_state : rule_output =
       let ai, mu = a_distr |> is_dist |> Option.value_exn in
       let dist = Dist (ai, mu) in
       let dist_fv =
-        Properties.FVS.union (Properties.FV.fv_expr ai)
-          (Properties.FV.fv_distribution mu)
+        Set.union (Properties.FV.fv_expr ai) (Properties.FV.fv_distribution mu)
       in
       let p' = remove_from_top_level dist p in
       let q' = remove_from_top_level dist q in
       let p_fv = Properties.fv p' in
       let q_fv = Properties.fv q' in
-      let pq_fv = Properties.FVS.union p_fv q_fv in
+      let pq_fv = Set.union p_fv q_fv in
       let applicable =
-        (not (Properties.FVS.disjoint dist_fv pq_fv))
-        && Properties.is_precise q'
+        (not (Set.are_disjoint dist_fv pq_fv)) && Properties.is_precise q'
       in
       if not applicable then untouched_output
       else

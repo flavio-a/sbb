@@ -21,9 +21,9 @@ let scrutinize_frame (p, q) (f : assertion) :
   let q' = remove_from_top_level f.p q in
   let p_fv = Properties.fv p' in
   let q_fv = Properties.fv q' in
-  let pq_fv = Properties.FVS.union p_fv q_fv in
+  let pq_fv = Set.union p_fv q_fv in
   let f_fv = Properties.fv f in
-  if Properties.FVS.disjoint f_fv pq_fv then
+  if Set.are_disjoint f_fv pq_fv then
     (* fv(f) disjoint from fv(p)+fv(q): Remove *)
     ((p', q'), Remove)
   else if Properties.is_persistent f then

@@ -13,6 +13,28 @@ open Program_states
 open Base
 open Base.Or_error.Let_syntax
 
+let rename_var_distribution (oldx : identifier) (newx : annotated_identifier)
+    (mu : distribution) : distribution =
+  match mu with
+  | BernoulliI x -> BernoulliI (if equal_identifier x.id oldx then newx else x)
+  | Id x -> Id (if equal_identifier x.id oldx then newx else x)
+  | BernoulliF _ | Uniform _ -> mu
+
+let replace_var_distribution (x : annotated_identifier) (v : value)
+    (mu : distribution) : distribution Or_error.t =
+  match mu with
+  | BernoulliI y ->
+      if equal_annotated_identifier x y then
+        match v with
+        | RealV v -> return (BernoulliF v)
+        | _ -> failwith "Shouldn't happen if it typechecks"
+      else return mu
+  | Id y ->
+      if equal_annotated_identifier x y then
+        Or_error.error_string "Can't replace a distribution variable"
+      else return mu
+  | BernoulliF _ | Uniform _ -> return mu
+
 let rename_var_expr (oldx : identifier) (newx : annotated_identifier) :
     typed_expr -> typed_expr =
   let rec go a =
@@ -25,6 +47,15 @@ let rename_var_expr (oldx : identifier) (newx : annotated_identifier) :
     | Binop (op, a1, a2) -> { expr = Binop (op, go a1, go a2); tau = a.tau }
     | TernaryOp (ag, a1, a2) ->
         { expr = TernaryOp (ag, go a1, go a2); tau = a.tau }
+    | MarginalsEq (mu, idx_list, mu') ->
+        {
+          expr =
+            MarginalsEq
+              ( rename_var_distribution oldx newx mu,
+                idx_list,
+                rename_var_distribution oldx newx mu' );
+          tau = a.tau;
+        }
   in
   go
 
@@ -63,28 +94,10 @@ let rec replace_var_expr (x : annotated_identifier) (v : value) (a : typed_expr)
       r ag >>= fun ag ->
       r a1 >>= fun a1 ->
       r a2 >>= fun a2 -> return (TernaryOp (ag, a1, a2) |> warp_a_type)
-
-let rename_var_distribution (oldx : identifier) (newx : annotated_identifier)
-    (mu : distribution) : distribution =
-  match mu with
-  | BernoulliI x -> BernoulliI (if equal_identifier x.id oldx then newx else x)
-  | Id x -> Id (if equal_identifier x.id oldx then newx else x)
-  | BernoulliF _ | Uniform _ -> mu
-
-let replace_var_distribution (x : annotated_identifier) (v : value)
-    (mu : distribution) : distribution Or_error.t =
-  match mu with
-  | BernoulliI y ->
-      if equal_annotated_identifier x y then
-        match v with
-        | RealV v -> return (BernoulliF v)
-        | _ -> failwith "Shouldn't happen if it typechecks"
-      else return mu
-  | Id y ->
-      if equal_annotated_identifier x y then
-        Or_error.error_string "Can't replace a distribution variable"
-      else return mu
-  | BernoulliF _ | Uniform _ -> return mu
+  | MarginalsEq (mu, idx_list, mu') ->
+      replace_var_distribution x v mu >>= fun mu ->
+      replace_var_distribution x v mu' >>= fun mu' ->
+      return (MarginalsEq (mu, idx_list, mu') |> warp_a_type)
 
 (** Renaming of variables *)
 let rec rename_variable (oldx : identifier) (newx : annotated_identifier)

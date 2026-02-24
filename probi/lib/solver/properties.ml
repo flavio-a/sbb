@@ -2,10 +2,10 @@
 
 open Ir.Assertions
 module FV = Ir.Freevars
-module FVS = Ir.Freevars.VarSet
 module IDX = Ir.Indices
 module IDXS = Ir.Indices.IdxSet
 open Base
+open Base.Set
 
 (** Check if an assertion is precise (conservative approximation) *)
 let rec is_precise (p : assertion) : bool =
@@ -39,12 +39,12 @@ let rec fv (p : assertion) : FV.var_set =
   match p.p with
   | Pure b -> FV.fv_expr b
   | And ps | Star ps ->
-      List.map ~f:fv ps |> List.fold_left ~f:FVS.union ~init:FVS.empty
-  | Exist (x, _t, p) -> FVS.remove x (fv p)
-  | Dist (a, mu) -> FVS.union (FV.fv_expr a) (FV.fv_distribution mu)
+      List.map ~f:fv ps |> List.fold ~init:(empty (module String)) ~f:union
+  | Exist (x, _t, p) -> remove (fv p) x
+  | Dist (a, mu) -> union (FV.fv_expr a) (FV.fv_distribution mu)
   | Sure b -> FV.fv_expr b
   | Conditioning { eta; v; p; exprs = _ } ->
-      FVS.union (FV.fv_distribution eta) (FVS.remove v (fv p))
+      union (FV.fv_distribution eta) (remove (fv p) v)
   | Relational b -> FV.fv_expr b
 
 (** Compute the set of indices of an assertion (syntactic approximation) *)

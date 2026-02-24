@@ -44,6 +44,6 @@ let find_matching_star_conjunct (pred : assertion -> bool) (p : assertion)
 let fresh_name (varset : Properties.FV.var_set) : identifier =
   let rec get_new (n : int) : string =
     let fresh = "#" ^ Int.to_string n in
-    if Properties.FVS.mem fresh varset then get_new (n + 1) else fresh
+    if Set.mem varset fresh then get_new (n + 1) else fresh
   in
   get_new 0

@@ -33,14 +33,14 @@ let mk_exists_expr (ctx : context) (e_vars : Expr.expr list) (expr : Expr.expr)
 let universal_distribution_to_vars (ctx : context) (mu_name : identifier)
     (tau_output : Ir.Types.basic_var_type) (constr : Expr.expr) :
     Expr.expr list * Expr.expr =
+  let real_sort = Z3.Arithmetic.Real.mk_sort ctx in
   let supp =
     support_of_finite_distribution_type tau_output |> Or_error.ok_exn
   in
   let all_prob_vars =
     all_support supp
     |> List.map ~f:(get_prob_of_outcome_name ctx mu_name tau_output)
-    |> List.map ~f:(fun symb ->
-        Z3.Expr.mk_const ctx symb (Z3.Arithmetic.Real.mk_sort ctx))
+    |> List.map ~f:(fun symb -> Z3.Expr.mk_const ctx symb real_sort)
   in
   let constrs =
     Z3.Boolean.mk_and ctx

@@ -12,14 +12,13 @@ let string_of_expr (a : typed_expr) : string =
         if is_program_variable_type tau then
           Printf.sprintf "%s<%n>" id (idx |> get_identifier_idx)
         else id
-    | ValI n -> Int.to_string n
-    | ValB b -> Bool.to_string b
-    | ValR v -> Float.to_string v
+    | ValI _ | ValB _ | ValR _ -> show_expr a.expr
     | Unop (op, a1) -> Printf.sprintf "%s(%s)" (show_expr_un_op op) (go a1)
     | Binop (op, a1, a2) ->
         Printf.sprintf "(%s %s %s)" (go a1) (show_expr_bin_op op) (go a2)
     | TernaryOp (ag, a1, a2) ->
         Printf.sprintf "%s ? %s : %s" (go ag) (go a1) (go a2)
+    | MarginalsEq _ -> show_expr a.expr
   in
   go a
 

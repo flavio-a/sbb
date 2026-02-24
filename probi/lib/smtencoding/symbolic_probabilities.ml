@@ -1,6 +1,7 @@
 (* Utils to work with symbolic expression representing probabilities *)
 
 open Ir.Types
+open Ir.Program_states
 open Ir.Distribution
 open Utils
 open Base
@@ -80,3 +81,49 @@ let probability_of_outcome (ctx : Z3.context) (mu : distribution)
       raise
         (Failure
            "Can't compute the probability of a value that is not in the support")
+
+(** Encode the constraint that the marginal of mu on indices idx_list are equal
+    to mu' *)
+let encode_marginals_eq (ctx : Z3.context) (mu : distribution)
+    (idx_list : int list) (mu' : distribution) : Z3.Expr.expr =
+  let tau_out = output_type_of_distribution mu in
+  let mu_support_flat =
+    support_of_finite_distribution mu
+    (* Flat list of output type of mu *)
+    |> flatten_finite_distribution_support
+    (* Remove indices in idx_list *)
+    |> List.mapi ~f:(fun i supp ->
+        if List.mem ~equal:Int.equal idx_list i then None
+        else Some (all_support supp))
+  in
+  (* For every value in the support of mu', add a constraint *)
+  all_support (support_of_finite_distribution mu')
+  |> List.map ~f:(fun v ->
+      let prob_mu' = probability_of_outcome ctx mu' v in
+      let v_flat = flatten_values v in
+      (* Replace Nones with values from v_flat, in order *)
+      let _, list_of_vals =
+        List.fold_map mu_support_flat ~init:v_flat ~f:(fun vs supp ->
+            match supp with
+            | None -> (List.tl_exn vs, [ List.hd_exn vs ])
+            | Some supp -> (vs, supp))
+      in
+      (* Gets the full cartesian_product *)
+      let cartesian_product =
+        List.fold_right ~init:[ [] ]
+          ~f:(fun new_vals prod ->
+            List.bind prod ~f:(fun old_v ->
+                List.map new_vals ~f:(fun new_v -> new_v :: old_v)))
+          list_of_vals
+      in
+      (* Maps to probabilities, sum them *)
+      let probs_sum =
+        cartesian_product
+        |> List.map ~f:(pack_values tau_out)
+        |> List.map ~f:(fun v -> Option.value_exn ~message:"shouldn't happen" v)
+        |> List.map ~f:(probability_of_outcome ctx mu)
+        |> Z3.Arithmetic.mk_add ctx
+      in
+      (* Encode equality of probabilities *)
+      Z3.Boolean.mk_eq ctx prob_mu' probs_sum)
+  |> Z3.Boolean.mk_and ctx

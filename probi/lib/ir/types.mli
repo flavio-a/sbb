@@ -64,3 +64,6 @@ val get_basic_type : var_type -> basic_var_type option
 val is_program_variable_type : annotated_var_type -> bool
 val get_identifier_idx : int option -> int
 val is_universal_variable : annotated_var_type -> bool
+
+val pair_to_list_types : basic_var_type -> basic_var_type list
+(** Given a type, flattens it's pair structure in a list, preserving order *)

@@ -4,6 +4,7 @@
     information. *)
 
 open Types
+open Distribution
 
 type expr_un_op = Not | First | Second
 
@@ -39,6 +40,7 @@ type expr =
   | Unop of expr_un_op * typed_expr
   | Binop of expr_bin_op * typed_expr * typed_expr
   | TernaryOp of typed_expr * typed_expr * typed_expr
+  | MarginalsEq of distribution * int list * distribution
 
 and typed_expr = { expr : expr; tau : Types.basic_var_type }
 

@@ -1,6 +1,8 @@
 (** Utils to encode an Assertions.Syntax.aexpr in the SMT *)
 
 open Program_states
+open Symbolic_probabilities
+open Ir.Types
 open Ir.Expr
 open Base
 
@@ -76,6 +78,8 @@ let encode_typed_expr (ctx : Z3.context) (accessors : accessors_association) =
         let e2, _t2 = go a2 in
         (* By typechecking we can assume sorts matches *)
         (Z3.Boolean.mk_ite ctx eg e1 e2, t1)
+    | MarginalsEq (mu, idx_list, mu') ->
+        (encode_marginals_eq ctx mu idx_list mu', bool_sort)
   in
   go
 

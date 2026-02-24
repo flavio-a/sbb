@@ -4,6 +4,7 @@
     information. *)
 
 open Types
+open Distribution
 open Base
 
 (* Unary operators on expressions *)
@@ -56,6 +57,12 @@ type expr =
         fun fmt (ag, a1, a2) ->
           fprintf fmt "%s ? %s : %s" (show_expr ag.expr) (show_expr a1.expr)
             (show_expr a2.expr)]
+  | MarginalsEq of distribution * int list * distribution
+      [@printer
+        fun fmt (mu, idx_list, mu') ->
+          fprintf fmt "marginals(%s)[%s] = (%s)" (show_distribution mu)
+            (show_distribution mu')
+            (List.map idx_list ~f:Int.to_string |> String.concat ~sep:", ")]
 [@@deriving eq, show { with_path = false }]
 
 and typed_expr = { expr : expr; tau : basic_var_type }
