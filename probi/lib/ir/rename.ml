@@ -13,27 +13,38 @@ open Program_states
 open Base
 open Base.Or_error.Let_syntax
 
-let rename_var_distribution (oldx : identifier) (newx : annotated_identifier)
-    (mu : distribution) : distribution =
-  match mu with
-  | BernoulliI x -> BernoulliI (if equal_identifier x.id oldx then newx else x)
-  | Id x -> Id (if equal_identifier x.id oldx then newx else x)
-  | BernoulliF _ | Uniform _ -> mu
+let rename_var_distribution (oldx : identifier) (newx : annotated_identifier) :
+    distribution -> distribution =
+  let rec go mu =
+    match mu with
+    | BernoulliI x ->
+        BernoulliI (if equal_identifier x.id oldx then newx else x)
+    | Id x -> Id (if equal_identifier x.id oldx then newx else x)
+    | IndepProd (mu1, mu2) -> IndepProd (go mu1, go mu2)
+    | BernoulliF _ | Uniform _ -> mu
+  in
+  go
 
-let replace_var_distribution (x : annotated_identifier) (v : value)
-    (mu : distribution) : distribution Or_error.t =
-  match mu with
-  | BernoulliI y ->
-      if equal_annotated_identifier x y then
-        match v with
-        | RealV v -> return (BernoulliF v)
-        | _ -> failwith "Shouldn't happen if it typechecks"
-      else return mu
-  | Id y ->
-      if equal_annotated_identifier x y then
-        Or_error.error_string "Can't replace a distribution variable"
-      else return mu
-  | BernoulliF _ | Uniform _ -> return mu
+let replace_var_distribution (x : annotated_identifier) (v : value) :
+    distribution -> distribution Or_error.t =
+  let rec go mu =
+    match mu with
+    | BernoulliI y ->
+        if equal_annotated_identifier x y then
+          match v with
+          | RealV v -> return (BernoulliF v)
+          | _ -> failwith "Shouldn't happen if it typechecks"
+        else return mu
+    | Id y ->
+        if equal_annotated_identifier x y then
+          Or_error.error_string "Can't replace a distribution variable"
+        else return mu
+    | IndepProd (mu1, mu2) ->
+        go mu1 >>= fun mu1' ->
+        go mu2 >>= fun mu2' -> return (IndepProd (mu1', mu2'))
+    | BernoulliF _ | Uniform _ -> return mu
+  in
+  go
 
 let rename_var_expr (oldx : identifier) (newx : annotated_identifier) :
     typed_expr -> typed_expr =

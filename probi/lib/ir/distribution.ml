@@ -14,6 +14,10 @@ type distribution =
   | BernoulliI of annotated_identifier
       [@printer fun fmt x -> fprintf fmt "Ber(%s)" x.id]
   | Uniform of int [@printer fun fmt n -> fprintf fmt "U(%n)" n]
+  | IndepProd of distribution * distribution
+      [@printer
+        fun fmt (mu1, mu2) ->
+          fprintf fmt "%s ⊗ %s" (show_distribution mu1) (show_distribution mu2)]
   | Id of annotated_identifier [@printer fun fmt d -> fprintf fmt "%s" d.id]
 [@@deriving eq, show { with_path = false }]
 
@@ -39,7 +43,7 @@ type distribution_support =
 let is_distribution_id (mu : distribution) : bool =
   match mu with
   | Id _ -> true
-  | BernoulliF _ | BernoulliI _ | Uniform _ -> false
+  | BernoulliF _ | BernoulliI _ | Uniform _ | IndepProd _ -> false
 
 let rec flatten_finite_distribution_support (supp : finite_distribution_support)
     : finite_distribution_support list =
@@ -50,10 +54,12 @@ let rec flatten_finite_distribution_support (supp : finite_distribution_support)
   | FSBoolean _ | FSInteger _ -> [ supp ]
 
 (** The output type of a distribution. *)
-let output_type_of_distribution (mu : distribution) : basic_var_type =
+let rec output_type_of_distribution (mu : distribution) : basic_var_type =
   match mu with
   | BernoulliF _ | BernoulliI _ -> TBoolean
   | Uniform _ -> TInteger
+  | IndepProd (mu1, mu2) ->
+      TPair (output_type_of_distribution mu1, output_type_of_distribution mu2)
   | Id { tau; _ } -> (
       match tau.var_type with
       | TDistribution t -> t
@@ -88,15 +94,19 @@ let support_of_distribution (mu : distribution) : distribution_support =
   | BernoulliF p -> Finite (FSBoolean (Float.( > ) p 0.0, Float.( < ) p 1.0))
   | BernoulliI _ -> Finite (FSBoolean (true, true))
   | Uniform n -> Finite (FSInteger (List.init n ~f:Fn.id))
+  | IndepProd (_mu1, _mu2) -> failwith "not implemented"
   | Id { tau; _ } -> support_of_distribution_type tau.var_type
 
 (** Support of a finite distribution *)
-let support_of_finite_distribution (mu : distribution) :
+let rec support_of_finite_distribution (mu : distribution) :
     finite_distribution_support =
   match mu with
   | BernoulliF p -> FSBoolean (Float.( > ) p 0.0, Float.( < ) p 1.0)
   | BernoulliI _ -> FSBoolean (true, true)
   | Uniform n -> FSInteger (List.init n ~f:Fn.id)
+  | IndepProd (mu1, mu2) ->
+      FSPair
+        (support_of_finite_distribution mu1, support_of_finite_distribution mu2)
   | Id { tau; _ } -> (
       match tau.var_type with
       | TBasic _ -> raise (Failure "This shouldn't happen if it typechecks")

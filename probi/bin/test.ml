@@ -1,10 +1,10 @@
-open Base
+open! Base
 
 let () =
   let filename = (Sys.get_argv ()).(1) in
   let parsed_file = My_parser.Parser_utils.parse_file filename in
   let vars1, p =
-    parsed_file.p
+    parsed_file.p |> Ir.Transformations.sure_no_and
     |> Ir.Transformations.merge_and_dist parsed_file.variables_types
   in
   let vars2, q = parsed_file.q |> Ir.Transformations.merge_and_dist vars1 in

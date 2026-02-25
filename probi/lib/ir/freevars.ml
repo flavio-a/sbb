@@ -7,11 +7,12 @@ open Base.Set
 
 type var_set = Set.M(String).t
 
-let fv_distribution (mu : distribution) : var_set =
+let rec fv_distribution (mu : distribution) : var_set =
   match mu with
   | BernoulliF _ -> empty (module String)
   | BernoulliI x -> singleton (module String) x.id
   | Uniform _ -> empty (module String)
+  | IndepProd (mu1, mu2) -> union (fv_distribution mu1) (fv_distribution mu2)
   | Id x -> singleton (module String) x.id
 
 let rec fv_expr (a : typed_expr) : var_set =

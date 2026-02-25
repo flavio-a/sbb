@@ -50,7 +50,7 @@ let get_prob_of_outcome_name (ctx : Z3.context) (mu_name : identifier)
          "Can't compute the probability of a value that is not in the support")
 
 (** Computes the probability of a given outcome for a given distribution *)
-let probability_of_outcome (ctx : Z3.context) (mu : distribution)
+let rec probability_of_outcome (ctx : Z3.context) (mu : distribution)
     (v : Ir.Program_states.value) : Z3.Expr.expr =
   match (mu, v) with
   | BernoulliF p, BooleanV b ->
@@ -64,6 +64,9 @@ let probability_of_outcome (ctx : Z3.context) (mu : distribution)
         Z3.Arithmetic.mk_div ctx (z3_1f ctx)
           (mk_real_of_float ctx (Float.of_int n))
       else z3_0f ctx
+  | IndepProd (mu1, mu2), PairV (v1, v2) ->
+      Z3.Arithmetic.mk_mul ctx
+        [ probability_of_outcome ctx mu1 v1; probability_of_outcome ctx mu2 v2 ]
   | Id { id; tau; idx = _ }, v -> (
       match tau with
       | { var_type = TDistribution tau_output; qualifier = VarUniversal } ->

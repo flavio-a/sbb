@@ -42,44 +42,43 @@ let fold_first ~(init : 'a -> 'acc) ~(f : 'acc -> 'a -> 'acc) (xs : 'a list) :
     xs
   |> Option.value_exn
 
-let combine_output_types (mu_list : ('a * 'b * 'c * basic_var_type) list) :
-    var_type =
+let combine_output_types (mu_list : basic_var_type list) : var_type =
   TDistribution
-    (List.map mu_list ~f:(fun (_, _, _, tau) -> tau)
-    |> fold_first ~init:Fn.id ~f:(fun acc tau -> TPair (acc, tau)))
+    (mu_list |> fold_first ~init:Fn.id ~f:(fun acc tau -> TPair (acc, tau)))
 
-let combine_expressions (mu_list : (typed_expr * 'b * 'c * 'a) list) :
-    typed_expr =
-  List.map mu_list ~f:(fun (e, _, _, _) -> e)
-  |> fold_first ~init:Fn.id ~f:(fun acc e ->
+let combine_expressions : typed_expr list -> typed_expr =
+  fold_first ~init:Fn.id ~f:(fun acc e ->
       { expr = Binop (Comma, acc, e); tau = TPair (acc.tau, e.tau) })
 
-let combine_names (mu_list : ('a * distribution * 'b * 'c) list) : identifier =
-  List.map mu_list ~f:(fun (_, mu, _, _) -> show_distribution mu)
-  |> String.concat ~sep:"-"
+let combine_prod_distributions : distribution list -> distribution =
+  fold_first ~init:Fn.id ~f:(fun acc mu -> IndepProd (acc, mu))
 
-(* If all mus are existentially quantified, replace them with a single existential quantifier *)
-let all_existentials
-    (mu_list : (typed_expr * distribution * distr_kind * basic_var_type) list) :
-    ('a option * assertion) option =
-  if
-    not
-      (List.for_all mu_list ~f:(fun (_, _, k, _) -> equal_distr_kind Exists k))
-  then None
-  else
-    let var_type = combine_output_types mu_list in
-    let expr = combine_expressions mu_list in
-    let id = combine_names mu_list in
-    let new_dist : distribution =
-      Id { id; idx = None; tau = { var_type; qualifier = VarExistential } }
-    in
-    let assertion =
-      Exist (id, var_type, Dist (expr, new_dist) |> aoat) |> aoat
-    in
-    Some (None, assertion)
+(* Implements [x1 ~ mu1 * x2 ~ mu2] -> [(x1, x2) ~ (mu1 ⊗ mu2)] *)
+let merge_distr_star (p : assertion) : assertion =
+  match p.p with
+  | Star ps -> (
+      let e_mu_list =
+        List.map ps ~f:(fun p ->
+            match p.p with Dist (expr, mu) -> Some (expr, mu) | _ -> None)
+        |> Option.all
+      in
+      match e_mu_list with
+      | None -> p
+      | Some e_mu_list ->
+          let expr = combine_expressions (List.map ~f:fst e_mu_list) in
+          let mu = combine_prod_distributions (List.map ~f:snd e_mu_list) in
+          Dist (expr, mu) |> aoat)
+  | _ -> p
+
+let first (t, _, _, _) = t
+let second (_, t, _, _) = t
+let fourth (_, _, _, t) = t
+
+let combine_names (mu_list : distribution list) : identifier =
+  List.map mu_list ~f:show_distribution |> String.concat ~sep:"-"
 
 (* The constraint is an ∧ of all the marginals. *)
-let combine_constraints
+let make_marginals_constraints
     (mu_list : ('a * distribution * distr_kind * basic_var_type) list)
     (mu : distribution) : typed_expr =
   mu_list
@@ -99,6 +98,31 @@ let combine_constraints
            } ))
   |> snd
 
+(* If all mus are existentially quantified, replace them with a single existential quantifier *)
+let all_existentials
+    (mu_list : (typed_expr * distribution * distr_kind * basic_var_type) list) :
+    ('a option * assertion) option =
+  if
+    not
+      (List.for_all mu_list ~f:(fun (_, _, k, _) -> equal_distr_kind Exists k))
+  then None
+  else
+    let var_type = combine_output_types (List.map mu_list ~f:fourth) in
+    let expr = combine_expressions (List.map mu_list ~f:first) in
+    let id = combine_names (List.map mu_list ~f:second) in
+    let new_dist : distribution =
+      Id { id; idx = None; tau = { var_type; qualifier = VarExistential } }
+    in
+    let constr = make_marginals_constraints mu_list new_dist in
+    let assertion =
+      Exist
+        ( id,
+          var_type,
+          Star [ Pure constr |> aoat; Dist (expr, new_dist) |> aoat ] |> aoat )
+      |> aoat
+    in
+    Some (None, assertion)
+
 (* If all mus are universally or fixed quantified, adds a single universal
    quantifier with the right constraints on the marginals *)
 let all_universal_fixed (vars : variables_environment)
@@ -108,15 +132,15 @@ let all_universal_fixed (vars : variables_environment)
     (* If there is one existentially quantified variable, nothing *)
     None
   else
-    let var_type = combine_output_types mu_list in
-    let expr = combine_expressions mu_list in
-    let id = combine_names mu_list in
+    let var_type = combine_output_types (List.map ~f:fourth mu_list) in
+    let expr = combine_expressions (List.map ~f:first mu_list) in
+    let id = combine_names (List.map ~f:second mu_list) in
     (* Look for id in vars. If it finds it already, assumes that it's the right thing *)
     let already_found = List.Assoc.mem ~equal:equal_identifier vars id in
     let new_dist : distribution =
       Id { id; idx = None; tau = { var_type; qualifier = VarUniversal } }
     in
-    let constr = combine_constraints mu_list new_dist in
+    let constr = make_marginals_constraints mu_list new_dist in
     let evt : env_var_type = { var_type; qualifier = EnvVarUniversal constr } in
     let assertion = Dist (expr, new_dist) |> aoat in
     Some (Option.some_if (not already_found) (id, evt), assertion)
@@ -129,6 +153,7 @@ let merge_and_dist_toplevel (vars : variables_environment) (p : assertion) :
   match (simplify_and_star p).p with
   | And ps ->
       let exists, ps = lift_exists_above_and ps in
+      let ps = List.map ps ~f:merge_distr_star in
       let vars_e =
         List.fold exists ~init:vars ~f:(fun acc (x, var_type) ->
             (x, { var_type; qualifier = EnvVarExistential }) :: acc)
