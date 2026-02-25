@@ -2,92 +2,31 @@
 
 open Expr
 open Assertions
-open Base
-
-let aoat = assertion_of_assertion_tree
-
-let and_to_list (p : assertion) : assertion list =
-  match p.p with And ps -> ps | _ -> [ p ]
-
-let star_to_list (p : assertion) : assertion list =
-  match p.p with Star ps -> ps | _ -> [ p ]
 
 (** Simplifies *- and ∧-conjuncts: replace empty ones with [[true]], removes
     unary ones, flattens nested ones, removes |true| from conjuncts *)
-let rec simplify_and_star (p : assertion) : assertion =
-  let pure_true = Pure { expr = ValB true; tau = TBoolean } |> aoat in
-  match p.p with
-  | Pure _ | Sure _ | Dist _ | Relational _ -> p
-  | Exist (x, tau, p) -> Exist (x, tau, simplify_and_star p) |> aoat
-  | Conditioning { eta; v; p; exprs } ->
-      Conditioning { eta; v; exprs; p = simplify_and_star p } |> aoat
-  | And [] | Star [] -> pure_true
-  | And [ p ] | Star [ p ] -> simplify_and_star p
-  | And ps -> (
-      List.map ps ~f:simplify_and_star
-      |> List.concat_map ~f:and_to_list
-      |> List.filter ~f:(Fn.compose not (equal_assertion pure_true))
-      |> fun ps ->
-      match ps with [] -> pure_true | [ p ] -> p | _ -> And ps |> aoat)
-  | Star ps -> (
-      List.map ps ~f:simplify_and_star
-      |> List.concat_map ~f:star_to_list
-      |> List.filter ~f:(Fn.compose not (equal_assertion pure_true))
-      |> fun ps ->
-      match ps with [] -> pure_true | [ p ] -> p | _ -> Star ps |> aoat)
+let simplify_and_star : assertion -> assertion =
+  Transformations_utils.Basic.simplify_and_star
 
 (** Given an assertion, returns the list of assertions in the top level bunch,
     ie. in the biggest tree of *- and ∧-conjuncts *)
-let rec bunched_assertions (p : assertion) : assertion list =
-  match p.p with
-  | And ps | Star ps -> List.concat_map ~f:bunched_assertions ps
-  | Pure _ | Exist _ | Sure _ | Conditioning _ | Relational _ | Dist _ -> [ p ]
-
-let is_sure_pure (p : assertion) : bool =
-  match p.p with
-  | Pure _ | Sure _ -> true
-  | Dist _ | Relational _ | And _ | Star _ | Exist _ | Conditioning _ -> false
+let bunched_assertions : assertion -> assertion list =
+  Transformations_utils.Basic.bunched_assertions
 
 (** Uses [|.| ∧ P] <-> [|.| * P] to lift all sure (and pure) assertions in * at
     the top of a bunch. *)
-let rec sure_no_and (p : assertion) : assertion =
-  match p.p with
-  | Pure _ | Sure _ | Dist _ | Relational _ -> p
-  | Exist (x, tau, p) -> Exist (x, tau, sure_no_and p) |> aoat
-  | Conditioning { eta; v; p; exprs } ->
-      Conditioning { eta; v; exprs; p = sure_no_and p } |> aoat
-  | Star _ | And _ ->
-      let rest, sures = sure_no_and_helper p in
-      Star (rest :: sures) |> aoat
+let sure_no_and : assertion -> assertion =
+  Transformations_utils.Basic.sure_no_and
 
-(* Return p without any pure/sure in the top-level bunch, and the list of
-   removed pures. It also applies sure_no_and recursively. *)
-and sure_no_and_helper (p : assertion) : assertion * assertion list =
-  match p.p with
-  | Pure _ | Sure _ | Dist _ | Relational _ -> (p, [])
-  | Exist (x, tau, p) -> (Exist (x, tau, sure_no_and p) |> aoat, [])
-  | Conditioning { eta; v; p; exprs } ->
-      (Conditioning { eta; v; exprs; p = sure_no_and p } |> aoat, [])
-  | Star ps ->
-      let sures_top, rest = List.partition_tf ps ~f:is_sure_pure in
-      let rest', sures_inner =
-        List.map rest ~f:sure_no_and_helper |> List.unzip
-      in
-      (Star rest' |> aoat, List.concat (sures_top :: sures_inner))
-  | And ps ->
-      let sures_top, rest = List.partition_tf ps ~f:is_sure_pure in
-      let rest', sures_inner =
-        List.map rest ~f:sure_no_and_helper |> List.unzip
-      in
-      (And rest' |> aoat, List.concat (sures_top :: sures_inner))
+(** Uses [|b1 ∧ b2|] <-> [|b1| * |b2|] to split sure in smaller expressions. *)
+let split_sure : typed_expr -> assertion =
+  Transformations_utils.Basic.split_sure
 
-(* Splits an expresison b in a list of exprs that are conjoined in b. *)
-let rec split_sure_helper (b : typed_expr) : typed_expr list =
-  match b.expr with
-  | Binop (And, b1, b2) -> List.concat_map ~f:split_sure_helper [ b1; b2 ]
-  | Binop _ | Id _ | ValI _ | ValB _ | ValR _ | Unop _ | TernaryOp _
-  | MarginalsEq _ ->
-      [ b ]
-
-let split_sure (b : typed_expr) : assertion =
-  Star (List.map ~f:(fun b -> Sure b |> aoat) (split_sure_helper b)) |> aoat
+(** Transform [x1 ~ mu1 ∧ x2 ~ mu2] -> [(x1, x2) ~ mu12]. Output the new
+    assertion and the new variable [mu12], together with its qualifier (that may
+    contain additional constraints). *)
+let merge_and_dist :
+    Environment.variables_environment ->
+    assertion ->
+    Environment.variables_environment * assertion =
+  Transformations_utils.Merge_and.merge_and_dist

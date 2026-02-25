@@ -15,7 +15,7 @@ respectively).
 open Prob_space_t
 open Atoms_utils
 open Ir.Types
-open Ir.Environemnt
+open Ir.Environment
 open Ir.Distribution
 open Ir.Program_states
 open Smtencoding.Symbolic_probabilities

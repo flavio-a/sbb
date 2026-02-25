@@ -1,4 +1,9 @@
 (executable
- (public_name probi)
+ (public_name main)
  (name main)
+ (libraries base my_parser solver precise_assertions))
+
+(executable
+ (public_name test)
+ (name test)
  (libraries base my_parser solver precise_assertions))

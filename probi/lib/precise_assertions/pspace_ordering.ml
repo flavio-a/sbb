@@ -125,7 +125,7 @@ let mk_probabilities_match (ctx : Z3.context)
   Z3.Boolean.mk_and ctx combined_probs
 
 (** <= between probability spaces: checks p1 <= p2 *)
-let le (ctx : Z3.context) (vars : Ir.Environemnt.variables_environment)
+let le (ctx : Z3.context) (vars : Ir.Environment.variables_environment)
     (p1 : prob_space) (p2 : prob_space) : bool =
   let prefix = "_u_st_" in
   (* Stdlib.print_endline "Starting encoding..."; *)

@@ -3,7 +3,7 @@
 open Ast.Syntax
 open Ir.Types
 open Ir.Expr
-open Ir.Environemnt
+open Ir.Environment
 open Base
 
 let compare_expected (expected : Ir.Expr.typed_expr)

@@ -2,8 +2,8 @@
 
 open Ir.Types
 open Ir.Expr
-open Ir.Environemnt
-open! Base
+open Ir.Environment
+open Base
 
 let rec convert_basic_var_type (tau : Ast.Types.syntax_basic_type) :
     basic_var_type =

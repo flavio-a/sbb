@@ -61,8 +61,8 @@ type expr =
       [@printer
         fun fmt (mu, idx_list, mu') ->
           fprintf fmt "marginals(%s)[%s] = (%s)" (show_distribution mu)
-            (show_distribution mu')
-            (List.map idx_list ~f:Int.to_string |> String.concat ~sep:", ")]
+            (List.map idx_list ~f:Int.to_string |> String.concat ~sep:", ")
+            (show_distribution mu')]
 [@@deriving eq, show { with_path = false }]
 
 and typed_expr = { expr : expr; tau : basic_var_type }

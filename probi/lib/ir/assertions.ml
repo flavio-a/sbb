@@ -29,3 +29,4 @@ and assertion_tree =
 [@@deriving eq]
 
 let assertion_of_assertion_tree (p : assertion_tree) : assertion = { p }
+let is_dist (p : assertion) = match p.p with Dist _ -> true | _ -> false

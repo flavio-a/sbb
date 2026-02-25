@@ -1,7 +1,8 @@
 # Current timeline
 - [ ] best-effort ∧-elimination
   - [x] transform `|.| ∧ P` -> `|.| * P`
-  - [ ] transform `x1 ~ mu1 ∧ x2 ~ mu2` -> `(x1, x2) ~ mu12` with the right constraints on `mu12`
+  - [x] transform `x1 ~ mu1 ∧ x2 ~ mu2` -> `(x1, x2) ~ mu12` with the right constraints on `mu12`
+    - with a caveat, same distributions produce the same joined distribution (this is an approximation, should put some quantifiers around)
   - [ ] top-level ∧ on the rhs becomes two goals (rule)
 - [ ] evars
 - [ ] frame inference
@@ -26,3 +27,5 @@
   - more primitive distributions
   - define the language
   - typechecking
+
+- remove constraints from universal quantifiers and encode them as pure facts in the premise (?)

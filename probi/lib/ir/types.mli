@@ -1,8 +1,4 @@
-type identifier = string
-
-val equal_identifier : identifier -> identifier -> bool
-val pp_identifier : Format.formatter -> identifier -> unit
-val show_identifier : identifier -> string
+type identifier = string [@@deriving eq, show]
 
 type basic_var_type =
   | TBoolean
@@ -10,16 +6,10 @@ type basic_var_type =
   | TInteger
   | TReal
   | TPair of basic_var_type * basic_var_type
-
-val equal_basic_var_type : basic_var_type -> basic_var_type -> bool
-val pp_basic_var_type : Format.formatter -> basic_var_type -> unit
-val show_basic_var_type : basic_var_type -> string
+[@@deriving eq, show]
 
 type var_type = TBasic of basic_var_type | TDistribution of basic_var_type
-
-val equal_var_type : var_type -> var_type -> bool
-val pp_var_type : Format.formatter -> var_type -> unit
-val show_var_type : var_type -> string
+[@@deriving eq, show]
 
 (** Qualifier for variables
 
@@ -32,28 +22,17 @@ type var_qualifier =
   | VarExistential
   | VarConditioning
   | VarSelfConstraint
-
-val equal_var_qualifier : var_qualifier -> var_qualifier -> bool
-val pp_var_qualifier : Format.formatter -> var_qualifier -> unit
-val show_var_qualifier : var_qualifier -> string
+[@@deriving eq, show]
 
 type annotated_var_type = { var_type : var_type; qualifier : var_qualifier }
-
-val equal_annotated_var_type : annotated_var_type -> annotated_var_type -> bool
-val pp_annotated_var_type : Format.formatter -> annotated_var_type -> unit
-val show_annotated_var_type : annotated_var_type -> string
+[@@deriving eq, show]
 
 type annotated_identifier = {
   id : identifier;
   idx : int option;
   tau : annotated_var_type;
 }
-
-val equal_annotated_identifier :
-  annotated_identifier -> annotated_identifier -> bool
-
-val pp_annotated_identifier : Format.formatter -> annotated_identifier -> unit
-val show_annotated_identifier : annotated_identifier -> string
+[@@deriving eq, show]
 
 type 'a definitions = (identifier, 'a) Base.List.Assoc.t
 

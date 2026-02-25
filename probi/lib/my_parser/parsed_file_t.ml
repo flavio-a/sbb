@@ -8,7 +8,7 @@ type parsed_file_ast = {
 }
 
 type parsed_file_ir = {
-  variables_types : Ir.Environemnt.variables_environment;
+  variables_types : Ir.Environment.variables_environment;
   p : Ir.Assertions.assertion;
   q : Ir.Assertions.assertion;
 }

@@ -1,7 +1,7 @@
 (* Description and utilities of SMT-solver states. *)
 
 open Ir.Types
-open Ir.Environemnt
+open Ir.Environment
 open Ir.Distribution
 open Encode_expr
 open Program_states

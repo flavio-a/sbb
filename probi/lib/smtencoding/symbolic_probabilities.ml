@@ -120,7 +120,7 @@ let encode_marginals_eq (ctx : Z3.context) (mu : distribution)
       let probs_sum =
         cartesian_product
         |> List.map ~f:(pack_values tau_out)
-        |> List.map ~f:(fun v -> Option.value_exn ~message:"shouldn't happen" v)
+        |> List.map ~f:(fun v -> Option.value_exn v ~message:"shouldn't happen")
         |> List.map ~f:(probability_of_outcome ctx mu)
         |> Z3.Arithmetic.mk_add ctx
       in

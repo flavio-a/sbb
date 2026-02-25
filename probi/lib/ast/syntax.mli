@@ -1,5 +1,3 @@
-open Base
-
 type identifier = string [@@deriving eq, show]
 (** Identifiers *)
 

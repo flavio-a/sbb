@@ -5,7 +5,7 @@ module ATypes = Ast.Types
 module APrinter = Ast.Printer
 open Ir.Types
 open Ir.Expr
-open Ir.Environemnt
+open Ir.Environment
 open Ir.Distribution
 open Ir.Assertions
 open Ir.Transformations
