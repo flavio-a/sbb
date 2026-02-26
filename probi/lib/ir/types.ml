@@ -63,7 +63,7 @@ let get_identifier_idx : int option -> int = Option.value ~default:1
 let is_universal_variable (v : annotated_var_type) : bool =
   match v.qualifier with VarUniversal -> true | _ -> false
 
-let rec pair_to_list_types (tau : basic_var_type) : basic_var_type list =
+let rec flatten_pair_types (tau : basic_var_type) : basic_var_type list =
   match tau with
   | TBoolean | TIntegerBounded _ | TInteger | TReal -> [ tau ]
-  | TPair (tau1, tau2) -> pair_to_list_types tau1 @ pair_to_list_types tau2
+  | TPair (tau1, tau2) -> flatten_pair_types tau1 @ flatten_pair_types tau2

@@ -167,6 +167,39 @@ let check_same_type ?(disallowed_qualifiers : var_qualifier list = [])
       errorf "Trying to %s sub-expressions of type %s" op_str
         (show_basic_var_type a1.tau)
 
+(** Check that one distribution is correctly defined given some variable
+    typings, and convert it to IR. *)
+let convert_distribution ?(_disallowed_qualifiers : var_qualifier list = [])
+    (var_types : variables_environment) (mu : ASyntax.distribution) :
+    distribution Or_error.t =
+  match mu with
+  | BernoulliF p ->
+      if Float.between ~low:0.0 ~high:1.0 p then return (BernoulliF p)
+      else
+        errorf "The probability of %s should be between 0 and 1"
+          (ASyntax.show_distribution mu)
+  | BernoulliI i ->
+      annotate_identifier var_types [ VarProgram ] None i >>= fun (i, _) ->
+      if equal_var_type (TBasic TReal) i.tau.var_type then return (BernoulliI i)
+      else
+        errorf "Variable %s in %s should be a real variable" i.id
+          (ASyntax.show_distribution mu)
+  | Uniform n -> return (Uniform n)
+  | Id i -> (
+      match List.Assoc.find ~equal:equal_identifier var_types i with
+      | Some tau -> (
+          let tau' = env_to_var_type tau in
+          match tau' with
+          | { var_type = TDistribution _; qualifier = VarUniversal }
+          | { var_type = TDistribution _; qualifier = VarExistential } ->
+              return (Id { id = i; tau = tau'; idx = None })
+          | { var_type = TDistribution _; qualifier } ->
+              errorf "A variable distribution can't have qualifier %s"
+                (show_var_qualifier qualifier)
+          | { var_type = TBasic _; _ } ->
+              errorf "Variable %s does not define a distribution" i)
+      | None -> errorf "Variable %s is not defined" i)
+
 (** Check that a boolean expression is correctly defined given some variable
     typings, and convert it to IR. *)
 let convert_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
@@ -208,8 +241,39 @@ let convert_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
         | GreaterThan -> check_comparison a1 a2 >>| repack GreaterThan)
     | BAnd (b1, b2) -> check_bools "and" b1 b2 >>| repack And
     | BOr (b1, b2) -> check_bools "or" b1 b2 >>| repack Or
+    | BMarginalsEq (mu, idx_list, mu') ->
+        convert_distribution var_types mu >>= fun mu ->
+        convert_distribution var_types mu' >>= fun mu' ->
+        let mu_types = output_type_of_distribution mu |> flatten_pair_types in
+        let mu'_types = output_type_of_distribution mu' |> flatten_pair_types in
+        let check_one_type tau idx =
+          List.nth mu_types idx
+          |> Or_error.of_option
+               ~error:
+                 (Error.createf
+                    "Distribution %s doesn't have output type with index %d"
+                    (show_distribution mu) idx)
+          >>= fun tau_mu ->
+          Result.ok_if_true
+            (equal_basic_var_type tau tau_mu)
+            ~error:
+              (Error.createf
+                 "Output types don't match in marginals equality: %s[%d] != %s"
+                 (show_distribution mu) idx (show_distribution mu'))
+        in
+        (match List.map2 mu'_types idx_list ~f:check_one_type with
+          | List.Or_unequal_lengths.Ok taus ->
+              taus |> Or_error.combine_errors_unit
+          | List.Or_unequal_lengths.Unequal_lengths ->
+              errorf
+                "List of indices must be the same length as the number of \
+                 output types of rhs: %s"
+                (Ast.Syntax.show_bexpr b))
+        >>| fun () -> { expr = MarginalsEq (mu, idx_list, mu'); tau = TBoolean }
   in
   go
+
+(* marginals(mu0-mu1)[0] = (mu0) *)
 
 (** Check that an indexed boolean expression is correctly defined given some
     variable typings, and convert it to IR.. *)
@@ -255,36 +319,3 @@ let convert_indexed_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
     | BOr (b1, b2) -> check_bools "or" b1 b2 >>| repack Or
   in
   go
-
-(** Check that one distribution is correctly defined given some variable
-    typings, and convert it to IR. *)
-let convert_distribution ?(_disallowed_qualifiers : var_qualifier list = [])
-    (var_types : variables_environment) (mu : ASyntax.distribution) :
-    distribution Or_error.t =
-  match mu with
-  | BernoulliF p ->
-      if Float.between ~low:0.0 ~high:1.0 p then return (BernoulliF p)
-      else
-        errorf "The probability of %s should be between 0 and 1"
-          (ASyntax.show_distribution mu)
-  | BernoulliI i ->
-      annotate_identifier var_types [ VarProgram ] None i >>= fun (i, _) ->
-      if equal_var_type (TBasic TReal) i.tau.var_type then return (BernoulliI i)
-      else
-        errorf "Variable %s in %s should be a real variable" i.id
-          (ASyntax.show_distribution mu)
-  | Uniform n -> return (Uniform n)
-  | Id i -> (
-      match List.Assoc.find ~equal:equal_identifier var_types i with
-      | Some tau -> (
-          let tau' = env_to_var_type tau in
-          match tau' with
-          | { var_type = TDistribution _; qualifier = VarUniversal }
-          | { var_type = TDistribution _; qualifier = VarExistential } ->
-              return (Id { id = i; tau = tau'; idx = None })
-          | { var_type = TDistribution _; qualifier } ->
-              errorf "A variable distribution can't have qualifier %s"
-                (show_var_qualifier qualifier)
-          | { var_type = TBasic _; _ } ->
-              errorf "Variable %s does not define a distribution" i)
-      | None -> errorf "Variable %s is not defined" i)

@@ -21,7 +21,7 @@ type env_var_qualifier =
 [@@deriving eq, show { with_path = false }]
 
 and env_var_type = { var_type : var_type; qualifier : env_var_qualifier }
-[@@deriving eq, show]
+[@@deriving eq, show { with_path = false }]
 
 type variables_environment = env_var_type definitions
 

@@ -29,20 +29,21 @@ type aexpr_comp_op =
   | GreaterThan
 [@@deriving eq, show]
 
-(** Boolean expressions *)
-type bexpr =
-  | BTrue
-  | Comparison of aexpr_comp_op * aexpr * aexpr
-  | BAnd of bexpr * bexpr
-  | BOr of bexpr * bexpr
-[@@deriving eq, show]
-
 (** Distributions *)
 type distribution =
   | BernoulliF of float
   | BernoulliI of identifier
   | Uniform of int
   | Id of identifier
+[@@deriving eq, show]
+
+(** Boolean expressions *)
+type bexpr =
+  | BTrue
+  | Comparison of aexpr_comp_op * aexpr * aexpr
+  | BAnd of bexpr * bexpr
+  | BOr of bexpr * bexpr
+  | BMarginalsEq of distribution * int list * distribution
 [@@deriving eq, show]
 
 type syntax_basic_type =

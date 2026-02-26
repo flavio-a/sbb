@@ -53,6 +53,14 @@ type aexpr_comp_op =
   | GreaterThan [@printer fun fmt () -> fprintf fmt ">"]
 [@@deriving eq, show { with_path = false }]
 
+(* Distributions *)
+type distribution =
+  | BernoulliF of float [@printer fun fmt p -> fprintf fmt "Ber(%.2f)" p]
+  | BernoulliI of identifier [@printer fun fmt x -> fprintf fmt "Ber(%s)" x]
+  | Uniform of int [@printer fun fmt n -> fprintf fmt "U(%n)" n]
+  | Id of identifier [@printer fun fmt d -> fprintf fmt "%s" d]
+[@@deriving eq, show { with_path = false }]
+
 (* Boolean expressions *)
 type bexpr =
   | BTrue [@printer fun fmt () -> fprintf fmt "True"]
@@ -69,14 +77,12 @@ type bexpr =
       [@printer
         fun fmt (b1, b2) ->
           fprintf fmt "%s ∨ %s" (show_bexpr b1) (show_bexpr b2)]
-[@@deriving eq, show { with_path = false }]
-
-(* Distributions *)
-type distribution =
-  | BernoulliF of float [@printer fun fmt p -> fprintf fmt "Ber(%.2f)" p]
-  | BernoulliI of identifier [@printer fun fmt x -> fprintf fmt "Ber(%s)" x]
-  | Uniform of int [@printer fun fmt n -> fprintf fmt "U(%n)" n]
-  | Id of identifier [@printer fun fmt d -> fprintf fmt "%s" d]
+  | BMarginalsEq of distribution * int list * distribution
+      [@printer
+        fun fmt (mu, idx_list, mu') ->
+          fprintf fmt "marginals(%s)[%s] = (%s)" (show_distribution mu)
+            (List.map idx_list ~f:Int.to_string |> String.concat ~sep:", ")
+            (show_distribution mu')]
 [@@deriving eq, show { with_path = false }]
 
 type syntax_basic_type =

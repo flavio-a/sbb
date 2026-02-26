@@ -88,7 +88,7 @@ let make_marginals_constraints
   |> List.fold
        ~init:(0, { tau = TBoolean; expr = ValB true })
        ~f:(fun (idx, constrs) (_, mu_local, _, tau_out_local) ->
-         let idxs_len = List.length (pair_to_list_types tau_out_local) in
+         let idxs_len = List.length (flatten_pair_types tau_out_local) in
          let idxs = List.init idxs_len ~f:(( + ) idx) in
          let expr = MarginalsEq (mu, idxs, mu_local) in
          ( idx + idxs_len,
@@ -188,7 +188,7 @@ let rec merge_and_dist (vars : variables_environment) (p : assertion) :
       match merge_and_dist_toplevel vars' (And ps' |> aoat) with
       | None -> (vars', And ps' |> aoat)
       | Some (None, p'') -> (vars', p'')
-      | Some (Some new_mu, p'') -> (new_mu :: vars', p''))
+      | Some (Some new_mu, p'') -> (vars' @ [ new_mu ], p''))
   | Star ps ->
       let vars', ps' = List.fold_map ps ~init:vars ~f:merge_and_dist in
       (vars', Star ps' |> aoat)

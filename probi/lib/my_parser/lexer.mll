@@ -48,6 +48,7 @@ rule next_token = parse
   | "false"                               { FALSE }
   | "fst"                                 { FST }
   | "snd"                                 { SND }
+  | "marginals"                           { MARGINALS }
 
   | "Ber"                                 { BERNOULLI }
   | "U"                                   { UNIFORM }

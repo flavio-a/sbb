@@ -30,6 +30,7 @@
 
 %token TRUE FALSE
 %token FST SND
+%token MARGINALS
 %token BERNOULLI "Ber"
 %token UNIFORM "U"
 
@@ -108,6 +109,16 @@ aexpr:
   | a1 = aexpr QUESTIONMARK a2 = aexpr COLON a3 = aexpr
     { Syntax.TernaryOp (a1, a2, a3) }
 
+%public distribution:
+  | "Ber" "(" p = FLOAT ")"
+    { Syntax.BernoulliF p }
+  | "Ber" "(" x = identifier ")"
+    { Syntax.BernoulliI x }
+  | "U" "(" n = INT ")"
+    { Syntax.Uniform n }
+  | id = identifier
+    { Syntax.Id id }
+
 bexpr:
   | TRUE
     { Syntax.BTrue }
@@ -129,16 +140,8 @@ bexpr:
     { Syntax.BAnd ($1, $3) }
   | bexpr OR bexpr
     { Syntax.BOr ($1, $3) }
-
-%public distribution:
-  | "Ber" "(" p = FLOAT ")"
-    { Syntax.BernoulliF p }
-  | "Ber" "(" x = identifier ")"
-    { Syntax.BernoulliI x }
-  | "U" "(" n = INT ")"
-    { Syntax.Uniform n }
-  | id = identifier
-    { Syntax.Id id }
+  | MARGINALS "(" mu = distribution ")" "[" idx = INT "]" EQUAL mu2 = distribution
+    { Syntax.BMarginalsEq (mu, [idx], mu2) }
 
 %public syntax_type_base:
   | BOOL_T
