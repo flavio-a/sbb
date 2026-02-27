@@ -1,6 +1,11 @@
 (executable
  (public_name main)
  (name main)
+ (libraries base my_parser solver z3))
+
+(executable
+ (public_name solve_precise)
+ (name solve_precise)
  (libraries base my_parser solver precise_assertions))
 
 (executable

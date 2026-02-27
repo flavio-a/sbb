@@ -1,3 +1,5 @@
+open Solver
+open Solver.State_t
 open Base
 
 let () =
@@ -7,35 +9,24 @@ let () =
     (Ir.Printer.string_of_assertion parsed_file.p)
     (Ir.Printer.string_of_assertion parsed_file.q)
   |> Stdlib.print_endline;
-  let p_precise_error =
-    Precise_assertions.Make_precise_assertion.precise_assertion_of_assertion
-      parsed_file.p
+  let vars1, p' =
+    parsed_file.p |> Ir.Transformations.sure_no_and
+    |> Ir.Transformations.merge_and_dist parsed_file.variables_types
   in
-  let q_precise_error =
-    Precise_assertions.Make_precise_assertion.precise_assertion_of_assertion
-      parsed_file.q
+  let goal = { lambda = []; gamma = []; p = p'; q = parsed_file.q } in
+  let ctx = Z3.mk_context [] in
+  let get_result = Solve_goal_precise.solve_goal_precise ctx vars1 in
+  let goals = Normalizing_steps.apply_normalizing_steps goal in
+  let results =
+    goals
+    |> List.map ~f:(fun g -> (g, get_result g))
+    |> List.filter ~f:(fun (_, r) ->
+        not (equal_option equal_bool (Some true) r))
   in
-  match (p_precise_error, q_precise_error) with
-  | Error e, _ ->
-      e
-      |> Error.tag ~tag:"P is not precise"
-      |> Error.to_string_hum |> Stdlib.print_endline
-  | Ok _, Error e ->
-      e
-      |> Error.tag ~tag:"Q is not precise"
-      |> Error.to_string_hum |> Stdlib.print_endline
-  | Ok p_precise, Ok q_precise ->
-      let ctx = Z3.mk_context [] in
-      let p_pspace =
-        Precise_assertions.Prob_space.probspace_of_precise_assertion ctx
-          parsed_file.variables_types p_precise
-      in
-      let q_pspace =
-        Precise_assertions.Prob_space.probspace_of_precise_assertion ctx
-          parsed_file.variables_types q_precise
-      in
-      let result =
-        Precise_assertions.Pspace_ordering.le ctx parsed_file.variables_types
-          q_pspace p_pspace
-      in
-      Printf.sprintf "%b" result |> Stdlib.print_endline
+  if List.is_empty results then Stdlib.print_endline "true"
+  else
+    List.iter results ~f:(fun (g, r) ->
+        (match r with
+          | None -> Printf.sprintf "Goal not precise: %s" (show_goal g)
+          | Some _ -> Printf.sprintf "Goal false: %s" (show_goal g))
+        |> Stdlib.print_endline)

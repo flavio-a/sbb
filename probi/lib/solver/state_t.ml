@@ -11,7 +11,7 @@ type quantified_identifier =
   | QIUniversal of identifier * var_type
   | QIExistential of identifier * var_type
   | QIConditioning of identifier * distribution
-[@@deriving eq]
+[@@deriving eq, show { with_path = false }]
 
 type goal = {
   lambda : quantified_identifier list;
@@ -19,7 +19,7 @@ type goal = {
   p : assertion;
   q : assertion;
 }
-[@@deriving eq]
+[@@deriving eq, show { with_path = false }]
 (** A single goal Λ ▹ Γ; P ⊢ Q is interpreted as Γ * P ⊢ Q, where Γ is a list of
     pure and sure expressions, *-conjoined. Λ is a list of variables, with
     associated quantifier/constraints. *)

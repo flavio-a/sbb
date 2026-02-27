@@ -18,7 +18,7 @@ let string_of_expr (a : typed_expr) : string =
         Printf.sprintf "(%s %s %s)" (go a1) (show_expr_bin_op op) (go a2)
     | TernaryOp (ag, a1, a2) ->
         Printf.sprintf "%s ? %s : %s" (go ag) (go a1) (go a2)
-    | MarginalsEq _ -> show_expr a.expr
+    | MarginalsEq _ | ProbOf _ -> show_expr a.expr
   in
   go a
 

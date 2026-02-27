@@ -3,10 +3,11 @@
   - [x] transform `|.| ∧ P` -> `|.| * P`
   - [x] transform `x1 ~ mu1 ∧ x2 ~ mu2` -> `(x1, x2) ~ mu12` with the right constraints on `mu12`
     - with a caveat, same distributions produce the same joined distribution (this is an approximation, should put some quantifiers around)
-  - [ ] top-level ∧ on the rhs becomes two goals (rule)
+  - [x] top-level ∧ on the rhs becomes two goals (rule)
 - [ ] some rules to actually do stuff
   - [x] top-level ∧ on the rhs becomes two goals (rule)
   - [ ] split *-conjuncts on (program) variables
+  - [ ] TODO encode `eta(v) != 0` => `P(v) |- Q(v)` (al momento lo dimostra per tutti i `v` e basta)
 - [ ] evars
 - [ ] frame inference
 

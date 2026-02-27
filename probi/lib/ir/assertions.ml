@@ -26,7 +26,7 @@ and assertion_tree =
   | Star of assertion list
   | Exist of string * var_type * assertion
   | Conditioning of decorated_conditioning
-[@@deriving eq]
+[@@deriving eq, show { with_path = false }]
 
 let assertion_of_assertion_tree (p : assertion_tree) : assertion = { p }
 let aoat = assertion_of_assertion_tree

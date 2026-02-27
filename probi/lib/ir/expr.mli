@@ -32,6 +32,7 @@ type expr =
   | TernaryOp of typed_expr * typed_expr * typed_expr
   | MarginalsEq of
       Distribution.distribution * int list * Distribution.distribution
+  | ProbOf of Distribution.distribution * Program_states.value
 [@@deriving eq, show]
 
 and typed_expr = { expr : expr; tau : Types.basic_var_type }

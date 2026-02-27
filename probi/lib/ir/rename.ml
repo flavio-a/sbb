@@ -68,6 +68,11 @@ let rename_var_expr (oldx : identifier) (newx : annotated_identifier) :
                 rename_var_distribution oldx newx mu' );
           tau = a.tau;
         }
+    | ProbOf (mu, va) ->
+        {
+          expr = ProbOf (rename_var_distribution oldx newx mu, va);
+          tau = a.tau;
+        }
   in
   go
 
@@ -121,6 +126,9 @@ let rec replace_var_expr (x : annotated_identifier) (v : value) (a : typed_expr)
       let%bind mu = replace_var_distribution x v mu in
       let%bind mu' = replace_var_distribution x v mu' in
       return (MarginalsEq (mu, idx_list, mu') |> warp_a_type)
+  | ProbOf (mu, va) ->
+      let%bind mu = replace_var_distribution x v mu in
+      return (ProbOf (mu, va) |> warp_a_type)
 
 (** Renaming of variables *)
 let rec rename_variable (oldx : identifier) (newx : annotated_identifier)

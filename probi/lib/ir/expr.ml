@@ -4,6 +4,7 @@
     information. *)
 
 open Types
+open Program_states
 open Distribution
 open Base
 
@@ -63,6 +64,10 @@ type expr =
           fprintf fmt "marginals(%s)[%s] = (%s)" (show_distribution mu)
             (List.map idx_list ~f:Int.to_string |> String.concat ~sep:", ")
             (show_distribution mu')]
+  | ProbOf of distribution * value
+      [@printer
+        fun fmt (mu, v) ->
+          fprintf fmt "%s(%s)" (show_distribution mu) (show_value v)]
 [@@deriving eq, show { with_path = false }]
 
 and typed_expr = { expr : expr; tau : basic_var_type }

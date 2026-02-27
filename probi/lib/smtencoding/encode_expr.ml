@@ -80,6 +80,8 @@ let encode_typed_expr (ctx : Z3.context) (accessors : accessors_association) =
         (Z3.Boolean.mk_ite ctx eg e1 e2, t1)
     | MarginalsEq (mu, idx_list, mu') ->
         (encode_marginals_eq ctx mu idx_list mu', bool_sort)
+    | ProbOf (mu, v) ->
+        (probability_of_outcome ctx mu v, Z3.Arithmetic.Real.mk_sort ctx)
   in
   go
 

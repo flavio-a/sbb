@@ -37,7 +37,6 @@ let convert_env_var_type
               idx = None;
             }
           in
-
           EnvVarUniversal
             (Binop
                ( And,

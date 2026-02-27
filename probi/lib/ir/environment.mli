@@ -3,17 +3,16 @@
     The main difference is that a universally quantified variable in the
     environment carries around a constraint, expressed as a (boolean) expr. *)
 
-(** Qualifier for variables in the environment. Similar to [Expr.var_qualifier]:
-    - VarUniversal describes universally quantified variables. The expr
-      constrains the universe of the variable
-    - VarSelfConstraint is used to reference a variable inside its own universal
-      constraint *)
+(** Qualifier for variables in the environment. Similar to
+    {!Ir.Expr.var_qualifier} *)
 type env_var_qualifier =
   | EnvVarProgram
   | EnvVarUniversal of Expr.typed_expr
+      (** Universally quantified variables. The [typed_expr] constrains the
+          universe of the variable *)
   | EnvVarExistential
   | EnvVarConditioning
-  | EnvVarSelfConstraint
+  | EnvVarSelfConstraint  (** A variable inside its own universal constraint *)
 [@@deriving eq, show]
 
 and env_var_type = { var_type : Types.var_type; qualifier : env_var_qualifier }

@@ -24,3 +24,4 @@ let rec fv_expr (a : typed_expr) : var_set =
   | TernaryOp (ag, a1, a2) ->
       union (union (fv_expr ag) (fv_expr a1)) (fv_expr a2)
   | MarginalsEq (mu, _, mu') -> union (fv_distribution mu) (fv_distribution mu')
+  | ProbOf (mu, _) -> fv_distribution mu

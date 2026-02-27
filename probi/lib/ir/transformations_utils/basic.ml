@@ -85,6 +85,4 @@ and sure_no_and_helper (p : assertion) : assertion * assertion list =
 let rec split_sure (b : typed_expr) : typed_expr list =
   match b.expr with
   | Binop (And, b1, b2) -> List.concat_map ~f:split_sure [ b1; b2 ]
-  | Binop _ | Id _ | ValI _ | ValB _ | ValR _ | Unop _ | TernaryOp _
-  | MarginalsEq _ ->
-      [ b ]
+  | _ -> [ b ]
