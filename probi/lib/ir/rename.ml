@@ -95,6 +95,13 @@ let rec replace_var_expr (x : annotated_identifier) (v : value) (a : typed_expr)
             match (tau_y, v) with
             | TBoolean, BooleanV _ | TInteger, IntegerV _ | TReal, RealV _ ->
                 return (typed_expr_of_value v)
+            | TIntegerBounded max, IntegerV n ->
+                if Int.between ~low:0 ~high:(max - 1) n then
+                  return (typed_expr_of_value v)
+                else
+                  Or_error.errorf
+                    "Error in replacement: %d is out of bounds for type %s" n
+                    (show_basic_var_type tau_y)
             | _ -> Or_error.error_string "Type mismatch in replacement")
       else return a
   | ValI _ | ValB _ | ValR _ -> return a

@@ -57,7 +57,7 @@ let rec flatten_finite_distribution_support (supp : finite_distribution_support)
 let rec output_type_of_distribution (mu : distribution) : basic_var_type =
   match mu with
   | BernoulliF _ | BernoulliI _ -> TBoolean
-  | Uniform _ -> TInteger
+  | Uniform n -> TIntegerBounded n
   | IndepProd (mu1, mu2) ->
       TPair (output_type_of_distribution mu1, output_type_of_distribution mu2)
   | Id { tau; _ } -> (
@@ -84,8 +84,8 @@ let rec support_of_finite_distribution_type (tau : basic_var_type) :
   | TInteger | TReal ->
       Or_error.error_string "Distribution doesn't have (known) finite support"
   | TPair (tau1, tau2) ->
-      support_of_finite_distribution_type tau1 >>= fun supp1 ->
-      support_of_finite_distribution_type tau2 >>= fun supp2 ->
+      let%bind supp1 = support_of_finite_distribution_type tau1 in
+      let%bind supp2 = support_of_finite_distribution_type tau2 in
       return (FSPair (supp1, supp2))
 
 (** Support of a distribution *)
@@ -99,19 +99,19 @@ let support_of_distribution (mu : distribution) : distribution_support =
 
 (** Support of a finite distribution *)
 let rec support_of_finite_distribution (mu : distribution) :
-    finite_distribution_support =
+    finite_distribution_support Or_error.t =
   match mu with
-  | BernoulliF p -> FSBoolean (Float.( > ) p 0.0, Float.( < ) p 1.0)
-  | BernoulliI _ -> FSBoolean (true, true)
-  | Uniform n -> FSInteger (List.init n ~f:Fn.id)
+  | BernoulliF p -> return (FSBoolean (Float.( > ) p 0.0, Float.( < ) p 1.0))
+  | BernoulliI _ -> return (FSBoolean (true, true))
+  | Uniform n -> return (FSInteger (List.init n ~f:Fn.id))
   | IndepProd (mu1, mu2) ->
-      FSPair
-        (support_of_finite_distribution mu1, support_of_finite_distribution mu2)
+      let%bind supp1 = support_of_finite_distribution mu1 in
+      let%bind supp2 = support_of_finite_distribution mu2 in
+      return (FSPair (supp1, supp2))
   | Id { tau; _ } -> (
       match tau.var_type with
       | TBasic _ -> raise (Failure "This shouldn't happen if it typechecks")
-      | TDistribution t ->
-          support_of_finite_distribution_type t |> Or_error.ok_exn)
+      | TDistribution t -> support_of_finite_distribution_type t)
 
 (** Compute the size of a finite support. It is guaranteed that `size_support
     supp == List.length (all_support supp)` *)
@@ -141,3 +141,6 @@ let rec all_support (supp : finite_distribution_support) :
 let nth_support (supp : finite_distribution_support) :
     int -> Program_states.value =
   List.nth_exn (all_support supp)
+
+let is_finite_support (mu : distribution) : bool =
+  support_of_finite_distribution mu |> Or_error.is_ok

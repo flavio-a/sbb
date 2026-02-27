@@ -37,7 +37,6 @@ let pack_values (tau_out : basic_var_type) (vals : value list) : value option =
         match vals with
         | [] -> None
         | v :: vals' ->
-            Option.some_if (equal_basic_var_type tau_out (get_type v)) (v, vals')
-        )
+            Option.some_if (is_same_type tau_out (get_type v)) (v, vals'))
   in
   helper tau_out vals >>| fst

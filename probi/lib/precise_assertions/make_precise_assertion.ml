@@ -2,6 +2,7 @@
 
 open Prob_space_t
 open Ir.Types
+open Ir.Distribution
 open Ir.Assertions
 open Base
 open Base.Or_error
@@ -12,8 +13,11 @@ let rec precise_assertion_of_assertion (p : assertion) :
   match p.p with
   | Pure b -> { ps = [ PrecisePure b ]; conds = [] } |> return
   | Dist (ai, mu) ->
-      (* TODO check if mu is (known) finite support *)
-      { ps = [ PreciseDist (ai, mu) ]; conds = [] } |> return
+      if is_finite_support mu then
+        { ps = [ PreciseDist (ai, mu) ]; conds = [] } |> return
+      else
+        errorf "Distribution %s doesn't have (known) finite support"
+          (show_distribution mu)
   | Sure b -> { ps = [ PreciseSure b ]; conds = [] } |> return
   | Star ps ->
       let%map pps =
@@ -25,7 +29,7 @@ let rec precise_assertion_of_assertion (p : assertion) :
         conds = List.concat_map pps ~f:(fun pp -> pp.conds);
       }
   | Conditioning { eta; v; p; exprs } ->
-      if Ir.Distribution.is_distribution_id eta || List.is_empty exprs then
+      if (not (is_finite_support eta)) || List.is_empty exprs then
         error_string "Imprecise conditioning"
       else
         let%map pp = precise_assertion_of_assertion p in

@@ -92,6 +92,7 @@ let encode_marginals_eq (ctx : Z3.context) (mu : distribution)
   let tau_out = output_type_of_distribution mu in
   let mu_support_flat =
     support_of_finite_distribution mu
+    |> Or_error.ok_exn
     (* Flat list of output type of mu *)
     |> flatten_finite_distribution_support
     (* Remove indices in idx_list *)
@@ -100,7 +101,7 @@ let encode_marginals_eq (ctx : Z3.context) (mu : distribution)
         else Some (all_support supp))
   in
   (* For every value in the support of mu', add a constraint *)
-  all_support (support_of_finite_distribution mu')
+  all_support (support_of_finite_distribution mu' |> Or_error.ok_exn)
   |> List.map ~f:(fun v ->
       let prob_mu' = probability_of_outcome ctx mu' v in
       let v_flat = flatten_values v in

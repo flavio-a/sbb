@@ -62,7 +62,7 @@ let convert_binop (op : ASyntax.aexpr_bin_op) : expr_bin_op =
 
 let are_same_type (t1 : basic_var_type) (t2 : basic_var_type) : unit Or_error.t
     =
-  if not (equal_basic_var_type t1 t2) then
+  if not (is_same_type t1 t2) then
     errorf "Sub-expressions have different types (%s and %s)"
       (show_basic_var_type t1) (show_basic_var_type t2)
   else return ()
@@ -83,30 +83,30 @@ let get_unop_result_type (op : expr_un_op) (t : basic_var_type) :
     the result *)
 let get_binop_result_type (op : expr_bin_op) (t1 : basic_var_type)
     (t2 : basic_var_type) : basic_var_type Or_error.t =
-  let check_binop (allowed_types : basic_var_type list) (op : string)
+  let check_binop (allowed_types : basic_var_type list option) (op : string)
       (t1 : basic_var_type) (t2 : basic_var_type) =
     let%bind _ = are_same_type t1 t2 in
-    if List.mem ~equal:equal_basic_var_type allowed_types t1 then return t1
-    else
-      errorf "Trying to %s sub-expressions of type %s" op
-        (show_basic_var_type t1)
+    match allowed_types with
+    | None -> return t1
+    | Some a_types ->
+        if List.mem ~equal:is_same_type a_types t1 then return t1
+        else
+          errorf "Trying to %s sub-expressions of type %s" op
+            (show_basic_var_type t1)
   in
   match op with
-  | Plus -> check_binop [ TInteger; TReal ] "sum" t1 t2
-  | Minus -> check_binop [ TInteger; TReal ] "subtract" t1 t2
-  | Times -> check_binop [ TInteger; TReal ] "multiply" t1 t2
-  | Mod -> check_binop [ TInteger ] "modulus" t1 t2
-  | Xor -> check_binop [ TBoolean ] "xor" t1 t2
-  | Or -> check_binop [ TBoolean ] "or" t1 t2
-  | And -> check_binop [ TBoolean ] "and" t1 t2
-  | Equal ->
-      check_binop [ TInteger; TReal; TBoolean ] "equality" t1 t2
-      >>| Fn.const TBoolean
-  | NotEqual ->
-      check_binop [ TInteger; TReal; TBoolean ] "inequality" t1 t2
-      >>| Fn.const TBoolean
+  | Plus -> check_binop (Some [ TInteger; TReal ]) "sum" t1 t2
+  | Minus -> check_binop (Some [ TInteger; TReal ]) "subtract" t1 t2
+  | Times -> check_binop (Some [ TInteger; TReal ]) "multiply" t1 t2
+  | Mod -> check_binop (Some [ TInteger ]) "modulus" t1 t2
+  | Xor -> check_binop (Some [ TBoolean ]) "xor" t1 t2
+  | Or -> check_binop (Some [ TBoolean ]) "or" t1 t2
+  | And -> check_binop (Some [ TBoolean ]) "and" t1 t2
+  | Equal -> check_binop None "equality" t1 t2 >>| Fn.const TBoolean
+  | NotEqual -> check_binop None "inequality" t1 t2 >>| Fn.const TBoolean
   | LessOrEqual | LessThan | GreaterOrEqual | GreaterThan ->
-      check_binop [ TInteger; TReal ] "comparison" t1 t2 >>| Fn.const TBoolean
+      check_binop (Some [ TInteger; TReal ]) "comparison" t1 t2
+      >>| Fn.const TBoolean
   | Comma -> return (TPair (t1, t2))
 
 (** Check that an arithmetic expression is correctly defined given some variable
@@ -139,7 +139,7 @@ let convert_aexpr ?(disallowed_qualifiers : var_qualifier list = [])
         let%bind ag = go ag in
         let%bind a1 = go a1 in
         let%bind a2 = go a2 in
-        if not (equal_basic_var_type TBoolean ag.tau) then
+        if not (is_same_type TBoolean ag.tau) then
           errorf "ternary opeartor has guard of type %s"
             (show_basic_var_type ag.tau)
         else
@@ -155,15 +155,14 @@ let check_same_type ?(disallowed_qualifiers : var_qualifier list = [])
     (idx2 : int option) : (typed_expr * typed_expr) Or_error.t =
   convert_aexpr ~disallowed_qualifiers var_types idx1 a1 >>= fun a1 ->
   convert_aexpr ~disallowed_qualifiers var_types idx2 a2 >>= fun a2 ->
-  if not (equal_basic_var_type a1.tau a2.tau) then
-    errorf "Sub-expressions (%s) and (%s) have different types"
-      (show_typed_expr a1) (show_typed_expr a2)
+  if not (is_same_type a1.tau a2.tau) then
+    errorf "Sub-expressions %s and %s have different types" (show_typed_expr a1)
+      (show_typed_expr a2)
   else
     let is_type_allowed : bool =
       match allowed_types with
       | None -> true
-      | Some allowed_types ->
-          List.mem ~equal:equal_basic_var_type allowed_types a1.tau
+      | Some allowed_types -> List.mem ~equal:is_same_type allowed_types a1.tau
     in
     if is_type_allowed then return (a1, a2)
     else
@@ -222,12 +221,12 @@ let convert_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
   let rec go (b : ASyntax.bexpr) =
     let check_bools op_str b1 b2 =
       let%bind b1 = go b1 in
-      if not (equal_basic_var_type b1.tau TBoolean) then
+      if not (is_same_type TBoolean b1.tau) then
         errorf "Sub-expressions (%s) of %s should be type bool"
           (show_typed_expr b1) op_str
       else
         let%bind b2 = go b2 in
-        if not (equal_basic_var_type b2.tau TBoolean) then
+        if not (is_same_type TBoolean b2.tau) then
           errorf "Sub-expressions (%s) of %s should be type bool"
             (show_typed_expr b2) op_str
         else return (b1, b2)
@@ -257,8 +256,7 @@ let convert_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
                     "Distribution %s doesn't have output type with index %d"
                     (show_distribution mu) idx)
           >>= fun tau_mu ->
-          Result.ok_if_true
-            (equal_basic_var_type tau tau_mu)
+          Result.ok_if_true (is_same_type tau tau_mu)
             ~error:
               (Error.createf
                  "Output types don't match in marginals equality: %s[%d] != %s"
@@ -299,12 +297,12 @@ let convert_indexed_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
   let rec go (b : ASyntax.indexed_bexpr) =
     let check_bools op_str b1 b2 =
       go b1 >>= fun b1 ->
-      if not (equal_basic_var_type b1.tau TBoolean) then
+      if not (is_same_type TBoolean b1.tau) then
         errorf "Sub-expressions (%s) of %s should be type bool"
           (show_typed_expr b1) op_str
       else
         go b2 >>= fun b2 ->
-        if not (equal_basic_var_type b2.tau TBoolean) then
+        if not (is_same_type TBoolean b2.tau) then
           errorf "Sub-expressions (%s) of %s should be type bool"
             (show_typed_expr b2) op_str
         else return (b1, b2)

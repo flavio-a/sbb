@@ -46,3 +46,7 @@ val is_universal_variable : annotated_var_type -> bool
 
 val flatten_pair_types : basic_var_type -> basic_var_type list
 (** Given a type, flattens it's pair structure in a list, preserving order *)
+
+val is_same_type : basic_var_type -> basic_var_type -> bool
+(** Checks if two types describe the same type (ie. one can be used in place of
+    another). For instance, TInteger and TIntegerBounded are the same type *)

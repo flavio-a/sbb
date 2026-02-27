@@ -97,7 +97,9 @@ let probspace_of_precise_assertion (ctx : Z3.context)
     match conds with
     | [] -> probspace_of_star ctx vars pls
     | (eta, v_name) :: conds ->
-        let support_of_eta = support_of_finite_distribution eta in
+        let support_of_eta =
+          support_of_finite_distribution eta |> Or_error.ok_exn
+        in
         let pp_inner = { conds; ps = pls } in
         all_support support_of_eta
         |> List.map ~f:(fun v ->

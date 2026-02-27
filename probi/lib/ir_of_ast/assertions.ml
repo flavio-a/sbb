@@ -62,7 +62,7 @@ let check_single_assertion_definitions (var_types : variables_environment)
         let%bind a' = Expr.convert_aexpr var_types (Some i) a in
         let%bind mu' = Expr.convert_distribution var_types mu in
         let mu_ot = Ir.Distribution.output_type_of_distribution mu' in
-        if equal_basic_var_type mu_ot a'.tau then return (Dist (a', mu') |> aoat)
+        if is_same_type mu_ot a'.tau then return (Dist (a', mu') |> aoat)
         else
           errorf "(%s : %s) ~ (%s : Distr(%s)), but they have different types"
             (show_expr a'.expr)

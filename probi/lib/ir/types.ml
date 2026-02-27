@@ -67,3 +67,19 @@ let rec flatten_pair_types (tau : basic_var_type) : basic_var_type list =
   match tau with
   | TBoolean | TIntegerBounded _ | TInteger | TReal -> [ tau ]
   | TPair (tau1, tau2) -> flatten_pair_types tau1 @ flatten_pair_types tau2
+
+let rec is_same_type (tau1 : basic_var_type) (tau2 : basic_var_type) : bool =
+  match (tau1, tau2) with
+  | TBoolean, TBoolean -> true
+  | TBoolean, _ -> false
+  | TIntegerBounded _, TIntegerBounded _ -> true
+  | TIntegerBounded _, TInteger -> true
+  | TIntegerBounded _, _ -> false
+  | TInteger, TIntegerBounded _ -> true
+  | TInteger, TInteger -> true
+  | TInteger, _ -> false
+  | TReal, TReal -> true
+  | TReal, _ -> false
+  | TPair (tau11, tau12), TPair (tau21, tau22) ->
+      is_same_type tau11 tau21 && is_same_type tau12 tau22
+  | TPair _, _ -> false

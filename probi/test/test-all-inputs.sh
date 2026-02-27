@@ -3,6 +3,6 @@
 for file in test-inputs/*; do
     echo "======================== $file ============================"
     echo ""
-    time dune exec probi -- "$file"
+    time dune exec main -- "$file"
     echo ""
 done
