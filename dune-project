@@ -27,6 +27,7 @@
   ppx_expect
   ppx_deriving
   sexplib
+  ppx_let
  )
  (tags
   ("add topics" "to describe" your project)))

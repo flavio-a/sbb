@@ -5,8 +5,6 @@ open Expr
 open Assertions
 open Base
 
-let aoat = assertion_of_assertion_tree
-
 let and_to_list (p : assertion) : assertion list =
   match p.p with And ps -> ps | _ -> [ p ]
 
@@ -84,12 +82,9 @@ and sure_no_and_helper (p : assertion) : assertion * assertion list =
       (And rest' |> aoat, List.concat (sures_top :: sures_inner))
 
 (* Splits an expresison b in a list of exprs that are conjoined in b. *)
-let rec split_sure_helper (b : typed_expr) : typed_expr list =
+let rec split_sure (b : typed_expr) : typed_expr list =
   match b.expr with
-  | Binop (And, b1, b2) -> List.concat_map ~f:split_sure_helper [ b1; b2 ]
+  | Binop (And, b1, b2) -> List.concat_map ~f:split_sure [ b1; b2 ]
   | Binop _ | Id _ | ValI _ | ValB _ | ValR _ | Unop _ | TernaryOp _
   | MarginalsEq _ ->
       [ b ]
-
-let split_sure (b : typed_expr) : assertion =
-  Star (List.map ~f:(fun b -> Sure b |> aoat) (split_sure_helper b)) |> aoat

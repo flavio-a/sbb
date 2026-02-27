@@ -1,33 +1,13 @@
 open Ir.Types
-open Ir.Expr
-open Ir.Distribution
 open Ir.Assertions
 open Base
-
-(* Deconstructors *)
-let is_star (p : assertion) : assertion list option =
-  match p.p with Star ps -> Some ps | _ -> None
-
-let is_and (p : assertion) : assertion list option =
-  match p.p with And ps -> Some ps | _ -> None
-
-let is_dist (p : assertion) : (typed_expr * distribution) option =
-  match p.p with Dist (ai, mu) -> Some (ai, mu) | _ -> None
-
-let is_sure (p : assertion) : typed_expr option =
-  match p.p with Sure b -> Some b | _ -> None
-
-let is_conditioning (p : assertion) : decorated_conditioning option =
-  match p.p with Conditioning c -> Some c | _ -> None
 
 (** Given a sub assertion f and an assertion p, it removes f from the top level
     *-conjuction (either * or ∧) if it can find it. If p is not a *-conjunction,
     or if f is not one of the conjuncts, raises Invalid_argument. *)
 let remove_from_top_level (f : assertion_tree) (p : assertion) : assertion =
   let ps = Option.value_exn (is_star p) in
-  assertion_of_assertion_tree
-    (Star
-       (List.filter ~f:(fun (q : assertion) -> equal_assertion_tree q.p f) ps))
+  Star (List.filter ~f:(fun q -> equal_assertion_tree f q.p) ps) |> aoat
 
 (** Given a predicate on assertions and two assertions p, q, checks if they are
     both star at the top level and find a *-conjunct that appears in both and

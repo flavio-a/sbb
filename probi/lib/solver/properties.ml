@@ -26,13 +26,13 @@ let rec is_precise (p : assertion) : bool =
 let rec is_persistent (p : assertion) : bool =
   match p.p with
   | Pure _ -> true
+  | Sure _ -> true
+  | Dist _ -> false
+  | Relational _ -> false (* TODO check *)
   | And ps -> List.for_all ~f:is_persistent ps
   | Star ps -> List.for_all ~f:is_persistent ps
   | Exist (_x, _t, p) -> is_persistent p
-  | Dist _ -> false
-  | Sure _ -> true
   | Conditioning _ -> false
-  | Relational _ -> false (* TODO check *)
 
 (** Compute the set of free variables of an assertion *)
 let rec fv (p : assertion) : FV.var_set =

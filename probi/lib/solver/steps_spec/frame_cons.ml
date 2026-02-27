@@ -1,4 +1,4 @@
-open Ir.Assertions
+(* open Ir.Assertions
 open State_t
 open Assertions_utils
 open Base
@@ -55,4 +55,4 @@ let frame_cons old_state : rule_output =
       else
         (* Append the new frames *)
         let new_frames = List.filter_map new_frames ~f:option_of_frame_op in
-        ([ Goal { gamma = new_frames @ gamma; p = newp; q = newq } ], true)
+        ([ Goal { gamma = new_frames @ gamma; p = newp; q = newq } ], true) *)

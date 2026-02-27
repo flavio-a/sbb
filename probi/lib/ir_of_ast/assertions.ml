@@ -12,8 +12,6 @@ open Ir.Transformations
 open Base
 open Base.Or_error
 
-let aoat = assertion_of_assertion_tree
-
 (* Checks if p has the shape |E = v|. Returns Some E if true, None otherwise *)
 let match_partition_expression (v : identifier) (p : assertion) :
     typed_expr option =
@@ -66,7 +64,9 @@ let check_single_assertion_definitions (var_types : variables_environment)
             (show_basic_var_type a.tau)
             (show_distribution mu)
             (show_basic_var_type mu_ot)
-    | Sure (b, i) -> Expr.convert_bexpr var_types (Some i) b >>| split_sure
+    | Sure (b, i) ->
+        Expr.convert_bexpr var_types (Some i) b >>| fun b ->
+        Star (List.map ~f:(fun b -> Sure b |> aoat) (split_sure b)) |> aoat
     | Conditioning (eta, v, p) ->
         Expr.convert_distribution var_types eta >>= fun eta ->
         let eta_ot = Ir.Distribution.output_type_of_distribution eta in

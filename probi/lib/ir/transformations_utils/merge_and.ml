@@ -8,8 +8,6 @@ open Environment
 open Assertions
 open Base
 
-let aoat = assertion_of_assertion_tree
-
 (* Applies [(E x . P) /\ Q] -> [E x. (P /\ Q)] This is sound if all names are unique *)
 let lift_exists_above_and (ps : assertion list) :
     (identifier * var_type) list * assertion list =

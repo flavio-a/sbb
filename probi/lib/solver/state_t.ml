@@ -5,22 +5,28 @@ open Ir.Distribution
 open Ir.Assertions
 open Base
 
-type single_goal = { gamma : assertion list; p : assertion; q : assertion }
-(** A single goal Γ; P ⊢ Q is interpreted as Γ * P ⊢ Q, where Γ is a list of
-    persistent assertions interpreted in *-conjunction *)
+(** Quantified variables carry around both a quantifier and a constraint. They
+    are ordered, since newer ones can depend on older ones *)
+type quantified_identifier =
+  | QIUniversal of identifier * var_type
+  | QIExistential of identifier * var_type
+  | QIConditioning of identifier * distribution
+[@@deriving eq]
 
-(** The actual state consist of a list of quantified goals. Quantifications can
-    alternate in any way *)
-type quantified_goal =
-  | Goal of single_goal
-  | UniversalT of identifier * var_type * quantified_goal
-  | UniversalD of identifier * distribution_support * quantified_goal
-  | Existential of identifier * var_type * quantified_goal
+type goal = {
+  lambda : quantified_identifier list;
+  gamma : Ir.Expr.typed_expr list;
+  p : assertion;
+  q : assertion;
+}
+[@@deriving eq]
+(** A single goal Λ ▹ Γ; P ⊢ Q is interpreted as Γ * P ⊢ Q, where Γ is a list of
+    pure and sure expressions, *-conjoined. Λ is a list of variables, with
+    associated quantifier/constraints. *)
 
-type solver_state = quantified_goal list
-type rule_output = quantified_goal list * bool
+type solver_state = goal list
+type step_output = Fired of goal list | NotFired of goal [@@deriving eq]
 
-type rule = single_goal -> rule_output
-(** A rule operates on a single goal. First it checks for applicability (which
-    may change the annotations in the state), and then if possible it fires. The
-    additional boolean records whether the rule was fired or not. *)
+type step = goal -> step_output
+(** A solver step operates on a single goal. If it fires, it may produce
+    multiple goals. *)

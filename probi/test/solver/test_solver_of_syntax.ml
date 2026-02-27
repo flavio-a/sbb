@@ -4,7 +4,6 @@
 
 open Base
 open Ast.Syntax
-open Solver.Assertions_utils
 open Ir.Printer
 
 let print_assertion (p : Ir.Assertions.assertion) : unit =
@@ -48,7 +47,7 @@ let%expect_test _ =
     |> Test_utils.solver_of_syntax
   in
   cond |> print_assertion;
-  let exprs = (is_conditioning cond |> Option.value_exn).exprs in
+  let exprs = (Ir.Assertions.is_conditioning cond |> Option.value_exn).exprs in
   List.iter
     ~f:(fun a -> Ir.Printer.string_of_expr a |> Stdio.print_endline)
     exprs;

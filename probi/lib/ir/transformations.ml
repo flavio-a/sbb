@@ -18,8 +18,9 @@ let bunched_assertions : assertion -> assertion list =
 let sure_no_and : assertion -> assertion =
   Transformations_utils.Basic.sure_no_and
 
-(** Uses [|b1 ∧ b2|] <-> [|b1| * |b2|] to split sure in smaller expressions. *)
-let split_sure : typed_expr -> assertion =
+(** Uses [|b1 ∧ b2|] <-> [|b1| * |b2|] to split sure in smaller expressions.
+    Effectively, it produces a list of typed expressions. *)
+let split_sure : typed_expr -> typed_expr list =
   Transformations_utils.Basic.split_sure
 
 (** Transform [x1 ~ mu1 ∧ x2 ~ mu2] -> [(x1, x2) ~ mu12]. Output the new

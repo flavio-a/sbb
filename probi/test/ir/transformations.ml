@@ -4,7 +4,6 @@ open Ir.Assertions
 open Ir.Transformations
 open Base
 
-let aoat = assertion_of_assertion_tree
 let make_star ps = Star (List.map ps ~f:aoat)
 let make_and ps = And (List.map ps ~f:aoat)
 let make_sure n = Sure { expr = ValI n; tau = TInteger }

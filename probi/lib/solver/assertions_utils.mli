@@ -1,16 +1,8 @@
 (** Mostly deconstructors *)
 
 open Ir.Types
-open Ir.Expr
-open Ir.Distribution
 open Ir.Assertions
 open Base
-
-val is_star : assertion -> assertion list option
-val is_and : assertion -> assertion list option
-val is_dist : assertion -> (typed_expr * distribution) option
-val is_sure : assertion -> typed_expr option
-val is_conditioning : assertion -> decorated_conditioning option
 
 val remove_from_top_level : assertion_tree -> assertion -> assertion
 (** Given a sub assertion f and an assertion p, it removes f from the top level

@@ -1,4 +1,4 @@
-open Ir.Assertions
+(* open Ir.Assertions
 open State_t
 open Assertions_utils
 open Base
@@ -45,4 +45,4 @@ let c_intro old_state : rule_output =
             }
           |> assertion_of_assertion_tree
         in
-        ([ Goal { gamma; p = put_cond p; q = put_cond q } ], true)
+        ([ Goal { gamma; p = put_cond p; q = put_cond q } ], true) *)
