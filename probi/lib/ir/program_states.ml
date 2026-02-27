@@ -30,8 +30,9 @@ let pack_values (tau_out : basic_var_type) (vals : value list) : value option =
       (value * value list) option =
     match tau_out with
     | TPair (tau1, tau2) ->
-        helper tau1 vals >>= fun (v1, vals') ->
-        helper tau2 vals' >>= fun (v2, vals'') -> return (PairV (v1, v2), vals'')
+        let%bind v1, vals' = helper tau1 vals in
+        let%bind v2, vals'' = helper tau2 vals' in
+        return (PairV (v1, v2), vals'')
     | TBoolean | TIntegerBounded _ | TInteger | TReal -> (
         match vals with
         | [] -> None

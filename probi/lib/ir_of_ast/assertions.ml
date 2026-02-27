@@ -11,6 +11,7 @@ open Ir.Assertions
 open Ir.Transformations
 open Base
 open Base.Or_error
+open Base.Or_error.Let_syntax
 
 (* Checks if p has the shape |E = v|. Returns Some E if true, None otherwise *)
 let match_partition_expression (v : identifier) (p : assertion) :
@@ -35,59 +36,64 @@ let check_single_assertion_definitions (var_types : variables_environment)
         | Some q_def -> return q_def
         | None -> errorf "Variable %s is not defined, should be an assertion" q)
     | Pure b ->
-        Expr.convert_bexpr ~disallowed_qualifiers:[ VarProgram ] var_types None
-          b
-        >>| fun b -> Pure b |> aoat
+        let%map b' =
+          Expr.convert_bexpr ~disallowed_qualifiers:[ VarProgram ] var_types
+            None b
+        in
+        Pure b' |> aoat
     | And ps ->
-        List.map ~f:(go var_types) ps |> Or_error.all >>| fun ps ->
-        And ps |> aoat
+        let%map ps' = List.map ~f:(go var_types) ps |> Or_error.all in
+        And ps' |> aoat
     | Star ps ->
-        List.map ~f:(go var_types) ps |> Or_error.all >>| fun ps ->
-        Star ps |> aoat
+        let%map ps' = List.map ~f:(go var_types) ps |> Or_error.all in
+        Star ps' |> aoat
     | Exist (x, t, p) ->
-        go
-          (List.Assoc.add ~equal:equal_identifier var_types x
-             {
-               var_type = Types.convert_var_type t;
-               qualifier = EnvVarExistential;
-             })
-          p
-        >>| fun p -> Exist (x, Types.convert_var_type t, p) |> aoat
+        let%map p' =
+          go
+            (List.Assoc.add ~equal:equal_identifier var_types x
+               {
+                 var_type = Types.convert_var_type t;
+                 qualifier = EnvVarExistential;
+               })
+            p
+        in
+        Exist (x, Types.convert_var_type t, p') |> aoat
     | Dist ((a, i), mu) ->
-        Expr.convert_aexpr var_types (Some i) a >>= fun a ->
-        Expr.convert_distribution var_types mu >>= fun mu ->
-        let mu_ot = Ir.Distribution.output_type_of_distribution mu in
-        if equal_basic_var_type mu_ot a.tau then return (Dist (a, mu) |> aoat)
+        let%bind a' = Expr.convert_aexpr var_types (Some i) a in
+        let%bind mu' = Expr.convert_distribution var_types mu in
+        let mu_ot = Ir.Distribution.output_type_of_distribution mu' in
+        if equal_basic_var_type mu_ot a'.tau then return (Dist (a', mu') |> aoat)
         else
           errorf "(%s : %s) ~ (%s : Distr(%s)), but they have different types"
-            (show_expr a.expr)
-            (show_basic_var_type a.tau)
-            (show_distribution mu)
+            (show_expr a'.expr)
+            (show_basic_var_type a'.tau)
+            (show_distribution mu')
             (show_basic_var_type mu_ot)
     | Sure (b, i) ->
-        Expr.convert_bexpr var_types (Some i) b >>| fun b ->
-        Star (List.map ~f:(fun b -> Sure b |> aoat) (split_sure b)) |> aoat
+        let%map b' = Expr.convert_bexpr var_types (Some i) b in
+        Star (List.map ~f:(fun b -> Sure b |> aoat) (split_sure b')) |> aoat
     | Conditioning (eta, v, p) ->
-        Expr.convert_distribution var_types eta >>= fun eta ->
-        let eta_ot = Ir.Distribution.output_type_of_distribution eta in
-        go
-          (List.Assoc.add ~equal:equal_identifier var_types v
-             { var_type = TBasic eta_ot; qualifier = EnvVarConditioning })
-          p
-        >>| fun p ->
+        let%bind eta' = Expr.convert_distribution var_types eta in
+        let eta_ot = Ir.Distribution.output_type_of_distribution eta' in
+        let%map p' =
+          go
+            (List.Assoc.add ~equal:equal_identifier var_types v
+               { var_type = TBasic eta_ot; qualifier = EnvVarConditioning })
+            p
+        in
         Conditioning
           {
-            p;
-            eta;
+            p = p';
+            eta = eta';
             v;
             exprs =
-              p |> bunched_assertions
+              p' |> bunched_assertions
               |> List.filter_map ~f:(match_partition_expression v);
           }
         |> aoat
     | Relational bi ->
-        Expr.convert_indexed_bexpr var_types bi >>| fun bi ->
-        Relational bi |> aoat
+        let%map bi' = Expr.convert_indexed_bexpr var_types bi in
+        Relational bi' |> aoat
     | Own _ -> error_string "own not implemented yet"
   in
   go var_types p >>| simplify_and_star
@@ -99,11 +105,13 @@ let check_assertion_definitions (var_types : variables_environment)
     (defs : ATypes.assertion_definitions) : assertion definitions Or_error.t =
   let fold_fun (prev_defs : assertion definitions Or_error.t) (i, d) :
       assertion definitions Or_error.t =
-    prev_defs >>= fun prev_defs ->
-    tag
-      ~tag:("Error in definition of assertion " ^ i)
-      (check_single_assertion_definitions var_types prev_defs d)
-    >>| fun d -> (i, d) :: prev_defs
+    let%bind prev_defs = prev_defs in
+    let%map d' =
+      tag
+        ~tag:("Error in definition of assertion " ^ i)
+        (check_single_assertion_definitions var_types prev_defs d)
+    in
+    (i, d') :: prev_defs
   in
   List.fold ~f:fold_fun ~init:(Ok []) defs
 

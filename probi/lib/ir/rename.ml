@@ -40,8 +40,9 @@ let replace_var_distribution (x : annotated_identifier) (v : value) :
           Or_error.error_string "Can't replace a distribution variable"
         else return mu
     | IndepProd (mu1, mu2) ->
-        go mu1 >>= fun mu1' ->
-        go mu2 >>= fun mu2' -> return (IndepProd (mu1', mu2'))
+        let%bind mu1' = go mu1 in
+        let%bind mu2' = go mu2 in
+        return (IndepProd (mu1', mu2'))
     | BernoulliF _ | Uniform _ -> return mu
   in
   go
@@ -97,17 +98,21 @@ let rec replace_var_expr (x : annotated_identifier) (v : value) (a : typed_expr)
             | _ -> Or_error.error_string "Type mismatch in replacement")
       else return a
   | ValI _ | ValB _ | ValR _ -> return a
-  | Unop (op, a1) -> r a1 >>| fun a1 -> Unop (op, a1) |> warp_a_type
+  | Unop (op, a1) ->
+      let%map a1' = r a1 in
+      Unop (op, a1') |> warp_a_type
   | Binop (op, a1, a2) ->
-      r a1 >>= fun a1 ->
-      r a2 >>= fun a2 -> return (Binop (op, a1, a2) |> warp_a_type)
+      let%bind a1' = r a1 in
+      let%bind a2' = r a2 in
+      return (Binop (op, a1', a2') |> warp_a_type)
   | TernaryOp (ag, a1, a2) ->
-      r ag >>= fun ag ->
-      r a1 >>= fun a1 ->
-      r a2 >>= fun a2 -> return (TernaryOp (ag, a1, a2) |> warp_a_type)
+      let%bind ag' = r ag in
+      let%bind a1' = r a1 in
+      let%bind a2' = r a2 in
+      return (TernaryOp (ag', a1', a2') |> warp_a_type)
   | MarginalsEq (mu, idx_list, mu') ->
-      replace_var_distribution x v mu >>= fun mu ->
-      replace_var_distribution x v mu' >>= fun mu' ->
+      let%bind mu = replace_var_distribution x v mu in
+      let%bind mu' = replace_var_distribution x v mu' in
       return (MarginalsEq (mu, idx_list, mu') |> warp_a_type)
 
 (** Renaming of variables *)
@@ -141,21 +146,36 @@ let instantiate_var_in_p (p : assertion) (x : annotated_identifier) (v : value)
     : assertion Or_error.t =
   let rec go (p : assertion) =
     (match p.p with
-      | Pure b -> replace_var_expr x v b >>| fun b -> Pure b
-      | And ps -> List.map ~f:go ps |> Or_error.all >>| fun ps -> And ps
-      | Star ps -> List.map ~f:go ps |> Or_error.all >>| fun ps -> Star ps
-      | Exist (x, tau, p) -> go p >>| fun p -> Exist (x, tau, p)
+      | Pure b ->
+          let%map b = replace_var_expr x v b in
+          Pure b
+      | And ps ->
+          let%map ps = List.map ~f:go ps |> Or_error.all in
+          And ps
+      | Star ps ->
+          let%map ps = List.map ~f:go ps |> Or_error.all in
+          Star ps
+      | Exist (x, tau, p) ->
+          let%map p = go p in
+          Exist (x, tau, p)
       | Dist (ia, mu) ->
-          replace_var_expr x v ia >>= fun ia ->
-          replace_var_distribution x v mu >>| fun mu -> Dist (ia, mu)
-      | Sure b -> replace_var_expr x v b >>| fun b -> Sure b
+          let%bind ia' = replace_var_expr x v ia in
+          let%map mu' = replace_var_distribution x v mu in
+          Dist (ia', mu')
+      | Sure b ->
+          let%map b = replace_var_expr x v b in
+          Sure b
       | Conditioning { eta; v = v_cond; p; exprs } ->
           if equal_identifier v_cond x.id then return p.p
           else
-            go p >>= fun p ->
-            List.map ~f:(replace_var_expr x v) exprs |> Or_error.all
-            >>| fun exprs -> Conditioning { eta; v = v_cond; p; exprs }
-      | Relational ib -> replace_var_expr x v ib >>| fun ib -> Relational ib)
-    >>| assertion_of_assertion_tree
+            let%bind p' = go p in
+            let%map exprs' =
+              List.map ~f:(replace_var_expr x v) exprs |> Or_error.all
+            in
+            Conditioning { eta; v = v_cond; p = p'; exprs = exprs' }
+      | Relational ib ->
+          let%map ib' = replace_var_expr x v ib in
+          Relational ib')
+    >>| aoat
   in
   go p

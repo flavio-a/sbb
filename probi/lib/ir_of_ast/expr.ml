@@ -8,6 +8,7 @@ open Ir.Environment
 open Ir.Distribution
 open Base
 open Base.Or_error
+open Base.Or_error.Let_syntax
 
 (* Annotate an identifier given a context.
 
@@ -27,7 +28,7 @@ let annotate_identifier (var_types : variables_environment)
               (show_var_qualifier qualifier)
           else
             let idx = if is_program_variable_type tau then idx else None in
-            Ok ({ id = x; tau = tau'; idx }, tau_b)
+            return ({ id = x; tau = tau'; idx }, tau_b)
       | { var_type = TDistribution _; _ } ->
           errorf
             "Variable %s has type %s (not a basic type) in arithmetic \
@@ -64,7 +65,7 @@ let are_same_type (t1 : basic_var_type) (t2 : basic_var_type) : unit Or_error.t
   if not (equal_basic_var_type t1 t2) then
     errorf "Sub-expressions have different types (%s and %s)"
       (show_basic_var_type t1) (show_basic_var_type t2)
-  else Ok ()
+  else return ()
 
 (** Given an operation and the types of the two operands, computes the type of
     the result *)
@@ -84,8 +85,8 @@ let get_binop_result_type (op : expr_bin_op) (t1 : basic_var_type)
     (t2 : basic_var_type) : basic_var_type Or_error.t =
   let check_binop (allowed_types : basic_var_type list) (op : string)
       (t1 : basic_var_type) (t2 : basic_var_type) =
-    are_same_type t1 t2 >>= fun () ->
-    if List.mem ~equal:equal_basic_var_type allowed_types t1 then Ok t1
+    let%bind _ = are_same_type t1 t2 in
+    if List.mem ~equal:equal_basic_var_type allowed_types t1 then return t1
     else
       errorf "Trying to %s sub-expressions of type %s" op
         (show_basic_var_type t1)
@@ -116,31 +117,33 @@ let convert_aexpr ?(disallowed_qualifiers : var_qualifier list = [])
   let rec go (a : Ast.Syntax.aexpr) =
     match a with
     | Id x ->
-        annotate_identifier var_types disallowed_qualifiers idx x
-        >>| fun (x', tau_b) -> { expr = Id x'; tau = tau_b }
+        let%map x', tau_b =
+          annotate_identifier var_types disallowed_qualifiers idx x
+        in
+        { expr = Id x'; tau = tau_b }
     | ValI n -> return { expr = ValI n; tau = TInteger }
     | ValB b -> return { expr = ValB b; tau = TBoolean }
     | ValR v -> return { expr = ValR v; tau = TReal }
     | Unop (op, a) ->
-        go a >>= fun a ->
+        let%bind a = go a in
         let op = convert_unop op in
-        get_unop_result_type op a.tau >>| fun tout ->
+        let%map tout = get_unop_result_type op a.tau in
         { expr = Unop (op, a); tau = tout }
     | Binop (op, a1, a2) ->
-        go a1 >>= fun a1 ->
-        go a2 >>= fun a2 ->
+        let%bind a1 = go a1 in
+        let%bind a2 = go a2 in
         let op = convert_binop op in
-        get_binop_result_type op a1.tau a2.tau >>| fun tout ->
+        let%map tout = get_binop_result_type op a1.tau a2.tau in
         { expr = Binop (op, a1, a2); tau = tout }
     | TernaryOp (ag, a1, a2) ->
-        go ag >>= fun ag ->
-        go a1 >>= fun a1 ->
-        go a2 >>= fun a2 ->
+        let%bind ag = go ag in
+        let%bind a1 = go a1 in
+        let%bind a2 = go a2 in
         if not (equal_basic_var_type TBoolean ag.tau) then
           errorf "ternary opeartor has guard of type %s"
             (show_basic_var_type ag.tau)
         else
-          are_same_type a1.tau a2.tau >>| fun () ->
+          let%map _ = are_same_type a1.tau a2.tau in
           { expr = TernaryOp (ag, a1, a2); tau = a1.tau }
   in
   go
@@ -179,7 +182,7 @@ let convert_distribution ?(_disallowed_qualifiers : var_qualifier list = [])
         errorf "The probability of %s should be between 0 and 1"
           (ASyntax.show_distribution mu)
   | BernoulliI i ->
-      annotate_identifier var_types [ VarProgram ] None i >>= fun (i, _) ->
+      let%bind i, _ = annotate_identifier var_types [ VarProgram ] None i in
       if equal_var_type (TBasic TReal) i.tau.var_type then return (BernoulliI i)
       else
         errorf "Variable %s in %s should be a real variable" i.id
@@ -218,12 +221,12 @@ let convert_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
   in
   let rec go (b : ASyntax.bexpr) =
     let check_bools op_str b1 b2 =
-      go b1 >>= fun b1 ->
+      let%bind b1 = go b1 in
       if not (equal_basic_var_type b1.tau TBoolean) then
         errorf "Sub-expressions (%s) of %s should be type bool"
           (show_typed_expr b1) op_str
       else
-        go b2 >>= fun b2 ->
+        let%bind b2 = go b2 in
         if not (equal_basic_var_type b2.tau TBoolean) then
           errorf "Sub-expressions (%s) of %s should be type bool"
             (show_typed_expr b2) op_str
@@ -242,8 +245,8 @@ let convert_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
     | BAnd (b1, b2) -> check_bools "and" b1 b2 >>| repack And
     | BOr (b1, b2) -> check_bools "or" b1 b2 >>| repack Or
     | BMarginalsEq (mu, idx_list, mu') ->
-        convert_distribution var_types mu >>= fun mu ->
-        convert_distribution var_types mu' >>= fun mu' ->
+        let%bind mu = convert_distribution var_types mu in
+        let%bind mu' = convert_distribution var_types mu' in
         let mu_types = output_type_of_distribution mu |> flatten_pair_types in
         let mu'_types = output_type_of_distribution mu' |> flatten_pair_types in
         let check_one_type tau idx =

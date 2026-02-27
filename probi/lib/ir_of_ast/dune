@@ -1,3 +1,5 @@
 (library
  (name ir_of_ast)
- (libraries base ast ir))
+ (libraries base ast ir)
+ (preprocess
+  (pps ppx_let)))
