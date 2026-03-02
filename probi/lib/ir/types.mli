@@ -11,11 +11,7 @@ type basic_var_type =
 type var_type = TBasic of basic_var_type | TDistribution of basic_var_type
 [@@deriving eq, show]
 
-(** Qualifier for variables
-
-    - VarProgram describes program variables
-    - VarUniversal describes universally quantified variables. The expr
-      constrains the universe of the variable *)
+(** Qualifier for variables *)
 type var_qualifier =
   | VarProgram
   | VarUniversal
@@ -35,6 +31,7 @@ type annotated_identifier = {
 [@@deriving eq, show]
 
 type 'a definitions = (identifier, 'a) Base.List.Assoc.t [@@deriving eq]
+type variables_environment = annotated_var_type definitions
 
 val get_basic_type : var_type -> basic_var_type option
 (** Gets the basic_var_type from a TBasic var_type, or None if the type is a
@@ -43,6 +40,7 @@ val get_basic_type : var_type -> basic_var_type option
 val is_program_variable_type : annotated_var_type -> bool
 val get_identifier_idx : int option -> int
 val is_universal_variable : annotated_var_type -> bool
+val is_program_variable : annotated_var_type definitions -> identifier -> bool
 
 val flatten_pair_types : basic_var_type -> basic_var_type list
 (** Given a type, flattens it's pair structure in a list, preserving order *)

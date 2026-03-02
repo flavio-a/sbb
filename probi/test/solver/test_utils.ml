@@ -12,5 +12,8 @@ let syntax_vars : variables_types =
     ("p", { var_type = Basic Real; qualifier = VarUniversal });
   ]
 
-let vars = Ir_of_ast.Types.convert_variables_types syntax_vars
-let solver_of_syntax = Ir_of_ast.Assertions.convert_assertion_exn vars []
+let vars =
+  Ir_of_ast.Types.convert_variables_types syntax_vars |> Or_error.ok_exn |> fst
+
+let solver_of_syntax p =
+  Ir_of_ast.Assertions.convert_assertion vars [] p |> Or_error.ok_exn

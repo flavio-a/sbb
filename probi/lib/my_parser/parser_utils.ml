@@ -1,20 +1,30 @@
 (** Parsing utilities *)
 
+open Ir_of_ast.Types
 open Ir_of_ast.Assertions
 open Ast.Types
 open Parsed_file_t
 open Base
 open Base.Or_error.Let_syntax
 
+let add_pure_constraints constrs p =
+  let constrs' =
+    List.map constrs ~f:(fun e -> Ir.Assertions.Pure e |> Ir.Assertions.aoat)
+  in
+  Ir.Assertions.Star (p :: constrs') |> Ir.Assertions.aoat
+
 let typecheck_parsed_file (pf : parsed_file_ast) : parsed_file_ir Or_error.t =
-  let vt = Ir_of_ast.Types.convert_variables_types pf.ast_variables_types in
-  check_assertion_definitions vt pf.ast_assertion_definitions >>= fun ads ->
-  Or_error.tag ~tag:"Error in definition of p"
-    (check_single_assertion_definitions vt ads pf.ast_p)
-  >>= fun p ->
-  Or_error.tag ~tag:"Error in definition of q"
-    (check_single_assertion_definitions vt ads pf.ast_q)
-  >>= fun q -> return { p; q; variables_types = vt }
+  let%bind vt, constrs = convert_variables_types pf.ast_variables_types in
+  let%bind ads = check_assertion_definitions vt pf.ast_assertion_definitions in
+  let%bind p =
+    Or_error.tag ~tag:"Error in definition of p"
+      (check_single_assertion_definitions vt ads pf.ast_p)
+  in
+  let%bind q =
+    Or_error.tag ~tag:"Error in definition of q"
+      (check_single_assertion_definitions vt ads pf.ast_q)
+  in
+  return { p = add_pure_constraints constrs p; q; variables_types = vt }
 
 let preprocess_parsed_file
     ((dd, pf) : distribution_definitions * parsed_file_ast) : parsed_file_ast =

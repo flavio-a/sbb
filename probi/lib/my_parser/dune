@@ -1,6 +1,8 @@
 (library
  (name my_parser)
- (libraries base ast ir ir_of_ast))
+ (libraries base ast ir ir_of_ast)
+ (preprocess
+  (pps ppx_let)))
 
 (ocamllex lexer)
 

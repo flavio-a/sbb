@@ -16,7 +16,7 @@ let () =
     (Ir.Printer.string_of_assertion q)
   |> Stdlib.print_endline;
   (* List.iter vars2 ~f:(fun (x, evt) ->
-      Printf.sprintf "%s : %s" x (Ir.Environment.show_env_var_type evt)
+      Printf.sprintf "%s : %s" x (Ir.Types.show_annotated_var_type evt)
       |> Stdlib.print_endline); *)
   let p_precise_error =
     Precise_assertions.Make_precise_assertion.precise_assertion_of_assertion p

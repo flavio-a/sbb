@@ -58,7 +58,7 @@ let mk_smt_inclusion_map (ctx : Z3.context)
   let mu1_values = List.map p1_atoms_prob ~f:get_mu in
   let mu2_values = List.map p2_atoms_prob ~f:get_mu in
   (* For each pair (at1, at2) ∈ Atoms(P1) × Atoms(P2), makes the expression
-     ite (mu_at1 > 0 /\ mu_at2 > 0) (forall st . st ∈ a2 => st ∈ a1) false.
+     ite (mu_at1 > 0 ∧ mu_at2 > 0) (∀ st . st ∈ a2 => st ∈ a1) false.
      This expression is true iff at2 ⊆ at1.
      *)
   let make_indicator_def (at1, mu1at) (at2, mu2at) =
@@ -125,7 +125,7 @@ let mk_probabilities_match (ctx : Z3.context)
   Z3.Boolean.mk_and ctx combined_probs
 
 (** <= between probability spaces: checks p1 <= p2 *)
-let le (ctx : Z3.context) (vars : Ir.Environment.variables_environment)
+let le (ctx : Z3.context) (vars : Ir.Types.variables_environment)
     (p1 : prob_space) (p2 : prob_space) : bool =
   let prefix = "_u_st_" in
   (* Stdlib.print_endline "Starting encoding..."; *)
@@ -133,33 +133,19 @@ let le (ctx : Z3.context) (vars : Ir.Environment.variables_environment)
     Program_states.make_vars_accessors ~prefix ctx vars
   in
   (* encode `P1 <= P2` as
-     forall u_vars .
-          (not hasModel(P1) /\ not hasModel(P2))
-       \/ (hasModel(P1) /\ hasModel(P2) /\ inclusion_map /\ probabilities match)
+     ∀ u_vars . hasModel(P2)) ⇒(hasModel(P1) ∧ inclusion_map ∧ probabilities match)
     *)
   let has_model_p1 : Z3.Expr.expr = p1.has_model_constraint accessors in
   let has_model_p2 : Z3.Expr.expr = p2.has_model_constraint accessors in
   let inclusion_map = mk_smt_inclusion_map ctx accessors st_vars p1 p2 in
-  let (probabilities_match_expr : Z3.Expr.expr) =
-    mk_probabilities_match ctx inclusion_map
-  in
-  let not_indep_p1_p2 =
-    [ has_model_p1; has_model_p2 ]
-    |> List.map ~f:(Z3.Boolean.mk_not ctx)
-    |> Z3.Boolean.mk_and ctx
-  in
-  let indep_p1_p2_inclusion_prob =
+  let probabilities_match = mk_probabilities_match ctx inclusion_map in
+  let model_p1_inclusion_prob =
     Z3.Boolean.mk_and ctx
-      [
-        has_model_p1;
-        has_model_p2;
-        inclusion_map.encoding;
-        probabilities_match_expr;
-      ]
+      [ has_model_p1; inclusion_map.encoding; probabilities_match ]
   in
   let le_expr =
-    Z3.Boolean.mk_or ctx [ not_indep_p1_p2; indep_p1_p2_inclusion_prob ]
-    |> Quantifiers_utils.wrap_in_universal_vars ~prefix ctx vars
+    Z3.Boolean.mk_implies ctx has_model_p2 model_p1_inclusion_prob
+    |> Quantifiers_utils.wrap_in_universal_vars ctx vars
   in
   (* Stdlib.print_endline "Sending to SMT solver..."; *)
   let solver = Z3.Solver.mk_solver ctx None in

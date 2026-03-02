@@ -4,7 +4,6 @@ module ASyntax = Ast.Syntax
 module ATypes = Ast.Types
 open Ir.Types
 open Ir.Expr
-open Ir.Environment
 open Ir.Distribution
 open Base
 open Base.Or_error
@@ -19,8 +18,7 @@ let annotate_identifier (var_types : variables_environment)
     (x : identifier) : (annotated_identifier * basic_var_type) Or_error.t =
   match List.Assoc.find ~equal:equal_identifier var_types x with
   | Some tau -> (
-      let tau' = env_to_var_type tau in
-      match tau' with
+      match tau with
       | { var_type = TBasic tau_b; qualifier } ->
           if List.mem ~equal:equal_var_qualifier disallowed_qualifiers qualifier
           then
@@ -28,13 +26,13 @@ let annotate_identifier (var_types : variables_environment)
               (show_var_qualifier qualifier)
           else
             let idx = if is_program_variable_type tau then idx else None in
-            return ({ id = x; tau = tau'; idx }, tau_b)
+            return ({ id = x; tau; idx }, tau_b)
       | { var_type = TDistribution _; _ } ->
           errorf
             "Variable %s has type %s (not a basic type) in arithmetic \
              expression"
             x
-            (show_annotated_var_type tau'))
+            (show_annotated_var_type tau))
   | None -> errorf "Variable %s is not defined in arithmetic expression" x
 
 let convert_unop (op : ASyntax.aexpr_un_op) : expr_un_op =
@@ -190,11 +188,10 @@ let convert_distribution ?(_disallowed_qualifiers : var_qualifier list = [])
   | Id i -> (
       match List.Assoc.find ~equal:equal_identifier var_types i with
       | Some tau -> (
-          let tau' = env_to_var_type tau in
-          match tau' with
+          match tau with
           | { var_type = TDistribution _; qualifier = VarUniversal }
           | { var_type = TDistribution _; qualifier = VarExistential } ->
-              return (Id { id = i; tau = tau'; idx = None })
+              return (Id { id = i; tau; idx = None })
           | { var_type = TDistribution _; qualifier } ->
               errorf "A variable distribution can't have qualifier %s"
                 (show_var_qualifier qualifier)

@@ -66,10 +66,28 @@ let pspace_of_precise_assertion =
 
 let make_pspace_vars vars p =
   p
-  |> Ir_of_ast.Assertions.convert_assertion_exn vars []
+  |> Ir_of_ast.Assertions.convert_assertion vars []
+  |> Or_error.ok_exn
   |> Precise_assertions.Make_precise_assertion.precise_assertion_of_assertion
   |> Or_error.ok_exn
   |> pspace_of_precise_assertion vars
 
-let vars = Ir_of_ast.Types.convert_variables_types syntax_vars
+let make_pspace_p vars p =
+  Star
+    [
+      p;
+      Pure
+        (BAnd
+           ( Comparison (GreaterOrEqual, Id "p", ValR 0.0),
+             Comparison (LessOrEqual, Id "p", ValR 1.0) ));
+    ]
+  |> Ir_of_ast.Assertions.convert_assertion vars []
+  |> Or_error.ok_exn
+  |> Precise_assertions.Make_precise_assertion.precise_assertion_of_assertion
+  |> Or_error.ok_exn
+  |> pspace_of_precise_assertion vars
+
+let vars =
+  Ir_of_ast.Types.convert_variables_types syntax_vars |> Or_error.ok_exn |> fst
+
 let make_pspace = make_pspace_vars vars

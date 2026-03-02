@@ -1,4 +1,7 @@
+open Ir.Types
 open Ir.Assertions
+open Ir.Freevars
+open Ir.Rename
 open Ir.Transformations
 open State_t
 open Base
@@ -10,8 +13,23 @@ let exists_premise_once ({ lambda; gamma; p; q } : goal) : goal * bool =
   match is_existential p with
   | None -> ({ lambda; gamma; p; q }, false)
   | Some (x, tau_x, p') ->
-      let new_lambda = QIUniversal (x, tau_x) :: lambda in
-      ({ lambda = new_lambda; gamma; p = p'; q }, true)
+      (* α-conversion if x appears in q *)
+      let fv_q = fv q in
+      let new_x =
+        if Set.mem fv_q x then fresh_name ~prefix:x (Set.union (fv p) fv_q)
+        else x
+      in
+      (* Now x is universally quantified in p (and doesn't appear in q) *)
+      let annotated_new_x =
+        {
+          id = new_x;
+          tau = { var_type = tau_x; qualifier = VarUniversal };
+          idx = None;
+        }
+      in
+      let new_lambda = QIUniversal (new_x, tau_x) :: lambda in
+      let new_p = rename_variable x annotated_new_x p' in
+      ({ lambda = new_lambda; gamma; p = new_p; q }, true)
 
 let exists_premise =
   Fired_utils.iterate_while_fired

@@ -4,7 +4,6 @@ module ASyntax = Ast.Syntax
 module ATypes = Ast.Types
 open Ir.Types
 open Ir.Expr
-open Ir.Environment
 open Base
 
 (** Given an operation and the types of the two operands, computes the type of

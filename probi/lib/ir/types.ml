@@ -51,6 +51,7 @@ type annotated_identifier = {
 [@@deriving eq, show]
 
 type 'a definitions = (identifier * 'a) List.t [@@deriving eq]
+type variables_environment = annotated_var_type definitions
 
 let get_basic_type (tau : var_type) : basic_var_type option =
   match tau with TBasic tau -> Some tau | TDistribution _ -> None
@@ -62,6 +63,13 @@ let get_identifier_idx : int option -> int = Option.value ~default:1
 
 let is_universal_variable (v : annotated_var_type) : bool =
   match v.qualifier with VarUniversal -> true | _ -> false
+
+let is_program_variable (context : annotated_var_type definitions)
+    (id : identifier) : bool =
+  match List.Assoc.find ~equal:equal_identifier context id with
+  | Some { qualifier = VarProgram; _ } -> true
+  | Some { qualifier = _; _ } -> false
+  | None -> raise (Failure ("Unknown variable " ^ id))
 
 let rec flatten_pair_types (tau : basic_var_type) : basic_var_type list =
   match tau with

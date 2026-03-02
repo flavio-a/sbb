@@ -7,7 +7,7 @@
 - [ ] some rules to actually do stuff
   - [x] top-level ∧ on the rhs becomes two goals (rule)
   - [x] remove existential quantifiers in the premise
-    - [ ] move universal constraint to the premise
+    - [x] move universal constraints to the premise
   - [ ] split *-conjuncts on (program) variables
   - [ ] TODO encode `eta(v) != 0` => `P(v) |- Q(v)` (al momento lo dimostra per tutti i `v` e basta)
 - [ ] evars

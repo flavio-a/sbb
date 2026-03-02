@@ -56,12 +56,7 @@ let%expect_test _ =
   in
   let expected_output =
     make_star
-      [
-        make_and [ dist; make_star [ make_and [ dist ] ]; make_star [] ];
-        make_sure 100;
-        make_sure 110;
-        make_sure 200;
-      ]
+      [ make_and [ dist; dist ]; make_sure 100; make_sure 110; make_sure 200 ]
     |> aoat
   in
   equal_assertion expected_output (sure_no_and input)

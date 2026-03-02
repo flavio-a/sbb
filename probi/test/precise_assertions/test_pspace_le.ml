@@ -9,7 +9,10 @@ let print_le_wrapped_vars vars p q =
   let q_pspace = make_pspace_vars vars q in
   Pspace_ordering.le ctx vars p_pspace q_pspace |> Bool.to_string |> print
 
-let print_le_wrapped = print_le_wrapped_vars vars
+let print_le_wrapped p q =
+  let p_pspace = make_pspace_vars vars p in
+  let q_pspace = make_pspace_p vars q in
+  Pspace_ordering.le ctx vars p_pspace q_pspace |> Bool.to_string |> print
 
 (* Reflexivity *)
 let%expect_test _ =
@@ -103,7 +106,7 @@ let%expect_test _ =
       ("d1", { var_type = Basic Boolean; qualifier = VarProgram });
       ("mui", { var_type = Distribution tau_boolbool; qualifier = VarUniversal });
     ]
-    |> Ir_of_ast.Types.convert_variables_types
+    |> Ir_of_ast.Types.convert_variables_types |> Or_error.ok_exn |> fst
   in
 
   (* (((i0, i1){1} ~ mui))

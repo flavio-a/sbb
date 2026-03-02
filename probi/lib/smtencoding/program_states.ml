@@ -2,7 +2,6 @@
 
 open Ir.Types
 open Ir.Program_states
-open Ir.Environment
 open Base
 
 type accessors_association = (identifier, Z3.Expr.expr) Hashtbl.t

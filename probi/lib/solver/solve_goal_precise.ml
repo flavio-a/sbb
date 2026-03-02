@@ -3,9 +3,7 @@
 
 open Ir.Types
 open Ir.Distribution
-open Ir.Expr
 open Ir.Assertions
-open Ir.Environment
 open Precise_assertions.Make_precise_assertion
 open Precise_assertions.Prob_space
 open Precise_assertions.Pspace_ordering
@@ -17,18 +15,12 @@ open Base.Option.Let_syntax
 let assertion_of_goal (vars : variables_environment)
     ({ lambda; gamma; p; q } : goal) :
     (variables_environment * assertion * assertion) option =
-  let make_id x var_type =
-    ( x,
-      {
-        var_type;
-        qualifier = EnvVarUniversal { expr = ValB true; tau = TBoolean };
-      } )
-  in
+  let make_id x var_type = (x, { var_type; qualifier = VarUniversal }) in
   let%bind vars, constrs =
     List.fold lambda
       ~init:(Some (vars, []))
-      ~f:(fun vars qid ->
-        let%bind vars, constrs = vars in
+      ~f:(fun vars_constrs qid ->
+        let%bind vars, constrs = vars_constrs in
         match qid with
         | QIUniversal (id, tau) -> return (vars @ [ make_id id tau ], constrs)
         | QIExistential _ -> None

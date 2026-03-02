@@ -5,7 +5,6 @@ module ATypes = Ast.Types
 module APrinter = Ast.Printer
 open Ir.Types
 open Ir.Expr
-open Ir.Environment
 open Ir.Distribution
 open Ir.Assertions
 open Ir.Transformations
@@ -53,7 +52,7 @@ let check_single_assertion_definitions (var_types : variables_environment)
             (List.Assoc.add ~equal:equal_identifier var_types x
                {
                  var_type = Types.convert_var_type t;
-                 qualifier = EnvVarExistential;
+                 qualifier = VarExistential;
                })
             p
         in
@@ -78,7 +77,7 @@ let check_single_assertion_definitions (var_types : variables_environment)
         let%map p' =
           go
             (List.Assoc.add ~equal:equal_identifier var_types v
-               { var_type = TBasic eta_ot; qualifier = EnvVarConditioning })
+               { var_type = TBasic eta_ot; qualifier = VarConditioning })
             p
         in
         Conditioning
@@ -116,7 +115,3 @@ let check_assertion_definitions (var_types : variables_environment)
   List.fold ~f:fold_fun ~init:(Ok []) defs
 
 let convert_assertion = check_single_assertion_definitions
-
-let convert_assertion_exn (var_types : variables_environment)
-    (defs : assertion definitions) (p : Ast.Syntax.assertion) : assertion =
-  convert_assertion var_types defs p |> Or_error.ok_exn

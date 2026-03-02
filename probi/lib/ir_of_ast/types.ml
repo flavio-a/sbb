@@ -2,8 +2,8 @@
 
 open Ir.Types
 open Ir.Expr
-open Ir.Environment
 open Base
+open Base.Or_error.Let_syntax
 
 let rec convert_basic_var_type (tau : Ast.Types.syntax_basic_type) :
     basic_var_type =
@@ -19,35 +19,51 @@ let convert_var_type (tau : Ast.Types.syntax_type) : var_type =
   | Ast.Syntax.Basic t -> TBasic (convert_basic_var_type t)
   | Ast.Syntax.Distribution t -> TDistribution (convert_basic_var_type t)
 
-let convert_env_var_type
+let convert_annotated_var_type
     ((var_name, { var_type; qualifier }) :
-      identifier * Ast.Types.annotated_var_type) : identifier * env_var_type =
+      identifier * Ast.Types.annotated_var_type) :
+    (identifier * annotated_var_type * typed_expr) Or_error.t =
   let var_type = convert_var_type var_type in
   let wrap_bool expr = { expr; tau = TBoolean } in
-  (match qualifier with
-    | Ast.Types.VarProgram -> EnvVarProgram
-    | Ast.Types.VarUniversal -> EnvVarUniversal (ValB true |> wrap_bool)
+  let%map qualifier', constr =
+    match qualifier with
+    | Ast.Types.VarProgram -> return (VarProgram, wrap_bool (ValB true))
+    | Ast.Types.VarUniversal -> return (VarUniversal, wrap_bool (ValB true))
     | Ast.Types.VarProbability ->
-        if equal_var_type var_type (TBasic TReal) then
-          let e_real expr : typed_expr = { expr; tau = TReal } in
-          let var_real : annotated_identifier =
-            {
-              id = var_name;
-              tau = { var_type = TBasic TReal; qualifier = VarSelfConstraint };
-              idx = None;
-            }
-          in
-          EnvVarUniversal
-            (Binop
-               ( And,
-                 Binop (LessOrEqual, e_real (Id var_real), e_real (ValR 1.0))
-                 |> wrap_bool,
-                 Binop (LessOrEqual, e_real (ValR 0.0), e_real (Id var_real))
-                 |> wrap_bool )
-            |> wrap_bool)
-        else failwith "AAAAAA")
-  |> fun qualifier -> (var_name, { var_type; qualifier })
+        let%map () =
+          Result.ok_if_true
+            (equal_var_type (TBasic TReal) var_type)
+            ~error:
+              (Error.createf "Probability variable %s must be real type"
+                 var_name)
+        in
+        let wrap_real expr : typed_expr = { expr; tau = TReal } in
+        let var_real : annotated_identifier =
+          {
+            id = var_name;
+            tau = { var_type = TBasic TReal; qualifier = VarUniversal };
+            idx = None;
+          }
+        in
+        ( VarUniversal,
+          Binop
+            ( And,
+              Binop (LessOrEqual, wrap_real (Id var_real), wrap_real (ValR 1.0))
+              |> wrap_bool,
+              Binop (LessOrEqual, wrap_real (ValR 0.0), wrap_real (Id var_real))
+              |> wrap_bool )
+          |> wrap_bool )
+  in
+  (var_name, { var_type; qualifier = qualifier' }, constr)
 
-let convert_variables_types : Ast.Types.variables_types -> variables_environment
-    =
-  List.map ~f:convert_env_var_type
+let convert_variables_types (context : Ast.Types.variables_types) :
+    (variables_environment * typed_expr list) Or_error.t =
+  let true_expr = { expr = ValB true; tau = TBoolean } in
+  let%map context', constraints =
+    List.map context ~f:convert_annotated_var_type
+    |> Or_error.all
+    >>| List.map ~f:(fun (x, tau_x, constr) -> ((x, tau_x), constr))
+    >>| List.unzip
+  in
+  ( context',
+    List.filter constraints ~f:(fun e -> equal_typed_expr true_expr e |> not) )
