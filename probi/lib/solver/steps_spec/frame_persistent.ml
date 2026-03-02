@@ -5,7 +5,7 @@ open Base
 
 let frame_persistent_inner ({ lambda; gamma; p; q } : goal) : goal * bool =
   (* Lifts sure (and pure) in P to the top of bunches *)
-  let p = Ir.Transformations.sure_no_and p in
+  let p = sure_no_and p in
   match is_star p with
   | None -> ({ lambda; gamma; p; q }, false)
   | Some ps ->

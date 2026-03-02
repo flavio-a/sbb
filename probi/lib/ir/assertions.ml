@@ -28,6 +28,10 @@ and assertion_tree =
   | Conditioning of decorated_conditioning
 [@@deriving eq, show { with_path = false }]
 
+let pp_assertion (fmt : Formatter.t) (p : assertion) : unit =
+  pp_assertion_tree fmt p.p
+
+let show_assertion (p : assertion) : string = show_assertion_tree p.p
 let assertion_of_assertion_tree (p : assertion_tree) : assertion = { p }
 let aoat = assertion_of_assertion_tree
 
@@ -49,3 +53,7 @@ let is_sure_pure (p : assertion) : typed_expr option =
 
 let is_conditioning (p : assertion) : decorated_conditioning option =
   match p.p with Conditioning c -> Some c | _ -> None
+
+let is_existential (p : assertion) : (identifier * var_type * assertion) option
+    =
+  match p.p with Exist (x, tau, p') -> Some (x, tau, p') | _ -> None

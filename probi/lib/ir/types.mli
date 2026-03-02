@@ -34,7 +34,7 @@ type annotated_identifier = {
 }
 [@@deriving eq, show]
 
-type 'a definitions = (identifier, 'a) Base.List.Assoc.t
+type 'a definitions = (identifier, 'a) Base.List.Assoc.t [@@deriving eq]
 
 val get_basic_type : var_type -> basic_var_type option
 (** Gets the basic_var_type from a TBasic var_type, or None if the type is a

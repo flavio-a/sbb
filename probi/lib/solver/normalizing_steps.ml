@@ -5,7 +5,6 @@ open State_t
 open Steps_spec
 open Fired_utils
 open Base
-open List.Let_syntax
 
 (* C-CONS when P/Q have the same expression *)
 let c_cons : step = C_cons.c_cons ~only_invertible:true
@@ -22,11 +21,14 @@ let frame_cons : step = fun state -> NotFired state
 (* AND-SPLIT *)
 let and_split : step = And_split.and_split
 
+(* EXISTS-PREMISE *)
+let exists_premise : step = Exists_premise.exists_premise
+
 (** Application engine for normalizing steps.
 
     Since they are all invertible, it's sound to just apply them repeatedly
     until none can be fired anymore. *)
-let apply_normalizing_steps : goal -> goal list =
+let apply_normalizing_steps (state : goal) : goal list =
   let all_steps =
     [
       (* We always apply frame_persistent first and elim_persistent second *)
@@ -36,12 +38,8 @@ let apply_normalizing_steps : goal -> goal list =
       c_cons;
       frame_cons;
       and_split;
+      exists_premise;
     ]
   in
   let composed_step = compose_steps all_steps in
-  let rec go (state : goal) : goal list =
-    match composed_step state with
-    | Fired states' -> states' >>= go
-    | NotFired state -> [ state ]
-  in
-  go
+  state |> iterate_while_fired ~step:composed_step |> step_output_to_list

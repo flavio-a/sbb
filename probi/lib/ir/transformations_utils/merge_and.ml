@@ -4,7 +4,6 @@ open Basic
 open Types
 open Distribution
 open Expr
-open Environment
 open Assertions
 open Freevars
 open Rename
@@ -33,22 +32,6 @@ let lift_exists_above_and (ps : assertion list) :
             ((new_x, tau_x) :: acc, rename_variable x annotated_new_x p')
           else ((x, tau_x) :: acc, p')
       | _ -> (acc, p_inner))
-
-type distr_kind = Forall of typed_expr | Exists | Fixed [@@deriving eq]
-
-let get_mu_output_type (vars : variables_environment) (mu : distribution) :
-    distr_kind * basic_var_type =
-  match mu with
-  | Id x -> (
-      let { qualifier; _ } =
-        List.Assoc.find_exn ~equal:equal_identifier vars x.id
-      in
-      match qualifier with
-      | EnvVarUniversal e -> (Forall e, output_type_of_distribution mu)
-      | EnvVarExistential -> (Exists, output_type_of_distribution mu)
-      | EnvVarProgram | EnvVarConditioning | EnvVarSelfConstraint ->
-          failwith "shouldn't happen")
-  | _ -> (Fixed, output_type_of_distribution mu)
 
 let fold_first ~(init : 'a -> 'acc) ~(f : 'acc -> 'a -> 'acc) (xs : 'a list) :
     'acc =

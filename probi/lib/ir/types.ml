@@ -50,7 +50,7 @@ type annotated_identifier = {
 }
 [@@deriving eq, show]
 
-type 'a definitions = (identifier, 'a) List.Assoc.t
+type 'a definitions = (identifier * 'a) List.t [@@deriving eq]
 
 let get_basic_type (tau : var_type) : basic_var_type option =
   match tau with TBasic tau -> Some tau | TDistribution _ -> None

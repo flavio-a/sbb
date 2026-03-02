@@ -170,9 +170,9 @@ let instantiate_var_in_p (p : assertion) (x : annotated_identifier) (v : value)
       | Star ps ->
           let%map ps = List.map ~f:go ps |> Or_error.all in
           Star ps
-      | Exist (x, tau, p) ->
-          let%map p = go p in
-          Exist (x, tau, p)
+      | Exist (name, tau, p) ->
+          let%map p = if equal_identifier name x.id then return p else go p in
+          Exist (name, tau, p)
       | Dist (ia, mu) ->
           let%bind ia' = replace_var_expr x v ia in
           let%map mu' = replace_var_distribution x v mu in

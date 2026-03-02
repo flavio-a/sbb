@@ -23,6 +23,10 @@ let sure_no_and : assertion -> assertion =
 let split_sure : typed_expr -> typed_expr list =
   Transformations_utils.Basic.split_sure
 
+(** Lift all existential quantifiers in the current bunch at the top of the
+    bunch. Uses names free w.r.t. a given set. *)
+let lift_exists_bunch = Transformations_utils.Basic.lift_exists_bunch
+
 (** Transform [x1 ~ mu1 ∧ x2 ~ mu2] into
     [∃ mu12 . ([marginals(mu12) = (mu1, mu2)] ∧ (x1, x2) ~ mu12)]. *)
 let merge_and_dist : assertion -> assertion =
