@@ -77,10 +77,10 @@ type bexpr =
       [@printer
         fun fmt (b1, b2) ->
           fprintf fmt "%s ∨ %s" (show_bexpr b1) (show_bexpr b2)]
-  | BMarginalsEq of distribution * int list * distribution
+  | BMarginalEq of distribution * int list * distribution
       [@printer
         fun fmt (mu, idx_list, mu') ->
-          fprintf fmt "marginals(%s)[%s] = (%s)" (show_distribution mu)
+          fprintf fmt "marginal(%s)[%s] = (%s)" (show_distribution mu)
             (List.map idx_list ~f:Int.to_string |> String.concat ~sep:", ")
             (show_distribution mu')]
 [@@deriving eq, show { with_path = false }]

@@ -1,4 +1,3 @@
-open Ir.Types
 open Ir.Assertions
 open Base
 
@@ -19,11 +18,3 @@ let find_matching_star_conjunct (pred : assertion -> bool) (p : assertion)
       is_star q
       |> Option.map ~f:(fun qs ->
           filtered_ps |> List.filter ~f:(List.mem qs ~equal:equal_assertion)))
-
-(** Get a name fresh wrt to the given set of identifiers. *)
-let fresh_name (varset : Properties.FV.var_set) : identifier =
-  let rec get_new (n : int) : string =
-    let fresh = "#" ^ Int.to_string n in
-    if Set.mem varset fresh then get_new (n + 1) else fresh
-  in
-  get_new 0

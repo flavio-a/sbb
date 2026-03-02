@@ -58,10 +58,10 @@ type expr =
         fun fmt (ag, a1, a2) ->
           fprintf fmt "%s ? %s : %s" (show_expr ag.expr) (show_expr a1.expr)
             (show_expr a2.expr)]
-  | MarginalsEq of distribution * int list * distribution
+  | MarginalEq of distribution * int list * distribution
       [@printer
         fun fmt (mu, idx_list, mu') ->
-          fprintf fmt "marginals(%s)[%s] = (%s)" (show_distribution mu)
+          fprintf fmt "marginal(%s)[%s] = (%s)" (show_distribution mu)
             (List.map idx_list ~f:Int.to_string |> String.concat ~sep:", ")
             (show_distribution mu')]
   | ProbOf of distribution * value

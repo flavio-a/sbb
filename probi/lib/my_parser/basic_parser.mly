@@ -141,7 +141,7 @@ bexpr:
   | bexpr OR bexpr
     { Syntax.BOr ($1, $3) }
   | MARGINALS "(" mu = distribution ")" "[" idx = INT "]" EQUAL mu2 = distribution
-    { Syntax.BMarginalsEq (mu, [idx], mu2) }
+    { Syntax.BMarginalEq (mu, [idx], mu2) }
 
 %public syntax_type_base:
   | BOOL_T

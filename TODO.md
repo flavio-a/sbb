@@ -2,10 +2,12 @@
 - [ ] best-effort ∧-elimination
   - [x] transform `|.| ∧ P` -> `|.| * P`
   - [x] transform `x1 ~ mu1 ∧ x2 ~ mu2` -> `(x1, x2) ~ mu12` with the right constraints on `mu12`
-    - with a caveat, same distributions produce the same joined distribution (this is an approximation, should put some quantifiers around)
+    - [x] add and existential quantifier around the new distribution
   - [x] top-level ∧ on the rhs becomes two goals (rule)
 - [ ] some rules to actually do stuff
   - [x] top-level ∧ on the rhs becomes two goals (rule)
+  - [ ] remove existential quantifiers in the premise
+    - [ ] move universal constraint to the premise
   - [ ] split *-conjuncts on (program) variables
   - [ ] TODO encode `eta(v) != 0` => `P(v) |- Q(v)` (al momento lo dimostra per tutti i `v` e basta)
 - [ ] evars

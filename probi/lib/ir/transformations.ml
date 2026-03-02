@@ -23,11 +23,7 @@ let sure_no_and : assertion -> assertion =
 let split_sure : typed_expr -> typed_expr list =
   Transformations_utils.Basic.split_sure
 
-(** Transform [x1 ~ mu1 ∧ x2 ~ mu2] -> [(x1, x2) ~ mu12]. Output the new
-    assertion and the new variable [mu12], together with its qualifier (that may
-    contain additional constraints). *)
-let merge_and_dist :
-    Environment.variables_environment ->
-    assertion ->
-    Environment.variables_environment * assertion =
+(** Transform [x1 ~ mu1 ∧ x2 ~ mu2] into
+    [∃ mu12 . ([marginals(mu12) = (mu1, mu2)] ∧ (x1, x2) ~ mu12)]. *)
+let merge_and_dist : assertion -> assertion =
   Transformations_utils.Merge_and.merge_and_dist

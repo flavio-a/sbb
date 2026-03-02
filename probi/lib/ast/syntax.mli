@@ -43,7 +43,7 @@ type bexpr =
   | Comparison of aexpr_comp_op * aexpr * aexpr
   | BAnd of bexpr * bexpr
   | BOr of bexpr * bexpr
-  | BMarginalsEq of distribution * int list * distribution
+  | BMarginalEq of distribution * int list * distribution
 [@@deriving eq, show]
 
 type syntax_basic_type =

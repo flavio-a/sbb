@@ -243,7 +243,7 @@ let convert_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
         | GreaterThan -> check_comparison a1 a2 >>| repack GreaterThan)
     | BAnd (b1, b2) -> check_bools "and" b1 b2 >>| repack And
     | BOr (b1, b2) -> check_bools "or" b1 b2 >>| repack Or
-    | BMarginalsEq (mu, idx_list, mu') ->
+    | BMarginalEq (mu, idx_list, mu') ->
         let%bind mu = convert_distribution var_types mu in
         let%bind mu' = convert_distribution var_types mu' in
         let mu_types = output_type_of_distribution mu |> flatten_pair_types in
@@ -270,14 +270,12 @@ let convert_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
                 "List of indices must be the same length as the number of \
                  output types of rhs: %s"
                 (Ast.Syntax.show_bexpr b))
-        >>| fun () -> { expr = MarginalsEq (mu, idx_list, mu'); tau = TBoolean }
+        >>| fun () -> { expr = MarginalEq (mu, idx_list, mu'); tau = TBoolean }
   in
   go
 
-(* marginals(mu0-mu1)[0] = (mu0) *)
-
 (** Check that an indexed boolean expression is correctly defined given some
-    variable typings, and convert it to IR.. *)
+    variable typings, and convert it to IR. *)
 let convert_indexed_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
     (var_types : variables_environment) :
     ASyntax.indexed_bexpr -> typed_expr Base.Or_error.t =

@@ -30,7 +30,7 @@ type expr =
   | Unop of expr_un_op * typed_expr
   | Binop of expr_bin_op * typed_expr * typed_expr
   | TernaryOp of typed_expr * typed_expr * typed_expr
-  | MarginalsEq of
+  | MarginalEq of
       Distribution.distribution * int list * Distribution.distribution
   | ProbOf of Distribution.distribution * Program_states.value
 [@@deriving eq, show]

@@ -1,6 +1,5 @@
 (** Mostly deconstructors *)
 
-open Ir.Types
 open Ir.Assertions
 open Base
 
@@ -14,6 +13,3 @@ val find_matching_star_conjunct :
 (** Given a predicate on assertions and two assertions p, q, checks if they are
     both star at the top level and find a *-conjunct that appears in both and
     satisfy the predicate. *)
-
-val fresh_name : Properties.FV.var_set -> identifier
-(** Get a name fresh wrt to the given set of identifiers. *)

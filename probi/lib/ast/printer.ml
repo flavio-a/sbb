@@ -42,7 +42,7 @@ let rec string_of_bexpr_indexed (context : Types.variables_types) (b : bexpr)
       string_of_bexpr_indexed context b1 i
       ^ " ∨ "
       ^ string_of_bexpr_indexed context b2 i
-  | BMarginalsEq _ -> show_bexpr b
+  | BMarginalEq _ -> show_bexpr b
 
 let string_of_indexed_aexpr (context : Types.variables_types)
     ((a, i) : indexed_aexpr) : string =

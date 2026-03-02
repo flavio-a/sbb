@@ -9,13 +9,15 @@ let () =
     (Ir.Printer.string_of_assertion parsed_file.p)
     (Ir.Printer.string_of_assertion parsed_file.q)
   |> Stdlib.print_endline;
-  let vars1, p' =
+  let p' =
     parsed_file.p |> Ir.Transformations.sure_no_and
-    |> Ir.Transformations.merge_and_dist parsed_file.variables_types
+    |> Ir.Transformations.merge_and_dist
   in
   let goal = { lambda = []; gamma = []; p = p'; q = parsed_file.q } in
   let ctx = Z3.mk_context [] in
-  let get_result = Solve_goal_precise.solve_goal_precise ctx vars1 in
+  let get_result =
+    Solve_goal_precise.solve_goal_precise ctx parsed_file.variables_types
+  in
   let goals = Normalizing_steps.apply_normalizing_steps goal in
   let results =
     goals

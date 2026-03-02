@@ -59,10 +59,10 @@ let rename_var_expr (oldx : identifier) (newx : annotated_identifier) :
     | Binop (op, a1, a2) -> { expr = Binop (op, go a1, go a2); tau = a.tau }
     | TernaryOp (ag, a1, a2) ->
         { expr = TernaryOp (ag, go a1, go a2); tau = a.tau }
-    | MarginalsEq (mu, idx_list, mu') ->
+    | MarginalEq (mu, idx_list, mu') ->
         {
           expr =
-            MarginalsEq
+            MarginalEq
               ( rename_var_distribution oldx newx mu,
                 idx_list,
                 rename_var_distribution oldx newx mu' );
@@ -122,10 +122,10 @@ let rec replace_var_expr (x : annotated_identifier) (v : value) (a : typed_expr)
       let%bind a1' = r a1 in
       let%bind a2' = r a2 in
       return (TernaryOp (ag', a1', a2') |> warp_a_type)
-  | MarginalsEq (mu, idx_list, mu') ->
+  | MarginalEq (mu, idx_list, mu') ->
       let%bind mu = replace_var_distribution x v mu in
       let%bind mu' = replace_var_distribution x v mu' in
-      return (MarginalsEq (mu, idx_list, mu') |> warp_a_type)
+      return (MarginalEq (mu, idx_list, mu') |> warp_a_type)
   | ProbOf (mu, va) ->
       let%bind mu = replace_var_distribution x v mu in
       return (ProbOf (mu, va) |> warp_a_type)
