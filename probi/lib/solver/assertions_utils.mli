@@ -1,5 +1,3 @@
-(** Mostly deconstructors *)
-
 open Ir.Assertions
 open Base
 

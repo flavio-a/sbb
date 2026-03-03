@@ -40,6 +40,9 @@ let check_single_assertion_definitions (var_types : variables_environment)
             None b
         in
         Pure b' |> aoat
+    | Sure (b, i) ->
+        let%map b' = Expr.convert_bexpr var_types (Some i) b in
+        Star (List.map ~f:(fun b -> Sure b |> aoat) (split_sure b')) |> aoat
     | And ps ->
         let%map ps' = List.map ~f:(go var_types) ps |> Or_error.all in
         And ps' |> aoat
@@ -68,9 +71,6 @@ let check_single_assertion_definitions (var_types : variables_environment)
             (show_basic_var_type a'.tau)
             (show_distribution mu')
             (show_basic_var_type mu_ot)
-    | Sure (b, i) ->
-        let%map b' = Expr.convert_bexpr var_types (Some i) b in
-        Star (List.map ~f:(fun b -> Sure b |> aoat) (split_sure b')) |> aoat
     | Conditioning (eta, v, p) ->
         let%bind eta' = Expr.convert_distribution var_types eta in
         let eta_ot = Ir.Distribution.output_type_of_distribution eta' in

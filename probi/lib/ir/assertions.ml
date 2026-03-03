@@ -11,9 +11,9 @@ type assertion = { p : assertion_tree }
 and decorated_conditioning = {
   eta : distribution;
   v : identifier;
-  (* Expressions |E = v| that partitions a conditioning. We only store the
-     E (v must be the conditioning variable) *)
   exprs : typed_expr list;
+      (** Expressions |E = v| that partitions a conditioning. We only store the
+          E (v must be the conditioning variable) *)
   p : assertion;
 }
 
@@ -27,9 +27,6 @@ and assertion_tree =
   | Exist of string * var_type * assertion
   | Conditioning of decorated_conditioning
 [@@deriving eq, show { with_path = false }]
-
-let pp_assertion (fmt : Formatter.t) (p : assertion) : unit =
-  pp_assertion_tree fmt p.p
 
 let show_assertion (p : assertion) : string = show_assertion_tree p.p
 let assertion_of_assertion_tree (p : assertion_tree) : assertion = { p }

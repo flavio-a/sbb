@@ -93,6 +93,34 @@ let rec split_sure (b : typed_expr) : typed_expr list =
   | Binop (And, b1, b2) -> List.concat_map ~f:split_sure [ b1; b2 ]
   | _ -> [ b ]
 
+(* Goes through an assertion and "normalizes" equalities. Normalized equalities
+   have identifiers on the left first, and if both LHS and RHS are identifiers
+   they are sorted (lexicografically). *)
+let rec normalize_equalities (b : typed_expr) : typed_expr =
+  let wrap_in_b expr = { expr; tau = b.tau } in
+  match b.expr with
+  | Binop (Equal, b1, b2) ->
+      (let b1 = normalize_equalities b1 in
+       let b2 = normalize_equalities b2 in
+       match (is_id b1, is_id b2) with
+       | None, None -> (b1, b2)
+       | None, Some _ -> (b2, b1)
+       | Some _, None -> (b1, b2)
+       | Some x1, Some x2 ->
+           if le_annotated_identifier_notype x1 x2 then (b1, b2) else (b2, b1))
+      |> fun (b1, b2) -> Binop (Equal, b1, b2) |> wrap_in_b
+  | Id _ | ValI _ | ValB _ | ValR _ -> b
+  | Unop (op, b') -> Unop (op, normalize_equalities b') |> wrap_in_b
+  | Binop (op, b1, b2) ->
+      Binop (op, normalize_equalities b1, normalize_equalities b2) |> wrap_in_b
+  | TernaryOp (bg, b1, b2) ->
+      TernaryOp
+        ( normalize_equalities bg,
+          normalize_equalities b1,
+          normalize_equalities b2 )
+      |> wrap_in_b
+  | MarginalEq (_, _, _) | ProbOf (_, _) -> b
+
 (** Lift all existential quantifiers in the current bunch at the top of the
     bunch. *)
 let rec lift_exists_bunch (p : assertion) : assertion =

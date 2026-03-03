@@ -37,3 +37,5 @@ type expr =
 
 and typed_expr = { expr : expr; tau : Types.basic_var_type }
 [@@deriving eq, show]
+
+val is_id : typed_expr -> Types.annotated_identifier option

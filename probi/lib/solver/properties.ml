@@ -21,18 +21,6 @@ let rec is_precise (p : assertion) : bool =
       && is_precise p
   | Relational _ -> false
 
-(** Check if an assertion is persistent (conservative approximation) *)
-let rec is_persistent (p : assertion) : bool =
-  match p.p with
-  | Pure _ -> true
-  | Sure _ -> true
-  | Dist _ -> false
-  | Relational _ -> false (* TODO check *)
-  | And ps -> List.for_all ~f:is_persistent ps
-  | Star ps -> List.for_all ~f:is_persistent ps
-  | Exist (_x, _t, p) -> is_persistent p
-  | Conditioning _ -> false
-
 (** Compute the set of indices of an assertion (syntactic approximation) *)
 let rec indices (p : assertion) : IDXS.t =
   match p.p with

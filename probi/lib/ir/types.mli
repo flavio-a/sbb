@@ -1,4 +1,4 @@
-type identifier = string [@@deriving eq, show]
+type identifier = string [@@deriving eq, show, ord]
 
 type basic_var_type =
   | TBoolean
@@ -41,6 +41,9 @@ val is_program_variable_type : annotated_var_type -> bool
 val get_identifier_idx : int option -> int
 val is_universal_variable : annotated_var_type -> bool
 val is_program_variable : annotated_var_type definitions -> identifier -> bool
+
+val le_annotated_identifier_notype :
+  annotated_identifier -> annotated_identifier -> bool
 
 val flatten_pair_types : basic_var_type -> basic_var_type list
 (** Given a type, flattens it's pair structure in a list, preserving order *)

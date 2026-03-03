@@ -27,7 +27,8 @@ let assertion_of_goal (vars : variables_environment)
         | QIConditioning (id, eta) ->
             return
               ( vars @ [ make_id id (TBasic (output_type_of_distribution eta)) ],
-                (* TODO add eta(v) != 0 as constraint. Requires encoding of expr mu(v) where v is a variable, not a value. *)
+                (* TODO add eta(v) != 0 as constraint. Requires encoding of expr
+                   mu(v) where v is a variable, not a value. *)
                 constrs ))
   in
   return

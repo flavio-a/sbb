@@ -9,8 +9,5 @@ open Base
 val is_precise : assertion -> bool
 (** Check if an assertion is precise (conservative approximation) *)
 
-val is_persistent : assertion -> bool
-(** Check if an assertion is persistent (conservative approximation) *)
-
 val indices : assertion -> IDXS.t
 (** Compute the set of indices of an assertion (syntactic approximation) *)

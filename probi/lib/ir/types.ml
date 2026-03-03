@@ -6,7 +6,7 @@
 open Base
 
 (* Identifiers *)
-type identifier = string [@@deriving eq, show]
+type identifier = string [@@deriving eq, show, ord]
 
 (* Basic (ie. not distributions) types *)
 type basic_var_type =
@@ -70,6 +70,12 @@ let is_program_variable (context : annotated_var_type definitions)
   | Some { qualifier = VarProgram; _ } -> true
   | Some { qualifier = _; _ } -> false
   | None -> raise (Failure ("Unknown variable " ^ id))
+
+let le_annotated_identifier_notype (x1 : annotated_identifier)
+    (x2 : annotated_identifier) : bool =
+  let cmp_id = String.compare x1.id x2.id in
+  if Int.equal 0 cmp_id then Option.compare Int.compare x1.idx x2.idx <= 0
+  else cmp_id < 0
 
 let rec flatten_pair_types (tau : basic_var_type) : basic_var_type list =
   match tau with

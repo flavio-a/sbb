@@ -23,6 +23,11 @@ let sure_no_and : assertion -> assertion =
 let split_sure : typed_expr -> typed_expr list =
   Transformations_utils.Basic.split_sure
 
+(** Normalizes equalities. Normalized equalities have identifiers on the left
+    first and sorted lexicografically. *)
+let normalize_equalities : typed_expr -> typed_expr =
+  Transformations_utils.Basic.normalize_equalities
+
 (** Lift all existential quantifiers in the current bunch at the top of the
     bunch. Uses names free w.r.t. a given set. *)
 let lift_exists_bunch = Transformations_utils.Basic.lift_exists_bunch

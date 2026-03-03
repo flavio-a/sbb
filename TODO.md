@@ -11,27 +11,22 @@
   - [ ] split *-conjuncts on (program) variables
   - [ ] TODO encode `eta(v) != 0` => `P(v) |- Q(v)` (al momento lo dimostra per tutti i `v` e basta)
 - [ ] evars
+  - [ ] matching
+  - [ ] unification
 - [ ] frame inference
 
 # TODO list
-- support for `conditioning`
-  - better syntax (allow `P` to depend on `v`)
-  - try to handle condition variable universally first, substitution as a fallback (if you can handle universally, you can do all cases in one go and support unknown distributions)
-- tests:
-  - `Solver.Properties.is_precise`
-- `precise_assertions.make_precise_assertion`: TODO rename bound variables on conds to avoid captures
-- `precise_assertions.make_precise_assertion`: TODO check if mu is finite support
+- [ ] conditioning syntax (allow `P` to depend on `v`)
+- [ ] try to handle condition variable universally first, substitution as a fallback
+- [ ] `precise_assertions.make_precise_assertion`: TODO rename bound variables on conds to avoid captures
+- [ ] split pair equalities (?)
 
-- TODO: split pair equalities (?)
+- [ ] extend types: bounded integers
+  - [ ] support in ast and parser
+  - [ ] support in SMT and make leaf prob_space (is there anything to do?)
+  - [ ] typecheck of expr in assertions (after support in ast)
 
-- extend types: bounded integers
-  - TODO: support in ast and parser
-  - TODO: support in SMT and make leaf prob_space (is there anything to do?)
-  - TODO: typecheck of expr in assertions (after support in ast)
-
-- complex distributions
-  - more primitive distributions
-  - define the language
-  - typechecking
-
-- remove constraints from universal quantifiers and encode them as pure facts in the premise (?)
+- [ ] complex distributions
+  - [ ] more primitive distributions
+  - [ ] define the language
+  - [ ] typechecking

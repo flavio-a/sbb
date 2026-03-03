@@ -72,3 +72,6 @@ type expr =
 
 and typed_expr = { expr : expr; tau : basic_var_type }
 [@@deriving eq, show { with_path = false }]
+
+let is_id (e : typed_expr) : annotated_identifier option =
+  match e.expr with Id x -> Some x | _ -> None
