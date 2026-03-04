@@ -14,6 +14,9 @@ type quantified_identifier =
   | QIConditioning of identifier * distribution
 [@@deriving eq, show { with_path = false }]
 
+let is_existential_qi (qi : quantified_identifier) : bool =
+  match qi with QIExistential _ -> true | _ -> false
+
 type goal = {
   lambda : quantified_identifier list;
   gamma : typed_expr list;

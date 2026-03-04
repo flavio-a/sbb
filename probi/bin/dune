@@ -6,9 +6,9 @@
 (executable
  (public_name solve_precise)
  (name solve_precise)
- (libraries base my_parser solver precise_assertions))
+ (libraries base my_parser solver precise_assertions z3))
 
 (executable
  (public_name test)
  (name test)
- (libraries base my_parser solver precise_assertions))
+ (libraries base my_parser solver precise_assertions z3))

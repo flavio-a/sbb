@@ -124,9 +124,9 @@ let mk_probabilities_match (ctx : Z3.context)
   in
   Z3.Boolean.mk_and ctx combined_probs
 
-(** <= between probability spaces: checks p1 <= p2 *)
+(** <= between probability spaces: checks p1 <= p2. *)
 let le (ctx : Z3.context) (vars : Ir.Types.variables_environment)
-    (p1 : prob_space) (p2 : prob_space) : bool =
+    (p1 : prob_space) (p2 : prob_space) : Z3.Solver.status =
   let prefix = "_u_st_" in
   (* Stdlib.print_endline "Starting encoding..."; *)
   let accessors, st_vars =
@@ -151,4 +151,4 @@ let le (ctx : Z3.context) (vars : Ir.Types.variables_environment)
   let solver = Z3.Solver.mk_solver ctx None in
   Z3.Solver.add solver [ le_expr |> Encode_expr.z3_simplify_bexpr_expr ctx ];
   (* Stdlib.print_endline (Z3.Solver.to_string solver); *)
-  Smtencoding.Utils.is_sat solver []
+  Z3.Solver.check solver []

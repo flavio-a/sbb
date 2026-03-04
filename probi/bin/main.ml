@@ -22,13 +22,19 @@ let () =
   let results =
     goals
     |> List.map ~f:(fun g -> (g, get_result g))
-    |> List.filter ~f:(fun (_, r) ->
-        not (equal_option equal_bool (Some true) r))
+    |> List.filter_map ~f:(fun (g, r) ->
+        match r with
+        | Result.Ok true -> None
+        | Result.Ok false -> Some (g, None)
+        | Result.Error e -> Some (g, Some e))
   in
   if List.is_empty results then Stdlib.print_endline "true"
   else
     List.iter results ~f:(fun (g, r) ->
         (match r with
-          | None -> Printf.sprintf "Goal not precise: %s" (show_goal g)
-          | Some _ -> Printf.sprintf "Goal false: %s" (show_goal g))
+          | Some reason ->
+              Printf.sprintf "Goal not solved because of %s:\n %s"
+                (Solve_goal_precise.show_failure_reason reason)
+                (show_goal g)
+          | None -> Printf.sprintf "Goal false: %s" (show_goal g))
         |> Stdlib.print_endline)

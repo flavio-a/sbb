@@ -38,4 +38,4 @@ let () =
         Precise_assertions.Pspace_ordering.le ctx parsed_file.variables_types
           q_pspace p_pspace
       in
-      Printf.sprintf "%b" result |> Stdlib.print_endline
+      result |> Z3.Solver.string_of_status |> Stdlib.print_endline
