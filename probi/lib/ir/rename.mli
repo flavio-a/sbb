@@ -17,3 +17,7 @@ val replace_var_expr :
 
 val replace_var_distribution :
   annotated_identifier -> value -> distribution -> distribution Or_error.t
+
+val replace_distr :
+  annotated_identifier -> distribution -> assertion -> assertion Or_error.t
+(** Replaces a distribution variable with a distribution *)

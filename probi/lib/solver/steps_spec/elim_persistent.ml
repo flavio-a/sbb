@@ -23,9 +23,11 @@ let elim_persistent_inner ({ lambda; gamma; p; q } : goal) : goal * bool =
   match is_star q with
   | None -> ({ lambda; gamma; p; q }, false)
   | Some qs ->
-      (* For every expression in gamma, removes them from Q *)
-      List.fold gamma ~init:(qs, false) ~f:(fun (qs', fired) e ->
-          (elim_pure_sure e qs', fired || elim_something e qs'))
-      |> fun (qs', fired) -> ({ lambda; gamma; p; q = Star qs' |> aoat }, fired)
+      let qs', fired =
+        (* For every expression in gamma, removes them from Q *)
+        List.fold gamma ~init:(qs, false) ~f:(fun (qs', fired) e ->
+            (elim_pure_sure e qs', fired || elim_something e qs'))
+      in
+      ({ lambda; gamma; p; q = Star qs' |> aoat }, fired)
 
 let elim_persistent = Fired_utils.fire_of_flag ~f:elim_persistent_inner

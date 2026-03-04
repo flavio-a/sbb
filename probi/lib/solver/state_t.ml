@@ -1,6 +1,7 @@
 (** Description of the internal representation of the solver's state *)
 
 open Ir.Types
+open Ir.Expr
 open Ir.Distribution
 open Ir.Assertions
 open Base
@@ -15,7 +16,7 @@ type quantified_identifier =
 
 type goal = {
   lambda : quantified_identifier list;
-  gamma : Ir.Expr.typed_expr list;
+  gamma : typed_expr list;
   p : assertion;
   q : assertion;
 }

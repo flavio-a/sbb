@@ -37,7 +37,6 @@ type var_qualifier =
   | VarUniversal
   | VarExistential
   | VarConditioning
-  | VarSelfConstraint
 [@@deriving eq, show { with_path = false }]
 
 type annotated_var_type = { var_type : var_type; qualifier : var_qualifier }
@@ -62,7 +61,10 @@ let is_program_variable_type (tau : annotated_var_type) : bool =
 let get_identifier_idx : int option -> int = Option.value ~default:1
 
 let is_universal_variable (v : annotated_var_type) : bool =
-  match v.qualifier with VarUniversal -> true | _ -> false
+  equal_var_qualifier VarUniversal v.qualifier
+
+let is_existential_variable (v : annotated_var_type) : bool =
+  equal_var_qualifier VarExistential v.qualifier
 
 let is_program_variable (context : annotated_var_type definitions)
     (id : identifier) : bool =

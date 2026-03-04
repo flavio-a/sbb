@@ -29,7 +29,7 @@ let normalize_equalities : typed_expr -> typed_expr =
   Transformations_utils.Basic.normalize_equalities
 
 (** Lift all existential quantifiers in the current bunch at the top of the
-    bunch. Uses names free w.r.t. a given set. *)
+    bunch. *)
 let lift_exists_bunch = Transformations_utils.Basic.lift_exists_bunch
 
 (** Transform [x1 ~ mu1 ∧ x2 ~ mu2] into

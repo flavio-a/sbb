@@ -24,6 +24,9 @@ let and_split : step = And_split.and_split
 (* EXISTS-PREMISE *)
 let exists_premise : step = Exists_premise.exists_premise
 
+(* REMOVE-VARIABLE *)
+let remove_variables : step = Remove_variables.remove_variables
+
 (** Application engine for normalizing steps.
 
     Since they are all invertible, it's sound to just apply them repeatedly
@@ -39,6 +42,7 @@ let apply_normalizing_steps (state : goal) : goal list =
       frame_cons;
       and_split;
       exists_premise;
+      remove_variables;
     ]
   in
   let composed_step = compose_steps all_steps in

@@ -17,7 +17,6 @@ type var_qualifier =
   | VarUniversal
   | VarExistential
   | VarConditioning
-  | VarSelfConstraint
 [@@deriving eq, show]
 
 type annotated_var_type = { var_type : var_type; qualifier : var_qualifier }
@@ -40,6 +39,7 @@ val get_basic_type : var_type -> basic_var_type option
 val is_program_variable_type : annotated_var_type -> bool
 val get_identifier_idx : int option -> int
 val is_universal_variable : annotated_var_type -> bool
+val is_existential_variable : annotated_var_type -> bool
 val is_program_variable : annotated_var_type definitions -> identifier -> bool
 
 val le_annotated_identifier_notype :

@@ -47,6 +47,19 @@ let replace_var_distribution (x : annotated_identifier) (v : value) :
   in
   go
 
+let replace_distr_distribution (x : annotated_identifier) (eta : distribution) :
+    distribution -> distribution Or_error.t =
+  let rec go (mu : distribution) =
+    match mu with
+    | BernoulliF _ | BernoulliI _ | Uniform _ -> return eta
+    | IndepProd (mu1, mu2) ->
+        let%bind mu1 = go mu1 in
+        let%bind mu2 = go mu2 in
+        IndepProd (mu1, mu2) |> return
+    | Id y -> (if equal_annotated_identifier x y then eta else mu) |> return
+  in
+  go
+
 let rename_var_expr (oldx : identifier) (newx : annotated_identifier) :
     typed_expr -> typed_expr =
   let rec go a =
@@ -130,6 +143,34 @@ let rec replace_var_expr (x : annotated_identifier) (v : value) (a : typed_expr)
       let%bind mu = replace_var_distribution x v mu in
       return (ProbOf (mu, va) |> warp_a_type)
 
+let replace_distr_expr (x : annotated_identifier) (eta : distribution) :
+    typed_expr -> typed_expr Or_error.t =
+  let rec go (a : typed_expr) =
+    let warp_a_type expr = return { expr; tau = a.tau } in
+    match a.expr with
+    | Id _ | ValI _ | ValB _ | ValR _ -> return a
+    | Unop (op, a1) ->
+        let%bind a1 = go a1 in
+        Unop (op, a1) |> warp_a_type
+    | Binop (op, a1, a2) ->
+        let%bind a1 = go a1 in
+        let%bind a2 = go a2 in
+        Binop (op, a1, a2) |> warp_a_type
+    | TernaryOp (ag, a1, a2) ->
+        let%bind ag = go ag in
+        let%bind a1 = go a1 in
+        let%bind a2 = go a2 in
+        TernaryOp (ag, a1, a2) |> warp_a_type
+    | MarginalEq (mu, idxs, mu') ->
+        let%bind mu = replace_distr_distribution x eta mu in
+        let%bind mu' = replace_distr_distribution x eta mu' in
+        MarginalEq (mu, idxs, mu') |> warp_a_type
+    | ProbOf (mu, v) ->
+        let%bind mu = replace_distr_distribution x eta mu in
+        ProbOf (mu, v) |> warp_a_type
+  in
+  go
+
 (** Renaming of variables *)
 let rec rename_variable (oldx : identifier) (newx : annotated_identifier)
     (p : assertion) : assertion =
@@ -192,5 +233,50 @@ let instantiate_var_in_p (p : assertion) (x : annotated_identifier) (v : value)
           let%map ib' = replace_var_expr x v ib in
           Relational ib')
     >>| aoat
+  in
+  go p
+
+let replace_distr (x : annotated_identifier) (eta : distribution)
+    (p : assertion) : assertion Or_error.t =
+  let%bind () =
+    Result.ok_if_true
+      (equal_var_type x.tau.var_type
+         (TDistribution (output_type_of_distribution eta)))
+      ~error:
+        (Error.createf
+           "Can't replace non-distribution variable %s with a distribution" x.id)
+  in
+  let rec go (p : assertion) : assertion Or_error.t =
+    match p.p with
+    | Pure b ->
+        let%map b = replace_distr_expr x eta b in
+        Pure b |> aoat
+    | Sure b ->
+        let%map b = replace_distr_expr x eta b in
+        Sure b |> aoat
+    | Dist (e, mu) ->
+        let%bind e = replace_distr_expr x eta e in
+        let%map mu = replace_distr_distribution x eta mu in
+        Dist (e, mu) |> aoat
+    | Relational b ->
+        let%map b = replace_distr_expr x eta b in
+        Relational b |> aoat
+    | And ps ->
+        let%map ps = List.map ps ~f:go |> Result.all in
+        And ps |> aoat
+    | Star ps ->
+        let%map ps = List.map ps ~f:go |> Result.all in
+        Star ps |> aoat
+    | Exist (name, tau, p) ->
+        let%map p = if equal_identifier name x.id then return p else go p in
+        Exist (name, tau, p) |> aoat
+    | Conditioning { eta; v = v_cond; p; exprs } ->
+        if equal_identifier v_cond x.id then return p
+        else
+          let%bind p' = go p in
+          let%map exprs' =
+            List.map ~f:(replace_distr_expr x eta) exprs |> Or_error.all
+          in
+          Conditioning { eta; v = v_cond; p = p'; exprs = exprs' } |> aoat
   in
   go p

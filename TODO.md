@@ -12,6 +12,7 @@
   - [ ] TODO encode `eta(v) != 0` => `P(v) |- Q(v)` (al momento lo dimostra per tutti i `v` e basta)
 - [ ] evars
   - [ ] matching
+    - [ ] improve `Solver.Assertions_utils.are_expr_equal`
   - [ ] unification
 - [ ] frame inference
 
