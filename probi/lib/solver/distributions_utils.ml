@@ -1,7 +1,9 @@
 open Ir.Types
-open Ir.Expr
+open Ir.Program_states
 open Ir.Distribution
+open Ir.Expr
 open Ir.Assertions
+open Ir.Rename
 open Ir.Transformations
 open Base
 open Base.Option.Let_syntax
@@ -17,7 +19,8 @@ let rec get_distr_evars (mu : distribution) : annotated_identifier list =
 
 type unifier =
   | UEDistr of annotated_identifier * distribution
-  | UEBasic of annotated_identifier * typed_expr
+  | UEBasicV of annotated_identifier * value
+  | UEBasicI of annotated_identifier * annotated_identifier
 
 (** Unify two distributions, under the assumption that mu1 has no evars.
 
@@ -43,10 +46,8 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
       | BernoulliI x2 ->
           if is_existential_variable x2.tau then
             match mu1 with
-            | BernoulliF p1 ->
-                [ UEBasic (x2, { expr = ValR p1; tau = TReal }) ] |> return
-            | BernoulliI x1 ->
-                [ UEBasic (x2, { expr = Id x1; tau = TReal }) ] |> return
+            | BernoulliF p1 -> [ UEBasicV (x2, RealV p1) ] |> return
+            | BernoulliI x1 -> [ UEBasicI (x2, x1) ] |> return
             | Uniform _ | IndepProd _ -> None
             | Id _ -> None
           else None
@@ -60,13 +61,25 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
           | IndepProd (mu11, mu12) ->
               let%bind u1 = go mu11 mu21 in
               let%bind u2 = go mu12 mu22 in
-              return (u1 @ u2)
+              return (List.unordered_append u1 u2)
           | _ -> None)
       | Id x2 ->
           if is_existential_variable x2.tau then return [ UEDistr (x2, mu1) ]
           else None
     in
     go mu1 mu2
+
+let apply_unifier (q : assertion) (unifier : unifier) : assertion =
+  match unifier with
+  | UEDistr (x, mu) -> replace_distr x mu q |> Or_error.ok_exn
+  | UEBasicV (x, v) -> replace_var x v q |> Or_error.ok_exn
+  | UEBasicI (x, y) -> rename_variable x.id y q
+
+let apply_unifier_expr (e : typed_expr) (unifier : unifier) : typed_expr =
+  match unifier with
+  | UEDistr (x, mu) -> replace_distr_expr x mu e |> Or_error.ok_exn
+  | UEBasicV (x, v) -> replace_var_expr x v e |> Or_error.ok_exn
+  | UEBasicI (x, y) -> rename_var_expr x.id y e
 
 (* Given a context (a list of true expressions) and two expressions e1 and e2
    decides whether they are equal in the context. *)
@@ -88,6 +101,10 @@ let find_map_and_rest ~(f : 'a -> 'b option) : 'a list -> 'b option * 'a list =
   in
   go []
 
+type distr_match =
+  | DMDist of typed_expr * distribution
+  | DMConditioning of decorated_conditioning
+
 (** Given expression E and distribution µ, looks for a matching (E ~ µ) in
     assertion P.
 
@@ -95,7 +112,7 @@ let find_map_and_rest ~(f : 'a -> 'b option) : 'a list -> 'b option * 'a list =
     rest of *-conjuncts in P and the unification needed. *)
 let find_matching_distr (context : typed_expr list) (e : typed_expr)
     (mu : distribution) (p : assertion) :
-    (assertion * assertion list * unifier list) option =
+    (distr_match * assertion list * unifier list) option =
   let rec go (p : assertion) =
     match p.p with
     | Pure _ | Sure _ | Relational _ -> None
@@ -104,13 +121,13 @@ let find_matching_distr (context : typed_expr list) (e : typed_expr)
     | Dist (e1, mu1) ->
         let%bind () = Option.some_if (are_expr_equal context e e1) () in
         let%bind unifiers = unify_distrs mu1 mu in
-        return (p, [], unifiers)
-    | Conditioning { eta; v = _; exprs; p = _ } ->
+        return (DMDist (e1, mu1), [], unifiers)
+    | Conditioning { eta; v; exprs; p } ->
         (* First, look for an expression that matches E *)
         let%bind _ = List.find exprs ~f:(are_expr_equal context e) in
         (* If there is one, checks if mu and eta are unifiable *)
         let%bind unifiers = unify_distrs eta mu in
-        return (p, [], unifiers)
+        return (DMConditioning { eta; v; exprs; p }, [], unifiers)
     | Star ps ->
         (* Goes through ps and gets a match *)
         let res, ps' = find_map_and_rest ps ~f:go in

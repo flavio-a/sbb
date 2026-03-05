@@ -51,7 +51,7 @@ let replace_distr_distribution (x : annotated_identifier) (eta : distribution) :
     distribution -> distribution Or_error.t =
   let rec go (mu : distribution) =
     match mu with
-    | BernoulliF _ | BernoulliI _ | Uniform _ -> return eta
+    | BernoulliF _ | BernoulliI _ | Uniform _ -> return mu
     | IndepProd (mu1, mu2) ->
         let%bind mu1 = go mu1 in
         let%bind mu2 = go mu2 in
@@ -190,16 +190,16 @@ let rec rename_variable (oldx : identifier) (newx : annotated_identifier)
         else
           Conditioning
             {
-              eta;
+              eta = rename_var_distribution oldx newx eta;
               v;
               p = r p;
               exprs = List.map ~f:(rename_var_expr oldx newx) exprs;
             }
     | Relational ib -> Relational (rename_var_expr oldx newx ib))
 
-(** Instantiate a variable in assertion p with a value. *)
-let instantiate_var_in_p (p : assertion) (x : annotated_identifier) (v : value)
-    : assertion Or_error.t =
+(* Instantiate a variable in assertion p with a value. *)
+let replace_var (x : annotated_identifier) (v : value) (p : assertion) :
+    assertion Or_error.t =
   let rec go (p : assertion) =
     (match p.p with
       | Pure b ->
@@ -270,13 +270,15 @@ let replace_distr (x : annotated_identifier) (eta : distribution)
     | Exist (name, tau, p) ->
         let%map p = if equal_identifier name x.id then return p else go p in
         Exist (name, tau, p) |> aoat
-    | Conditioning { eta; v = v_cond; p; exprs } ->
+    | Conditioning { eta = eta_cond; v = v_cond; p; exprs } ->
         if equal_identifier v_cond x.id then return p
         else
           let%bind p' = go p in
+          let%bind eta_cond = replace_distr_distribution x eta eta_cond in
           let%map exprs' =
             List.map ~f:(replace_distr_expr x eta) exprs |> Or_error.all
           in
-          Conditioning { eta; v = v_cond; p = p'; exprs = exprs' } |> aoat
+          Conditioning { eta = eta_cond; v = v_cond; p = p'; exprs = exprs' }
+          |> aoat
   in
   go p

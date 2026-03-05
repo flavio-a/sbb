@@ -3,7 +3,7 @@
 
 open State_t
 open Steps_spec
-open Fired_utils
+open Normalizing_steps_t
 open Base
 
 (* C-CONS when P/Q have the same expression *)

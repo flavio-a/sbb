@@ -34,7 +34,7 @@ let () =
         (match r with
           | Some reason ->
               Printf.sprintf "Goal not solved because of %s:\n %s"
-                (Solve_goal_precise.show_failure_reason reason)
+                (show_failure_reason reason)
                 (show_goal g)
           | None -> Printf.sprintf "Goal false: %s" (show_goal g))
         |> Stdlib.print_endline)

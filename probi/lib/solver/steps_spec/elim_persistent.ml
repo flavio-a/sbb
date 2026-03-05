@@ -1,8 +1,10 @@
 open Ir.Expr
 open Ir.Assertions
+open Ir.Transformations
 open State_t
+open Normalizing_steps_t
 open Base
-open Option.Let_syntax
+open Base.Option.Let_syntax
 
 (* p == |e| \/ p == [e] *)
 let match_pure_sure (e : typed_expr) (p : assertion) : bool =
@@ -19,7 +21,7 @@ let elim_something (e : typed_expr) : assertion list -> bool =
 
 let elim_persistent_inner ({ lambda; gamma; p; q } : goal) : goal * bool =
   (* Lifts sure (and pure) in Q to the top of bunches *)
-  let q = Ir.Transformations.sure_no_and q in
+  let q = sure_no_and q in
   match is_star q with
   | None -> ({ lambda; gamma; p; q }, false)
   | Some qs ->
@@ -30,4 +32,4 @@ let elim_persistent_inner ({ lambda; gamma; p; q } : goal) : goal * bool =
       in
       ({ lambda; gamma; p; q = Star qs' |> aoat }, fired)
 
-let elim_persistent = Fired_utils.fire_of_flag ~f:elim_persistent_inner
+let elim_persistent = fire_of_flag ~f:elim_persistent_inner

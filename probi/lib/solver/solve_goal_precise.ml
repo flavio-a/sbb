@@ -13,14 +13,6 @@ open Base
 open Base.Result
 open Base.Result.Let_syntax
 
-type failure_reason = EVar | NotPrecise | SMTFailure
-[@@deriving eq, show { with_path = false }]
-
-type 'a or_failure = ('a, failure_reason) Result.t
-
-let of_or_error : 'a Or_error.t -> 'a or_failure =
-  map_error ~f:(Fn.const NotPrecise)
-
 (** Converts a goal into a pair of assertions and a variables_environment. *)
 let assertion_of_goal (vars : variables_environment)
     ({ lambda; gamma; p; q } : goal) :

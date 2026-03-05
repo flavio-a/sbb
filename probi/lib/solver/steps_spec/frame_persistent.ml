@@ -1,6 +1,7 @@
 open Ir.Assertions
 open Ir.Transformations
 open State_t
+open Normalizing_steps_t
 open Base
 
 let frame_persistent_inner ({ lambda; gamma; p; q } : goal) : goal * bool =
@@ -23,4 +24,4 @@ let frame_persistent_inner ({ lambda; gamma; p; q } : goal) : goal * bool =
       let new_p = Star rest |> aoat in
       ({ lambda; gamma = new_gamma; p = new_p; q }, List.length pure_sures > 0)
 
-let frame_persistent = Fired_utils.fire_of_flag ~f:frame_persistent_inner
+let frame_persistent = fire_of_flag ~f:frame_persistent_inner

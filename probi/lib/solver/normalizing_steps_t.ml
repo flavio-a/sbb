@@ -4,6 +4,12 @@ open State_t
 open Base
 open Base.List.Let_syntax
 
+type step_output = Fired of goal list | NotFired of goal [@@deriving eq]
+
+type step = goal -> step_output
+(** A solver step operates on a single goal. If it fires, it may produce
+    multiple goals. *)
+
 (** Lifts a partial function on goals to a step *)
 let fire_of_partial ~(f : goal -> goal option) (x : goal) : step_output =
   match f x with None -> NotFired x | Some y -> Fired [ y ]

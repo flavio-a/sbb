@@ -29,8 +29,16 @@ type goal = {
     associated quantifier/constraints. *)
 
 type solver_state = goal list
-type step_output = Fired of goal list | NotFired of goal [@@deriving eq]
 
-type step = goal -> step_output
-(** A solver step operates on a single goal. If it fires, it may produce
-    multiple goals. *)
+type failure_reason =
+  | EVar
+  | NotPrecise
+  | SMTFailure
+  | RelationalNotImplemented
+  | AndUnsolvable
+[@@deriving eq, show { with_path = false }]
+
+type 'a or_failure = ('a, failure_reason) Result.t
+
+let of_or_error (v : 'a Or_error.t) : 'a or_failure =
+  Result.map_error ~f:(Fn.const NotPrecise) v

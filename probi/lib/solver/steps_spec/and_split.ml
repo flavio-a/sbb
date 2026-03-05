@@ -1,6 +1,7 @@
 open Ir.Assertions
 open Ir.Transformations
 open State_t
+open Normalizing_steps_t
 open Base
 
 let and_split ({ lambda; gamma; p; q } : goal) : step_output =

@@ -4,6 +4,7 @@ open Ir.Freevars
 open Ir.Rename
 open Ir.Transformations
 open State_t
+open Normalizing_steps_t
 open Base
 
 (* (∃ x . P) ⊢ Q   iff    ∀ x. (P ⊢ Q)     under suitable α-conversion.  *)
@@ -32,5 +33,4 @@ let exists_premise_once ({ lambda; gamma; p; q } : goal) : goal * bool =
       ({ lambda = new_lambda; gamma; p = new_p; q }, true)
 
 let exists_premise =
-  Fired_utils.iterate_while_fired
-    ~step:(Fired_utils.fire_of_flag ~f:exists_premise_once)
+  iterate_while_fired ~step:(fire_of_flag ~f:exists_premise_once)

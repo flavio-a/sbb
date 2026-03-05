@@ -2,9 +2,11 @@ open Ir.Types
 open Ir.Expr
 open Ir.Distribution
 open Ir.Assertions
+open Ir.Rename
 open State_t
+open Normalizing_steps_t
 open Base
-open Option.Let_syntax
+open Base.Option.Let_syntax
 
 let some_intersection ~(equal : 'a -> 'a -> bool) (xs : 'a list) (ys : 'a list)
     : bool =
@@ -30,9 +32,7 @@ let c_cons_inner ~(only_invertible : bool) ({ lambda; gamma; p; q } : goal) :
       qualifier = VarConditioning;
     }
   in
-  let q'' =
-    Ir.Rename.rename_variable vq { id = v; tau = tau_v; idx = None } q'
-  in
+  let q'' = rename_variable vq { id = v; tau = tau_v; idx = None } q' in
   return
     { lambda = lambda @ [ QIConditioning (v, eta) ]; gamma; p = p'; q = q'' }
 
@@ -41,4 +41,4 @@ let c_cons_inner ~(only_invertible : bool) ({ lambda; gamma; p; q } : goal) :
     The first parameter decides whether it looks for the same expression in P
     and Q *)
 let c_cons ~(only_invertible : bool) =
-  Fired_utils.fire_of_partial ~f:(c_cons_inner ~only_invertible)
+  fire_of_partial ~f:(c_cons_inner ~only_invertible)
