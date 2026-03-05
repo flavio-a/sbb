@@ -10,6 +10,7 @@ let rec convert_basic_var_type (tau : Ast.Types.syntax_basic_type) :
   match tau with
   | Ast.Syntax.Boolean -> TBoolean
   | Ast.Syntax.Integer -> TInteger
+  | Ast.Syntax.IntegerBounded n -> TIntegerBounded n
   | Ast.Syntax.Real -> TReal
   | Ast.Syntax.Pair (tau1, tau2) ->
       TPair (convert_basic_var_type tau1, convert_basic_var_type tau2)

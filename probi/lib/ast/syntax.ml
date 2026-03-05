@@ -88,6 +88,7 @@ type bexpr =
 type syntax_basic_type =
   | Boolean [@printer fun fmt () -> fprintf fmt "Bool"]
   | Integer [@printer fun fmt () -> fprintf fmt "Int"]
+  | IntegerBounded of int [@printer fun fmt n -> fprintf fmt "Int[%d]" n]
   | Real [@printer fun fmt () -> fprintf fmt "Real"]
   | Pair of syntax_basic_type * syntax_basic_type
       [@printer

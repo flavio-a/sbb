@@ -12,8 +12,8 @@ f0 : Int
 f1 : Int
 mc : Int
 f1c : Int
-mu0 : Distr(Int) @universal
-mu1 : Distr(Int) @universal
+mu0 : Distr(Int[32]) @universal
+mu1 : Distr(Int[32]) @universal
 muc : Distr(Bool) @universal
 %
 flip := Ber(f0.5)

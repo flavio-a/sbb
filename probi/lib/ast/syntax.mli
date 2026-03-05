@@ -49,6 +49,7 @@ type bexpr =
 type syntax_basic_type =
   | Boolean
   | Integer
+  | IntegerBounded of int
   | Real
   | Pair of syntax_basic_type * syntax_basic_type
 [@@deriving eq, show]

@@ -148,6 +148,8 @@ bexpr:
     { Syntax.Boolean }
   | INT_T
     { Syntax.Integer }
+  | INT_T "[" n = INT "]"
+    { Syntax.IntegerBounded n }
   | REAL_T
     { Syntax.Real }
   | t1 = syntax_type_base COMMA t2 = syntax_type_base
