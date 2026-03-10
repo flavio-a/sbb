@@ -4,17 +4,16 @@ open Ir.Transformations
 open State_t
 open Normalizing_steps_t
 open Base
-open Base.Option.Let_syntax
 
 (* p == |e| \/ p == [e] *)
 let match_pure_sure (e : typed_expr) (p : assertion) : bool =
-  is_sure_pure p
-  >>= (fun e' -> Option.some_if (equal_typed_expr e e') ())
-  |> Option.is_some
+  match is_sure_pure p with
+  | None -> false
+  | Some e' -> equal_typed_expr e (normalize_equalities e')
 
 (* Eliminate all occurences of |e| and [e] from ps *)
 let elim_pure_sure (e : typed_expr) : assertion list -> assertion list =
-  List.filter ~f:(Fn.compose not (match_pure_sure e))
+  List.filter ~f:(Fn.non (match_pure_sure e))
 
 let elim_something (e : typed_expr) : assertion list -> bool =
   List.exists ~f:(match_pure_sure e)

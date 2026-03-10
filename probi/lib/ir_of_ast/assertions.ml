@@ -7,6 +7,7 @@ open Ir.Types
 open Ir.Expr
 open Ir.Distribution
 open Ir.Assertions
+open Ir.Freevars
 open Ir.Transformations
 open Base
 open Base.Or_error
@@ -93,7 +94,24 @@ let check_single_assertion_definitions (var_types : variables_environment)
     | Relational bi ->
         let%map bi' = Expr.convert_indexed_bexpr var_types bi in
         Relational bi' |> aoat
-    | Own _ -> error_string "own not implemented yet"
+    | Own (a, i) ->
+        (* Desugar into exists mu . e ~ mu *)
+        (* Convert ai *)
+        let%map a' = Expr.convert_aexpr var_types (Some i) a in
+        (* Get the new name *)
+        let mu_name = fresh_name ~prefix:"mu_own" (vars_expr a') in
+        let mu_type = TDistribution a'.tau in
+        (* Annotated identifier for mu_own *)
+        let mu_annotated =
+          {
+            id = mu_name;
+            idx = None;
+            tau = { var_type = mu_type; qualifier = VarExistential };
+          }
+        in
+        (* Get the inner ai ~ mu_own *)
+        let dist = Dist (a', Id mu_annotated) |> aoat in
+        Exist (mu_name, mu_type, dist) |> aoat
   in
   go var_types p >>| simplify_and_star
 

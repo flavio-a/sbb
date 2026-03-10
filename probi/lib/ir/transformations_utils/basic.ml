@@ -16,26 +16,30 @@ let star_to_list (p : assertion) : assertion list =
 (** Simplifies *- and ∧-conjuncts: replace empty ones with [[true]], removes
     unary ones, flattens nested ones, removes [[true]] from conjuncts *)
 let rec simplify_and_star (p : assertion) : assertion =
-  let pure_true = Pure { expr = ValB true; tau = TBoolean } |> aoat in
-  match p.p with
-  | Pure _ | Sure _ | Dist _ | Relational _ -> p
-  | Exist (x, tau, p) -> Exist (x, tau, simplify_and_star p) |> aoat
-  | Conditioning { eta; v; p; exprs } ->
-      Conditioning { eta; v; exprs; p = simplify_and_star p } |> aoat
-  | And [] | Star [] -> pure_true
-  | And [ p ] | Star [ p ] -> simplify_and_star p
-  | And ps -> (
-      List.map ps ~f:simplify_and_star
-      |> List.concat_map ~f:and_to_list
-      |> List.filter ~f:(Fn.compose not (equal_assertion pure_true))
-      |> fun ps ->
-      match ps with [] -> pure_true | [ p ] -> p | _ -> And ps |> aoat)
-  | Star ps -> (
-      List.map ps ~f:simplify_and_star
-      |> List.concat_map ~f:star_to_list
-      |> List.filter ~f:(Fn.compose not (equal_assertion pure_true))
-      |> fun ps ->
-      match ps with [] -> pure_true | [ p ] -> p | _ -> Star ps |> aoat)
+  if p.and_star_simplified then p
+  else
+    let aoat = aoat ~and_star_simplified:true in
+    let pure_true = Pure { expr = ValB true; tau = TBoolean } |> aoat in
+    match p.p with
+    | Pure _ | Sure _ | Dist _ | Relational _ ->
+        { p = p.p; and_star_simplified = true }
+    | Exist (x, tau, p) -> Exist (x, tau, simplify_and_star p) |> aoat
+    | Conditioning { eta; v; p; exprs } ->
+        Conditioning { eta; v; exprs; p = simplify_and_star p } |> aoat
+    | And [] | Star [] -> pure_true
+    | And [ p ] | Star [ p ] -> simplify_and_star p
+    | And ps -> (
+        List.map ps ~f:simplify_and_star
+        |> List.concat_map ~f:and_to_list
+        |> List.filter ~f:(Fn.non (equal_assertion pure_true))
+        |> fun ps ->
+        match ps with [] -> pure_true | [ p ] -> p | _ -> And ps |> aoat)
+    | Star ps -> (
+        List.map ps ~f:simplify_and_star
+        |> List.concat_map ~f:star_to_list
+        |> List.filter ~f:(Fn.non (equal_assertion pure_true))
+        |> fun ps ->
+        match ps with [] -> pure_true | [ p ] -> p | _ -> Star ps |> aoat)
 
 (** Given an assertion, returns the list of assertions in the top level bunch,
     ie. in the biggest tree of *- and ∧-conjuncts *)

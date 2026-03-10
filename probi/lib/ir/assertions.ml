@@ -5,7 +5,7 @@ open Expr
 open Distribution
 open Base
 
-type assertion = { p : assertion_tree }
+type assertion = { p : assertion_tree; and_star_simplified : bool }
 (** Decorated assertions *)
 
 and decorated_conditioning = {
@@ -28,8 +28,10 @@ and assertion_tree =
   | Conditioning of decorated_conditioning
 [@@deriving eq, show { with_path = false }]
 
-let show_assertion (p : assertion) : string = show_assertion_tree p.p
-let assertion_of_assertion_tree (p : assertion_tree) : assertion = { p }
+let assertion_of_assertion_tree ?(and_star_simplified : bool = false)
+    (p : assertion_tree) : assertion =
+  { p; and_star_simplified }
+
 let aoat = assertion_of_assertion_tree
 
 (* Deconstructors *)

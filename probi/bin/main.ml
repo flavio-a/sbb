@@ -4,6 +4,8 @@ open Base
 
 let () =
   let filename = (Sys.get_argv ()).(1) in
+  Z3.set_global_param "parallel.enable" "true";
+  Z3.set_global_param "parallel.threads.max" "4";
   let parsed_file = My_parser.Parser_utils.parse_file filename in
   Printf.sprintf "%s\n |-\n%s"
     (Ir.Printer.string_of_assertion parsed_file.p)

@@ -36,6 +36,7 @@ type failure_reason =
   | SMTFailure
   | RelationalNotImplemented
   | AndUnsolvable
+  | Debug of Error.t
 [@@deriving eq, show { with_path = false }]
 
 type 'a or_failure = ('a, failure_reason) Result.t
