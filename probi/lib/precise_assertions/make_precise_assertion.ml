@@ -3,6 +3,7 @@
 open Prob_space_t
 open Ir.Types
 open Ir.Distribution
+open Ir.Expr
 open Ir.Assertions
 open Base
 open Base.Or_error
@@ -43,13 +44,13 @@ let replace_variable_leaf (old_var : annotated_identifier)
     precise_assertion_leaf Or_error.t =
   match p with
   | PrecisePure b ->
-      let%map b = Ir.Rename.replace_var_expr old_var v b in
+      let%map b = replace_var_expr old_var v b in
       PrecisePure b
   | PreciseDist (ai, mu) ->
-      let%map ai = Ir.Rename.replace_var_expr old_var v ai in
+      let%map ai = replace_var_expr old_var v ai in
       PreciseDist (ai, mu)
   | PreciseSure b ->
-      let%map b = Ir.Rename.replace_var_expr old_var v b in
+      let%map b = replace_var_expr old_var v b in
       PreciseSure b
 
 let replace_variable ({ conds; ps } : precise_assertion)
@@ -61,7 +62,7 @@ let replace_variable ({ conds; ps } : precise_assertion)
       ~f:(fun (eta, v_name) acc ->
         let%bind conds, continue = acc in
         if continue then
-          let%bind new_eta = Ir.Rename.replace_var_distribution old_var v eta in
+          let%bind new_eta = replace_var_distribution old_var v eta in
           let new_conds = (new_eta, v_name) :: conds in
           if equal_identifier v_name old_var.id then return (new_conds, false)
           else return (new_conds, true)

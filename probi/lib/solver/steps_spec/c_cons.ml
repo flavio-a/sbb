@@ -2,7 +2,6 @@ open Ir.Types
 open Ir.Expr
 open Ir.Distribution
 open Ir.Assertions
-open Ir.Rename
 open State_t
 open Normalizing_steps_t
 open Base

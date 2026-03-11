@@ -3,7 +3,6 @@ open Ir.Program_states
 open Ir.Distribution
 open Ir.Expr
 open Ir.Assertions
-open Ir.Rename
 open Ir.Transformations
 open Base
 open Base.Option.Let_syntax

@@ -6,7 +6,6 @@ open Distribution
 open Expr
 open Assertions
 open Freevars
-open Rename
 open Base
 open Base.Option.Let_syntax
 

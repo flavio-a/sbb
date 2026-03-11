@@ -1,9 +1,11 @@
 (** Internal representation (IR) for assertions *)
 
 open Types
+open Program_states
 open Expr
 open Distribution
 open Base
+open Base.Or_error.Let_syntax
 
 type assertion = {
   p : assertion_tree;
@@ -59,3 +61,118 @@ let is_conditioning (p : assertion) : decorated_conditioning option =
 let is_existential (p : assertion) : (identifier * var_type * assertion) option
     =
   match p.p with Exist (x, tau, p') -> Some (x, tau, p') | _ -> None
+
+(* Substitutions *)
+
+(** Renaming of variables in assertions *)
+let rec rename_variable (oldx : identifier) (newx : annotated_identifier)
+    (p : assertion) : assertion =
+  let r = rename_variable oldx newx in
+  assertion_of_assertion_tree
+    (match p.p with
+    | Pure b -> Pure (rename_var_expr oldx newx b)
+    | And ps -> And (List.map ~f:r ps)
+    | Star ps -> Star (List.map ~f:r ps)
+    | Exist (x, tau, p) ->
+        Exist (x, tau, if equal_identifier x oldx then p else r p)
+    | Dist (ia, mu) ->
+        Dist (rename_var_expr oldx newx ia, rename_var_distribution oldx newx mu)
+    | Sure b -> Sure (rename_var_expr oldx newx b)
+    | Conditioning { eta; v; p; exprs } ->
+        if equal_identifier v oldx then p.p
+        else
+          Conditioning
+            {
+              eta = rename_var_distribution oldx newx eta;
+              v;
+              p = r p;
+              exprs = List.map ~f:(rename_var_expr oldx newx) exprs;
+            }
+    | Relational ib -> Relational (rename_var_expr oldx newx ib))
+
+(* Instantiate a variable in assertion p with a value. *)
+let replace_var (x : annotated_identifier) (v : value) (p : assertion) :
+    assertion Or_error.t =
+  let rec go (p : assertion) =
+    (match p.p with
+      | Pure b ->
+          let%map b = replace_var_expr x v b in
+          Pure b
+      | And ps ->
+          let%map ps = List.map ~f:go ps |> Or_error.all in
+          And ps
+      | Star ps ->
+          let%map ps = List.map ~f:go ps |> Or_error.all in
+          Star ps
+      | Exist (name, tau, p) ->
+          let%map p = if equal_identifier name x.id then return p else go p in
+          Exist (name, tau, p)
+      | Dist (ia, mu) ->
+          let%bind ia' = replace_var_expr x v ia in
+          let%map mu' = replace_var_distribution x v mu in
+          Dist (ia', mu')
+      | Sure b ->
+          let%map b = replace_var_expr x v b in
+          Sure b
+      | Conditioning { eta; v = v_cond; p; exprs } ->
+          if equal_identifier v_cond x.id then return p.p
+          else
+            let%bind p' = go p in
+            let%map exprs' =
+              List.map ~f:(replace_var_expr x v) exprs |> Or_error.all
+            in
+            Conditioning { eta; v = v_cond; p = p'; exprs = exprs' }
+      | Relational ib ->
+          let%map ib' = replace_var_expr x v ib in
+          Relational ib')
+    >>| aoat
+  in
+  go p
+
+(** Replaces a distribution variable with a distribution in assertions *)
+let replace_distr (x : annotated_identifier) (eta : distribution)
+    (p : assertion) : assertion Or_error.t =
+  let%bind () =
+    Result.ok_if_true
+      (equal_var_type x.tau.var_type
+         (TDistribution (output_type_of_distribution eta)))
+      ~error:
+        (Error.createf
+           "Can't replace non-distribution variable %s with a distribution" x.id)
+  in
+  let rec go (p : assertion) : assertion Or_error.t =
+    match p.p with
+    | Pure b ->
+        let%map b = replace_distr_expr x eta b in
+        Pure b |> aoat
+    | Sure b ->
+        let%map b = replace_distr_expr x eta b in
+        Sure b |> aoat
+    | Dist (e, mu) ->
+        let%bind e = replace_distr_expr x eta e in
+        let%map mu = replace_distr_distribution x eta mu in
+        Dist (e, mu) |> aoat
+    | Relational b ->
+        let%map b = replace_distr_expr x eta b in
+        Relational b |> aoat
+    | And ps ->
+        let%map ps = List.map ps ~f:go |> Result.all in
+        And ps |> aoat
+    | Star ps ->
+        let%map ps = List.map ps ~f:go |> Result.all in
+        Star ps |> aoat
+    | Exist (name, tau, p) ->
+        let%map p = if equal_identifier name x.id then return p else go p in
+        Exist (name, tau, p) |> aoat
+    | Conditioning { eta = eta_cond; v = v_cond; p; exprs } ->
+        if equal_identifier v_cond x.id then return p
+        else
+          let%bind p' = go p in
+          let%bind eta_cond = replace_distr_distribution x eta eta_cond in
+          let%map exprs' =
+            List.map ~f:(replace_distr_expr x eta) exprs |> Or_error.all
+          in
+          Conditioning { eta = eta_cond; v = v_cond; p = p'; exprs = exprs' }
+          |> aoat
+  in
+  go p

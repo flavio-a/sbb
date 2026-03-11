@@ -1,7 +1,6 @@
 open Ir.Types
 open Ir.Assertions
 open Ir.Freevars
-open Ir.Rename
 open Ir.Transformations
 open State_t
 open Normalizing_steps_t

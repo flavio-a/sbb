@@ -3,6 +3,11 @@
     Expressions are internally annotated with types and some other useful
     information. *)
 
+open Types
+open Program_states
+open Distribution
+open Base
+
 type expr_un_op = Not | First | Second [@@deriving eq, show]
 
 type expr_bin_op =
@@ -30,15 +35,13 @@ type expr =
   | Unop of expr_un_op * typed_expr
   | Binop of expr_bin_op * typed_expr * typed_expr
   | TernaryOp of typed_expr * typed_expr * typed_expr
-  | MarginalEq of
-      Distribution.distribution * int list * Distribution.distribution
-  | ProbOf of Distribution.distribution * Program_states.value
+  | MarginalEq of distribution * int list * distribution
+  | ProbOf of distribution * value
 [@@deriving eq, show]
 
-and typed_expr = { expr : expr; tau : Types.basic_var_type }
-[@@deriving eq, show]
+and typed_expr = { expr : expr; tau : basic_var_type } [@@deriving eq, show]
 
-val is_id : typed_expr -> Types.annotated_identifier option
+val is_id : typed_expr -> annotated_identifier option
 val is_valb : typed_expr -> bool option
 
 val split_sure : typed_expr -> typed_expr list
@@ -51,3 +54,18 @@ val normalize_equalities : typed_expr -> typed_expr
 
 val simplify_expr : typed_expr -> typed_expr
 (** Simplify expressions. *)
+
+val typed_expr_of_value : value -> typed_expr
+(** Transforms a value in a typed expression *)
+
+val rename_var_expr :
+  identifier -> annotated_identifier -> typed_expr -> typed_expr
+(** Renaming of variables in expressions *)
+
+val replace_var_expr :
+  annotated_identifier -> value -> typed_expr -> typed_expr Or_error.t
+(** Replacement of variable with a value in expressions *)
+
+val replace_distr_expr :
+  annotated_identifier -> distribution -> typed_expr -> typed_expr Or_error.t
+(** Replaces a distribution variable with a distribution in expressions *)

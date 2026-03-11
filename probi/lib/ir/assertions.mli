@@ -1,0 +1,55 @@
+(** Internal representation (IR) for assertions *)
+
+open Types
+open Program_states
+open Expr
+open Distribution
+open Base
+
+type assertion = { p : assertion_tree; and_star_simplified : bool }
+(** Decorated assertions *)
+
+and decorated_conditioning = {
+  eta : distribution;
+  v : string;
+  exprs : typed_expr list;
+      (** Expressions |E = v| that partitions a conditioning. We only store the
+          E (v must be the conditioning variable) *)
+  p : assertion;
+}
+
+and assertion_tree =
+  | Pure of typed_expr
+  | Sure of typed_expr
+  | Dist of typed_expr * distribution
+  | Relational of typed_expr
+  | And of assertion list
+  | Star of assertion list
+  | Exist of string * var_type * assertion
+  | Conditioning of decorated_conditioning
+[@@deriving eq, show]
+
+val assertion_of_assertion_tree :
+  ?and_star_simplified:bool -> assertion_tree -> assertion
+
+val aoat : ?and_star_simplified:bool -> assertion_tree -> assertion
+
+(* Deconstructors *)
+val is_star : assertion -> assertion list option
+val is_and : assertion -> assertion list option
+val is_dist : assertion -> (typed_expr * distribution) option
+val is_sure : assertion -> typed_expr option
+val is_sure_pure : assertion -> typed_expr option
+val is_conditioning : assertion -> decorated_conditioning option
+val is_existential : assertion -> (string * var_type * assertion) option
+
+val rename_variable : string -> annotated_identifier -> assertion -> assertion
+(** Renaming of variables in assertions *)
+
+val replace_var :
+  annotated_identifier -> value -> assertion -> assertion Or_error.t
+(** Replacement of variable with a value in assertions *)
+
+val replace_distr :
+  annotated_identifier -> distribution -> assertion -> assertion Or_error.t
+(** Replaces a distribution variable with a distribution in assertions *)

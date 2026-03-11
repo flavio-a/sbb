@@ -7,6 +7,7 @@ open Types
 open Program_states
 open Distribution
 open Base
+open Base.Or_error.Let_syntax
 
 (* Unary operators on expressions *)
 type expr_un_op =
@@ -145,3 +146,116 @@ let rec simplify_expr (e : typed_expr) : typed_expr =
         | Some true -> e1)
     | MarginalEq (_, _, _) | ProbOf (_, _) -> e)
   |> normalize_equalities
+
+let rec typed_expr_of_value (v : value) : typed_expr =
+  match v with
+  | BooleanV b -> { expr = ValB b; tau = TBoolean }
+  | IntegerV n -> { expr = ValI n; tau = TIntegerBounded (n + 1) }
+  | RealV x -> { expr = ValR x; tau = TReal }
+  | PairV (v1, v2) ->
+      let v1 = typed_expr_of_value v1 in
+      let v2 = typed_expr_of_value v2 in
+      { expr = Binop (Comma, v1, v2); tau = TPair (v1.tau, v2.tau) }
+
+let rename_var_expr (oldx : identifier) (newx : annotated_identifier) :
+    typed_expr -> typed_expr =
+  let rec go a =
+    match a.expr with
+    | Id x ->
+        let expr : expr = Id (if equal_identifier x.id oldx then newx else x) in
+        { expr; tau = a.tau }
+    | ValI _ | ValB _ | ValR _ -> a
+    | Unop (op, a1) -> { expr = Unop (op, go a1); tau = a.tau }
+    | Binop (op, a1, a2) -> { expr = Binop (op, go a1, go a2); tau = a.tau }
+    | TernaryOp (ag, a1, a2) ->
+        { expr = TernaryOp (ag, go a1, go a2); tau = a.tau }
+    | MarginalEq (mu, idx_list, mu') ->
+        {
+          expr =
+            MarginalEq
+              ( rename_var_distribution oldx newx mu,
+                idx_list,
+                rename_var_distribution oldx newx mu' );
+          tau = a.tau;
+        }
+    | ProbOf (mu, va) ->
+        {
+          expr = ProbOf (rename_var_distribution oldx newx mu, va);
+          tau = a.tau;
+        }
+  in
+  go
+
+let replace_var_expr (x : annotated_identifier) (v : value) (a : typed_expr) :
+    typed_expr Or_error.t =
+  let rec go (a : typed_expr) =
+    let warp_a_type expr = { expr; tau = a.tau } in
+    match a.expr with
+    | Id y ->
+        if equal_annotated_identifier x y then
+          match y.tau with
+          | { var_type = TDistribution _; _ } ->
+              Or_error.error_string "Can't replace a distribution variable"
+          | { var_type = TBasic tau_y; qualifier = _ } -> (
+              match (tau_y, v) with
+              | TBoolean, BooleanV _ | TInteger, IntegerV _ | TReal, RealV _ ->
+                  return (typed_expr_of_value v)
+              | TIntegerBounded max, IntegerV n ->
+                  if Int.between ~low:0 ~high:(max - 1) n then
+                    return (typed_expr_of_value v)
+                  else
+                    Or_error.errorf
+                      "Error in replacement: %d is out of bounds for type %s" n
+                      (show_basic_var_type tau_y)
+              | _ -> Or_error.error_string "Type mismatch in replacement")
+        else return a
+    | ValI _ | ValB _ | ValR _ -> return a
+    | Unop (op, a1) ->
+        let%map a1' = go a1 in
+        Unop (op, a1') |> warp_a_type
+    | Binop (op, a1, a2) ->
+        let%bind a1' = go a1 in
+        let%bind a2' = go a2 in
+        return (Binop (op, a1', a2') |> warp_a_type)
+    | TernaryOp (ag, a1, a2) ->
+        let%bind ag' = go ag in
+        let%bind a1' = go a1 in
+        let%bind a2' = go a2 in
+        return (TernaryOp (ag', a1', a2') |> warp_a_type)
+    | MarginalEq (mu, idx_list, mu') ->
+        let%bind mu = replace_var_distribution x v mu in
+        let%bind mu' = replace_var_distribution x v mu' in
+        return (MarginalEq (mu, idx_list, mu') |> warp_a_type)
+    | ProbOf (mu, va) ->
+        let%bind mu = replace_var_distribution x v mu in
+        return (ProbOf (mu, va) |> warp_a_type)
+  in
+  go a >>| simplify_expr
+
+let replace_distr_expr (x : annotated_identifier) (eta : distribution) :
+    typed_expr -> typed_expr Or_error.t =
+  let rec go (a : typed_expr) =
+    let warp_a_type expr = return { expr; tau = a.tau } in
+    match a.expr with
+    | Id _ | ValI _ | ValB _ | ValR _ -> return a
+    | Unop (op, a1) ->
+        let%bind a1 = go a1 in
+        Unop (op, a1) |> warp_a_type
+    | Binop (op, a1, a2) ->
+        let%bind a1 = go a1 in
+        let%bind a2 = go a2 in
+        Binop (op, a1, a2) |> warp_a_type
+    | TernaryOp (ag, a1, a2) ->
+        let%bind ag = go ag in
+        let%bind a1 = go a1 in
+        let%bind a2 = go a2 in
+        TernaryOp (ag, a1, a2) |> warp_a_type
+    | MarginalEq (mu, idxs, mu') ->
+        let%bind mu = replace_distr_distribution x eta mu in
+        let%bind mu' = replace_distr_distribution x eta mu' in
+        MarginalEq (mu, idxs, mu') |> warp_a_type
+    | ProbOf (mu, v) ->
+        let%bind mu = replace_distr_distribution x eta mu in
+        ProbOf (mu, v) |> warp_a_type
+  in
+  go

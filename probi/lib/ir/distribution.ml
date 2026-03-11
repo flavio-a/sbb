@@ -1,7 +1,4 @@
-(** Internal representation (IR) for distributions
-
-    We define a small monadic language to define distributions on more complex
-    types. *)
+(* Internal representation (IR) for distributions *)
 
 open Types
 open Program_states
@@ -21,10 +18,6 @@ type distribution =
   | Id of annotated_identifier [@printer fun fmt d -> fprintf fmt "%s" d.id]
 [@@deriving eq, show { with_path = false }]
 
-(** Explanation:
-    - for Boolean, first is whether false is in the support, second is whether
-      true is
-    - for IntegerB, the list contains all integers in the support *)
 type finite_distribution_support =
   | FSBoolean of (bool * bool)
   | FSInteger of int list
@@ -144,3 +137,50 @@ let nth_support (supp : finite_distribution_support) :
 
 let is_finite_support (mu : distribution) : bool =
   support_of_finite_distribution mu |> Or_error.is_ok
+
+let rename_var_distribution (oldx : identifier) (newx : annotated_identifier) :
+    distribution -> distribution =
+  let rec go mu =
+    match mu with
+    | BernoulliI x ->
+        BernoulliI (if equal_identifier x.id oldx then newx else x)
+    | Id x -> Id (if equal_identifier x.id oldx then newx else x)
+    | IndepProd (mu1, mu2) -> IndepProd (go mu1, go mu2)
+    | BernoulliF _ | Uniform _ -> mu
+  in
+  go
+
+let replace_var_distribution (x : annotated_identifier) (v : value) :
+    distribution -> distribution Or_error.t =
+  let rec go mu =
+    match mu with
+    | BernoulliI y ->
+        if equal_annotated_identifier x y then
+          match v with
+          | RealV v -> return (BernoulliF v)
+          | _ -> failwith "Shouldn't happen if it typechecks"
+        else return mu
+    | Id y ->
+        if equal_annotated_identifier x y then
+          Or_error.error_string "Can't replace a distribution variable"
+        else return mu
+    | IndepProd (mu1, mu2) ->
+        let%bind mu1' = go mu1 in
+        let%bind mu2' = go mu2 in
+        return (IndepProd (mu1', mu2'))
+    | BernoulliF _ | Uniform _ -> return mu
+  in
+  go
+
+let replace_distr_distribution (x : annotated_identifier) (eta : distribution) :
+    distribution -> distribution Or_error.t =
+  let rec go (mu : distribution) =
+    match mu with
+    | BernoulliF _ | BernoulliI _ | Uniform _ -> return mu
+    | IndepProd (mu1, mu2) ->
+        let%bind mu1 = go mu1 in
+        let%bind mu2 = go mu2 in
+        IndepProd (mu1, mu2) |> return
+    | Id y -> (if equal_annotated_identifier x y then eta else mu) |> return
+  in
+  go

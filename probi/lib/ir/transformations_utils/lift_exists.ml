@@ -3,7 +3,6 @@
 open Types
 open Assertions
 open Freevars
-open Rename
 open Base
 
 (** Lift all existential quantifiers in the current bunch at the top of the
