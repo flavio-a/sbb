@@ -63,9 +63,12 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
               let%bind u2 = go mu12 mu22 in
               return (List.unordered_append u1 u2)
           | _ -> None)
-      | Id x2 ->
+      | Id x2 -> (
           if is_existential_variable x2.tau then return [ UEDistr (x2, mu1) ]
-          else None
+          else
+            match mu1 with
+            | Id x1 -> Option.some_if (equal_annotated_identifier x1 x2) []
+            | BernoulliF _ | BernoulliI _ | IndepProd _ | Uniform _ -> None)
     in
     go mu1 mu2
 

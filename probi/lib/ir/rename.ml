@@ -6,10 +6,10 @@
       types mismatch) *)
 
 open Types
+open Program_states
 open Expr
 open Distribution
 open Assertions
-open Program_states
 open Base
 open Base.Or_error.Let_syntax
 
@@ -99,49 +99,51 @@ let rec typed_expr_of_value (v : value) : typed_expr =
       let v2 = typed_expr_of_value v2 in
       { expr = Binop (Comma, v1, v2); tau = TPair (v1.tau, v2.tau) }
 
-let rec replace_var_expr (x : annotated_identifier) (v : value) (a : typed_expr)
-    : typed_expr Or_error.t =
-  let r = replace_var_expr x v in
-  let warp_a_type expr = { expr; tau = a.tau } in
-  match a.expr with
-  | Id y ->
-      if equal_annotated_identifier x y then
-        match y.tau with
-        | { var_type = TDistribution _; _ } ->
-            Or_error.error_string "Can't replace a distribution variable"
-        | { var_type = TBasic tau_y; qualifier = _ } -> (
-            match (tau_y, v) with
-            | TBoolean, BooleanV _ | TInteger, IntegerV _ | TReal, RealV _ ->
-                return (typed_expr_of_value v)
-            | TIntegerBounded max, IntegerV n ->
-                if Int.between ~low:0 ~high:(max - 1) n then
+let replace_var_expr (x : annotated_identifier) (v : value) (a : typed_expr) :
+    typed_expr Or_error.t =
+  let rec go (a : typed_expr) =
+    let warp_a_type expr = { expr; tau = a.tau } in
+    match a.expr with
+    | Id y ->
+        if equal_annotated_identifier x y then
+          match y.tau with
+          | { var_type = TDistribution _; _ } ->
+              Or_error.error_string "Can't replace a distribution variable"
+          | { var_type = TBasic tau_y; qualifier = _ } -> (
+              match (tau_y, v) with
+              | TBoolean, BooleanV _ | TInteger, IntegerV _ | TReal, RealV _ ->
                   return (typed_expr_of_value v)
-                else
-                  Or_error.errorf
-                    "Error in replacement: %d is out of bounds for type %s" n
-                    (show_basic_var_type tau_y)
-            | _ -> Or_error.error_string "Type mismatch in replacement")
-      else return a
-  | ValI _ | ValB _ | ValR _ -> return a
-  | Unop (op, a1) ->
-      let%map a1' = r a1 in
-      Unop (op, a1') |> warp_a_type
-  | Binop (op, a1, a2) ->
-      let%bind a1' = r a1 in
-      let%bind a2' = r a2 in
-      return (Binop (op, a1', a2') |> warp_a_type)
-  | TernaryOp (ag, a1, a2) ->
-      let%bind ag' = r ag in
-      let%bind a1' = r a1 in
-      let%bind a2' = r a2 in
-      return (TernaryOp (ag', a1', a2') |> warp_a_type)
-  | MarginalEq (mu, idx_list, mu') ->
-      let%bind mu = replace_var_distribution x v mu in
-      let%bind mu' = replace_var_distribution x v mu' in
-      return (MarginalEq (mu, idx_list, mu') |> warp_a_type)
-  | ProbOf (mu, va) ->
-      let%bind mu = replace_var_distribution x v mu in
-      return (ProbOf (mu, va) |> warp_a_type)
+              | TIntegerBounded max, IntegerV n ->
+                  if Int.between ~low:0 ~high:(max - 1) n then
+                    return (typed_expr_of_value v)
+                  else
+                    Or_error.errorf
+                      "Error in replacement: %d is out of bounds for type %s" n
+                      (show_basic_var_type tau_y)
+              | _ -> Or_error.error_string "Type mismatch in replacement")
+        else return a
+    | ValI _ | ValB _ | ValR _ -> return a
+    | Unop (op, a1) ->
+        let%map a1' = go a1 in
+        Unop (op, a1') |> warp_a_type
+    | Binop (op, a1, a2) ->
+        let%bind a1' = go a1 in
+        let%bind a2' = go a2 in
+        return (Binop (op, a1', a2') |> warp_a_type)
+    | TernaryOp (ag, a1, a2) ->
+        let%bind ag' = go ag in
+        let%bind a1' = go a1 in
+        let%bind a2' = go a2 in
+        return (TernaryOp (ag', a1', a2') |> warp_a_type)
+    | MarginalEq (mu, idx_list, mu') ->
+        let%bind mu = replace_var_distribution x v mu in
+        let%bind mu' = replace_var_distribution x v mu' in
+        return (MarginalEq (mu, idx_list, mu') |> warp_a_type)
+    | ProbOf (mu, va) ->
+        let%bind mu = replace_var_distribution x v mu in
+        return (ProbOf (mu, va) |> warp_a_type)
+  in
+  go a >>| simplify_expr
 
 let replace_distr_expr (x : annotated_identifier) (eta : distribution) :
     typed_expr -> typed_expr Or_error.t =

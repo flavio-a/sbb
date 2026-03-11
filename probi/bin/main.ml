@@ -17,7 +17,9 @@ let () =
   in
   let goal = { lambda = []; gamma = []; p = p'; q = parsed_file.q } in
   let ctx = Z3.mk_context [] in
-  let get_result =
+  Solver_search.solver_search ctx parsed_file.variables_types goal
+  |> show_step_output Unit.pp |> Stdlib.print_endline
+(* let get_result =
     Solve_goal_precise.solve_goal_precise ctx parsed_file.variables_types
   in
   let goals = Normalizing_steps.apply_normalizing_steps goal in
@@ -25,18 +27,14 @@ let () =
     goals
     |> List.map ~f:(fun g -> (g, get_result g))
     |> List.filter_map ~f:(fun (g, r) ->
-        match r with
-        | Result.Ok true -> None
-        | Result.Ok false -> Some (g, None)
-        | Result.Error e -> Some (g, Some e))
+        match r with Solved | Progress () -> None | Unsolvable e -> Some (g, e))
   in
   if List.is_empty results then Stdlib.print_endline "true"
   else
     List.iter results ~f:(fun (g, r) ->
         (match r with
-          | Some reason ->
+          | reason ->
               Printf.sprintf "Goal not solved because of %s:\n %s"
                 (show_failure_reason reason)
-                (show_goal g)
-          | None -> Printf.sprintf "Goal false: %s" (show_goal g))
-        |> Stdlib.print_endline)
+                (show_goal g))
+        |> Stdlib.print_endline) *)

@@ -14,9 +14,11 @@
   - [x] matching
     - [ ] improve `Solver.Assertions_utils.are_expr_equal`
     - [ ] as-rewrite
+    - [ ] magic for product distributions and marginals
   - [x] unification
 - solver
-  - [ ]
+  - [x] something
+  - [x] bugfix for *-conjuncts (idk exactly the problem but there is some)
 - [ ] frame inference
 
 # TODO list

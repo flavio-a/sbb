@@ -8,7 +8,7 @@ open Assertions
 open Freevars
 open Rename
 open Base
-open Option.Let_syntax
+open Base.Option.Let_syntax
 
 (* Applies [(E x . P) ∧ Q] -> [E x. (P ∧ Q)]. Performs α-conversion if needed. *)
 let lift_exists_above_and (ps : assertion list) :

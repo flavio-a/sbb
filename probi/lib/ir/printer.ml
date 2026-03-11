@@ -10,7 +10,7 @@ let string_of_expr (a : typed_expr) : string =
     match a.expr with
     | Id { id; tau; idx } ->
         if is_program_variable_type tau then
-          Printf.sprintf "%s<%n>" id (idx |> get_identifier_idx)
+          Printf.sprintf "%s{%n}" id (idx |> get_identifier_idx)
         else id
     | ValI _ | ValB _ | ValR _ -> show_expr a.expr
     | Unop (op, a1) -> Printf.sprintf "%s(%s)" (show_expr_un_op op) (go a1)

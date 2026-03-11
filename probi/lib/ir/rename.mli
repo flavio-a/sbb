@@ -1,9 +1,12 @@
 open Types
+open Program_states
 open Expr
 open Distribution
 open Assertions
-open Program_states
 open Base
+
+val typed_expr_of_value : value -> typed_expr
+(** Transforms a value in a typed expression *)
 
 val rename_var_expr :
   identifier -> annotated_identifier -> typed_expr -> typed_expr

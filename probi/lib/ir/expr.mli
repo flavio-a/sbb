@@ -39,3 +39,15 @@ and typed_expr = { expr : expr; tau : Types.basic_var_type }
 [@@deriving eq, show]
 
 val is_id : typed_expr -> Types.annotated_identifier option
+val is_valb : typed_expr -> bool option
+
+val split_sure : typed_expr -> typed_expr list
+(** Uses [|b1 ∧ b2|] <-> [|b1| * |b2|] to split sure in smaller expressions.
+    Effectively, it produces a list of typed expressions. *)
+
+val normalize_equalities : typed_expr -> typed_expr
+(** Normalizes equalities. Normalized equalities have identifiers on the left
+    first and sorted lexicografically. *)
+
+val simplify_expr : typed_expr -> typed_expr
+(** Simplify expressions. *)

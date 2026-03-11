@@ -1,3 +1,4 @@
+open Ir.Expr
 open Ir.Assertions
 open Ir.Transformations
 open State_t

@@ -17,6 +17,10 @@ type quantified_identifier =
 let is_existential_qi (qi : quantified_identifier) : bool =
   match qi with QIExistential _ -> true | _ -> false
 
+let to_identifier (qi : quantified_identifier) : identifier =
+  match qi with
+  | QIUniversal (id, _) | QIExistential (id, _) | QIConditioning (id, _) -> id
+
 type goal = {
   lambda : quantified_identifier list;
   gamma : typed_expr list;
@@ -28,18 +32,17 @@ type goal = {
     pure and sure expressions, *-conjoined. Λ is a list of variables, with
     associated quantifier/constraints. *)
 
-type solver_state = goal list
-
 type failure_reason =
   | EVar
   | NotPrecise
   | SMTFailure
+  | SMTNotValid
   | RelationalNotImplemented
   | AndUnsolvable
+  | QNotStep
+  | InstantiationNotPossible
   | Debug of Error.t
 [@@deriving eq, show { with_path = false }]
 
-type 'a or_failure = ('a, failure_reason) Result.t
-
-let of_or_error (v : 'a Or_error.t) : 'a or_failure =
-  Result.map_error ~f:(Fn.const NotPrecise) v
+type 'a step_output = Unsolvable of failure_reason | Solved | Progress of 'a
+[@@deriving eq, show { with_path = false }]

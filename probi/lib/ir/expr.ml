@@ -75,3 +75,73 @@ and typed_expr = { expr : expr; tau : basic_var_type }
 
 let is_id (e : typed_expr) : annotated_identifier option =
   match e.expr with Id x -> Some x | _ -> None
+
+let is_valb (e : typed_expr) : bool option =
+  match e.expr with ValB b -> Some b | _ -> None
+
+(* Splits an expresison b in a list of exprs that are conjoined in b. *)
+let rec split_sure (b : typed_expr) : typed_expr list =
+  match b.expr with
+  | Binop (And, b1, b2) -> List.concat_map ~f:split_sure [ b1; b2 ]
+  | _ -> [ b ]
+
+(* Goes through an assertion and "normalizes" equalities. Normalized equalities
+   have identifiers on the left first, and if both LHS and RHS are identifiers
+   they are sorted (lexicografically). *)
+let rec normalize_equalities (b : typed_expr) : typed_expr =
+  let wrap_in_b expr = { expr; tau = b.tau } in
+  match b.expr with
+  | Binop (Equal, b1, b2) ->
+      (let b1 = normalize_equalities b1 in
+       let b2 = normalize_equalities b2 in
+       match (is_id b1, is_id b2) with
+       | None, None -> (b1, b2)
+       | None, Some _ -> (b2, b1)
+       | Some _, None -> (b1, b2)
+       | Some x1, Some x2 ->
+           if le_annotated_identifier_notype x1 x2 then (b1, b2) else (b2, b1))
+      |> fun (b1, b2) -> Binop (Equal, b1, b2) |> wrap_in_b
+  | Id _ | ValI _ | ValB _ | ValR _ -> b
+  | Unop (op, b') -> Unop (op, normalize_equalities b') |> wrap_in_b
+  | Binop (op, b1, b2) ->
+      Binop (op, normalize_equalities b1, normalize_equalities b2) |> wrap_in_b
+  | TernaryOp (bg, b1, b2) ->
+      TernaryOp
+        ( normalize_equalities bg,
+          normalize_equalities b1,
+          normalize_equalities b2 )
+      |> wrap_in_b
+  | MarginalEq (_, _, _) | ProbOf (_, _) -> b
+
+(** Simplify expressions.
+
+    - Equality normalization. See [normalize_equalities].
+    - Equality evaluation. Replace an equality with true if the terms are equal
+      in OCaml.
+    - Boolean computation. Evaluates boolean operations if their operands are
+      know. *)
+let rec simplify_expr (e : typed_expr) : typed_expr =
+  let wrap_in_tau e' = { expr = e'; tau = e.tau } in
+  (match e.expr with
+    | Id _ | ValI _ | ValB _ | ValR _ -> e
+    | Unop (Not, { expr = ValB b; tau = TBoolean }) ->
+        ValB (not b) |> wrap_in_tau
+    | Unop (op, e1) -> Unop (op, simplify_expr e1) |> wrap_in_tau
+    | Binop (op, e1, e2) ->
+        let e1 = simplify_expr e1 in
+        let e2 = simplify_expr e2 in
+        (match op with
+          | Equal ->
+              if equal_typed_expr e1 e2 then ValB true else Binop (Equal, e1, e2)
+          | _ -> Binop (op, e1, e2))
+        |> wrap_in_tau
+    | TernaryOp (eg, e1, e2) -> (
+        let eg = simplify_expr eg in
+        let e1 = simplify_expr e1 in
+        let e2 = simplify_expr e2 in
+        match is_valb eg with
+        | None -> TernaryOp (eg, e1, e2) |> wrap_in_tau
+        | Some false -> e2
+        | Some true -> e1)
+    | MarginalEq (_, _, _) | ProbOf (_, _) -> e)
+  |> normalize_equalities

@@ -8,18 +8,18 @@ open Precise_assertions.Make_precise_assertion
 open Precise_assertions.Prob_space
 open Precise_assertions.Pspace_ordering
 open State_t
+open Solve_step_monad
+open Solve_step_monad.S.Let_syntax
 open Properties
 open Base
-open Base.Result
-open Base.Result.Let_syntax
 
 (** Converts a goal into a pair of assertions and a variables_environment. *)
 let assertion_of_goal (vars : variables_environment)
     ({ lambda; gamma; p; q } : goal) :
-    (variables_environment * assertion * assertion) or_failure =
+    (variables_environment * assertion * assertion) step_output =
   let make_id x var_type = (x, { var_type; qualifier = VarUniversal }) in
   let%bind vars, constrs =
-    List.fold_result lambda ~init:(vars, []) ~f:(fun (vars, constrs) qid ->
+    fold_step_output lambda ~init:(vars, []) ~f:(fun (vars, constrs) qid ->
         match qid with
         | QIUniversal (id, tau) -> return (vars @ [ make_id id tau ], constrs)
         | QIExistential _ -> fail EVar
@@ -38,15 +38,15 @@ let assertion_of_goal (vars : variables_environment)
 
 (** Tries to encode the goal as precise and solve it using the SMT-solver *)
 let solve_goal_precise (ctx : Z3.context) (vars : variables_environment)
-    (state : goal) : bool or_failure =
-  let%bind _ = ok_if_true (is_precise state.p) ~error:NotPrecise in
-  let%bind _ = ok_if_true (is_precise state.q) ~error:NotPrecise in
+    (state : goal) : unit step_output =
+  let%bind () = progress_if_true (is_precise state.p) ~error:NotPrecise in
+  let%bind () = progress_if_true (is_precise state.q) ~error:NotPrecise in
   let%bind vars', p, q = assertion_of_goal vars state in
   let%bind p_prec = precise_assertion_of_assertion p |> of_or_error in
   let%bind q_prec = precise_assertion_of_assertion q |> of_or_error in
   let p_pspace = probspace_of_precise_assertion ctx vars' p_prec in
   let q_pspace = probspace_of_precise_assertion ctx vars' q_prec in
   match le ctx vars' q_pspace p_pspace with
-  | Z3.Solver.UNSATISFIABLE -> return false
+  | Z3.Solver.UNSATISFIABLE -> fail SMTNotValid
   | Z3.Solver.UNKNOWN -> fail SMTFailure
-  | Z3.Solver.SATISFIABLE -> return true
+  | Z3.Solver.SATISFIABLE -> Solved

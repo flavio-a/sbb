@@ -5,7 +5,10 @@ open Expr
 open Distribution
 open Base
 
-type assertion = { p : assertion_tree; and_star_simplified : bool }
+type assertion = {
+  p : assertion_tree;
+  and_star_simplified : bool; [@equal.ignore]
+}
 (** Decorated assertions *)
 
 and decorated_conditioning = {
