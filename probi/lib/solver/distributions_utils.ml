@@ -42,14 +42,20 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
           match mu1 with
           | BernoulliF p1 -> Option.some_if (Float.equal p1 p2) []
           | BernoulliI _ | Uniform _ | IndepProd _ | Id _ -> None)
-      | BernoulliI x2 ->
+      | BernoulliI x2 -> (
           if is_existential_variable x2.tau then
+            (* If x2 is an existential variable, just instantiate it *)
             match mu1 with
             | BernoulliF p1 -> [ UEBasicV (x2, RealV p1) ] |> return
             | BernoulliI x1 -> [ UEBasicI (x2, x1) ] |> return
             | Uniform _ | IndepProd _ -> None
             | Id _ -> None
-          else None
+          else
+            (* Else it still matches itself *)
+            match mu1 with
+            | BernoulliI x1 ->
+                Option.some_if (equal_annotated_identifier x1 x2) []
+            | BernoulliF _ | IndepProd _ | Uniform _ | Id _ -> None)
       | Uniform n2 -> (
           match mu1 with
           | BernoulliF _ | BernoulliI _ | IndepProd _ -> None
@@ -63,8 +69,11 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
               return (List.unordered_append u1 u2)
           | _ -> None)
       | Id x2 -> (
-          if is_existential_variable x2.tau then return [ UEDistr (x2, mu1) ]
+          if is_existential_variable x2.tau then
+            (* If x2 is an existential variable, just instantiate it *)
+            return [ UEDistr (x2, mu1) ]
           else
+            (* Else it still matches itself *)
             match mu1 with
             | Id x1 -> Option.some_if (equal_annotated_identifier x1 x2) []
             | BernoulliF _ | BernoulliI _ | IndepProd _ | Uniform _ -> None)

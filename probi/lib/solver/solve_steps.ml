@@ -375,68 +375,17 @@ let instantiate_conditioning_var (x : identifier) (mu : distribution)
   in
   List.map (all_support x_domain) ~f:replace_goal |> return
 
-(* (** Tries to instantiate a conditioning variables in Λ, transforming the goal in
-    a list of goals. *)
-let instantiate_conditioning_var (x : identifier) (state : goal) :
+(** Instantiate the first conditioning on a domain of a given max size. *)
+let instantiate_conditioning_max_size (size : int) (state : goal) :
     goal list step_output =
-  (* You can only instantiate x if there are no existential quantifiers above it. *)
-  let x_dist_tmp =
-    List.fold state.lambda ~init:Solved ~f:(fun acc qi ->
-        match acc with
-        (* Already found x or existential *)
-        | Unsolvable _ | Progress _ -> acc
-        (* Not yet found *)
-        | Solved -> (
-            match qi with
-            | QIExistential _ -> fail InstantiationNotPossible
-            | QIUniversal (y, _) ->
-                if equal_identifier y x then fail InstantiationNotPossible
-                else Solved
-            | QIConditioning (y, mu) ->
-                if equal_identifier y x then return mu else Solved))
-  in
-  let%bind x_dist =
-    match x_dist_tmp with
-    | Unsolvable _ | Progress _ -> x_dist_tmp
-    | Solved -> fail InstantiationNotPossible
-  in
-  let%bind x_domain =
-    support_of_finite_distribution x_dist
-    |> of_or_error
-    |> map_unsolvable ~f:(Fn.const InstantiationNotPossible)
-  in
-  let x_annotated : annotated_identifier =
-    {
-      id = x;
-      idx = None;
-      tau =
-        {
-          var_type = TBasic (output_type_of_distribution x_dist);
-          qualifier = VarConditioning;
-        };
-    }
-  in
-  let replace_goal ({ lambda; gamma; p; q } : goal) v : goal =
-    {
-      lambda;
-      gamma =
-        List.map gamma ~f:(fun e ->
-            replace_var_expr x_annotated v e |> Or_error.ok_exn);
-      p = replace_var x_annotated v p |> Or_error.ok_exn;
-      q = replace_var x_annotated v q |> Or_error.ok_exn;
-    }
-  in
-  List.map (all_support x_domain) ~f:(replace_goal state) |> return *)
-
-(** Instantiate the first conditioning on boolean variables it finds. *)
-let instantiate_bool_conditioning (state : goal) : goal list step_output =
   let%bind x, mu =
     List.find_map state.lambda ~f:(fun qi ->
         match qi with
         | QIConditioning (x, mu) ->
-            if equal_basic_var_type TBoolean (output_type_of_distribution mu)
-            then Some (x, mu)
-            else None
+            support_of_finite_distribution mu
+            |> Result.ok
+            |> Option.bind ~f:(fun supp ->
+                if size_support supp <= size then Some (x, mu) else None)
         | _ -> None)
     |> of_option ~error:InstantiationNotPossible
   in

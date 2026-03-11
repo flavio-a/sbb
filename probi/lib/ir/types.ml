@@ -58,6 +58,9 @@ type variables_environment = annotated_var_type definitions
 let get_basic_type (tau : var_type) : basic_var_type option =
   match tau with TBasic tau -> Some tau | TDistribution _ -> None
 
+let get_distribution_output_type (tau : var_type) : basic_var_type option =
+  match tau with TBasic _ -> None | TDistribution tau -> Some tau
+
 let is_program_variable_type (tau : annotated_var_type) : bool =
   equal_var_qualifier VarProgram tau.qualifier
 

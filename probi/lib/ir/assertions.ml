@@ -198,13 +198,24 @@ let subst_var (x : annotated_identifier) (subst : typed_expr) (p : assertion) :
 (** Replaces a distribution variable with a distribution in assertions *)
 let replace_distr (x : annotated_identifier) (eta : distribution)
     (p : assertion) : assertion Or_error.t =
+  let%bind x_output_type =
+    get_distribution_output_type x.tau.var_type
+    |> Or_error.of_option
+         ~error:
+           (Error.createf
+              "Can't replace non-distribution variable %s with a distribution"
+              x.id)
+  in
   let%bind () =
     Result.ok_if_true
-      (equal_var_type x.tau.var_type
-         (TDistribution (output_type_of_distribution eta)))
+      (is_same_type x_output_type (output_type_of_distribution eta))
       ~error:
         (Error.createf
-           "Can't replace non-distribution variable %s with a distribution" x.id)
+           "Type mismatch in replacement of distribution variable %s : %s, \
+            replacement has type %s"
+           x.id
+           (show_var_type x.tau.var_type)
+           (show_var_type (TDistribution (output_type_of_distribution eta))))
   in
   let rec go (p : assertion) : assertion Or_error.t =
     match p.p with

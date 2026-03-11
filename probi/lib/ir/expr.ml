@@ -105,6 +105,16 @@ let le_identifiers_kind (x1 : annotated_identifier) (x2 : annotated_identifier)
     else cmp_id < 0
   else false
 
+let rec typed_expr_of_value (v : value) : typed_expr =
+  match v with
+  | BooleanV b -> { expr = ValB b; tau = TBoolean }
+  | IntegerV n -> { expr = ValI n; tau = TIntegerBounded (n + 1) }
+  | RealV x -> { expr = ValR x; tau = TReal }
+  | PairV (v1, v2) ->
+      let v1 = typed_expr_of_value v1 in
+      let v2 = typed_expr_of_value v2 in
+      { expr = Binop (Comma, v1, v2); tau = TPair (v1.tau, v2.tau) }
+
 (* Goes through an assertion and "normalizes" equalities. Normalized equalities
    have identifiers on the left first, and if both LHS and RHS are identifiers
    they are sorted (lexicografically). *)
@@ -133,13 +143,15 @@ let rec normalize_equalities (b : typed_expr) : typed_expr =
       |> wrap_in_b
   | MarginalEq (_, _, _) | ProbOf (_, _) -> b
 
-(** Simplify expressions.
+(** Simplify expressions in various ways.
 
     - Equality normalization. See [normalize_equalities].
     - Equality evaluation. Replace an equality with true if the terms are equal
       in OCaml.
     - Boolean computation. Evaluates boolean operations if their operands are
-      know. *)
+      know.
+    - [b ? e : e] becomes [e]
+    - [0 + x] = [x + 0] = [x] *)
 let rec simplify_expr (e : typed_expr) : typed_expr =
   let wrap_in_tau e' = { expr = e'; tau = e.tau } in
   (match e.expr with
@@ -153,6 +165,11 @@ let rec simplify_expr (e : typed_expr) : typed_expr =
         (match op with
           | Equal ->
               if equal_typed_expr e1 e2 then ValB true else Binop (Equal, e1, e2)
+          | Plus ->
+              let zero_expr = typed_expr_of_value (IntegerV 0) in
+              if equal_typed_expr zero_expr e1 then e2.expr
+              else if equal_typed_expr zero_expr e2 then e1.expr
+              else Binop (op, e1, e2)
           | _ -> Binop (op, e1, e2))
         |> wrap_in_tau
     | TernaryOp (eg, e1, e2) -> (
@@ -160,7 +177,9 @@ let rec simplify_expr (e : typed_expr) : typed_expr =
         let e1 = simplify_expr e1 in
         let e2 = simplify_expr e2 in
         match is_valb eg with
-        | None -> TernaryOp (eg, e1, e2) |> wrap_in_tau
+        | None ->
+            if equal_typed_expr e1 e2 then e1
+            else TernaryOp (eg, e1, e2) |> wrap_in_tau
         | Some false -> e2
         | Some true -> e1)
     | MarginalEq (_, _, _) | ProbOf (_, _) -> e)
@@ -179,16 +198,6 @@ let rec fv_expr (a : typed_expr) : var_set =
   | ProbOf (mu, _) -> fv_distribution mu
 
 (* Substitutions *)
-let rec typed_expr_of_value (v : value) : typed_expr =
-  match v with
-  | BooleanV b -> { expr = ValB b; tau = TBoolean }
-  | IntegerV n -> { expr = ValI n; tau = TIntegerBounded (n + 1) }
-  | RealV x -> { expr = ValR x; tau = TReal }
-  | PairV (v1, v2) ->
-      let v1 = typed_expr_of_value v1 in
-      let v2 = typed_expr_of_value v2 in
-      { expr = Binop (Comma, v1, v2); tau = TPair (v1.tau, v2.tau) }
-
 let value_of_typed_expr (e : typed_expr) : value option =
   match e.expr with
   | ValI n -> Some (IntegerV n)

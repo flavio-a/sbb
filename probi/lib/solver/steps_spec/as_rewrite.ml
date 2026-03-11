@@ -27,13 +27,13 @@ let is_new_def_eq (vars_nondef : var_set) (gamma : typed_expr list)
   let%bind e1, e2 = is_equality e in
   (* The LHS is an id *)
   let%bind x = is_id e1 in
-  (* The identifier doesn't appear in vars_nondef *)
-  let%bind () = Option.some_if (mem vars_nondef x.id) () in
   (* Gets the list of the other gammas *)
   let gamma' = gamma |> List.filter ~f:(Fn.non (equal_typed_expr e)) in
   let gamma_vars = gamma' |> List.map ~f:fv_expr |> union_list in
-  (* The identifier doesn't appear in any other gamma *)
-  let%bind () = Option.some_if (mem gamma_vars x.id) () in
+  (* The identifier appears in vars_nondef or in some other gamma *)
+  let%bind () =
+    Option.some_if (mem vars_nondef x.id || mem gamma_vars x.id) ()
+  in
   return (x, e2, gamma')
 
 let subst_var_def_equality (x : annotated_identifier) (subst : typed_expr)
@@ -74,7 +74,6 @@ let rewrite_first_def_eq ({ gamma_rewritten; gamma; p; q } : local_goal) :
   return { gamma_rewritten = gamma_rewritten'; gamma = gamma'; p; q }
 
 let as_rewrite_inner ({ lambda; gamma; p; q } : goal) : goal * bool =
-  (* Printer.string_of_goal { lambda; gamma; p; q } |> Stdlib.print_endline; *)
   (* Makes the initial local goal with empty gamma_rewritten *)
   let initial_state = { gamma_rewritten = []; gamma; p; q } in
   (* recursively applies rewrite_first_def_eq until it returns None. *)

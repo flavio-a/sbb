@@ -150,5 +150,6 @@ let le (ctx : Z3.context) (vars : Ir.Types.variables_environment)
   (* Stdlib.print_endline "Sending to SMT solver..."; *)
   let solver = Z3.Solver.mk_solver ctx None in
   Z3.Solver.add solver [ le_expr |> Encode_expr.z3_simplify_bexpr_expr ctx ];
+  (* Z3.Solver.add solver [ le_expr ]; *)
   (* Stdlib.print_endline (Z3.Solver.to_string solver); *)
   Z3.Solver.check solver []

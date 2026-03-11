@@ -36,6 +36,10 @@ val get_basic_type : var_type -> basic_var_type option
 (** Gets the basic_var_type from a TBasic var_type, or None if the type is a
     distribution *)
 
+val get_distribution_output_type : var_type -> basic_var_type option
+(** Gets the output type of a TDistribution, or None if the type is a basic type
+*)
+
 val is_program_variable_type : annotated_var_type -> bool
 val get_identifier_idx : int option -> int
 val is_universal_variable : annotated_var_type -> bool
