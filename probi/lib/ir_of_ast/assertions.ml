@@ -4,10 +4,10 @@ module ASyntax = Ast.Syntax
 module ATypes = Ast.Types
 module APrinter = Ast.Printer
 open Ir.Types
+open Ir.Freevars
 open Ir.Expr
 open Ir.Distribution
 open Ir.Assertions
-open Ir.Freevars
 open Ir.Transformations
 open Base
 open Base.Or_error
@@ -99,7 +99,7 @@ let check_single_assertion_definitions (var_types : variables_environment)
         (* Convert ai *)
         let%map a' = Expr.convert_aexpr var_types (Some i) a in
         (* Get the new name *)
-        let mu_name = fresh_name ~prefix:"mu_own" (vars_expr a') in
+        let mu_name = fresh_name ~prefix:"mu_own" (fv_expr a') in
         let mu_type = TDistribution a'.tau in
         (* Annotated identifier for mu_own *)
         let mu_annotated =

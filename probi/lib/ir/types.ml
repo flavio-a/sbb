@@ -32,12 +32,13 @@ type var_type =
           fprintf fmt ")"]
 [@@deriving eq, show { with_path = false }]
 
+(* Order here is important for ord *)
 type var_qualifier =
   | VarProgram
   | VarUniversal
-  | VarExistential
   | VarConditioning
-[@@deriving eq, show { with_path = false }]
+  | VarExistential
+[@@deriving eq, show { with_path = false }, ord]
 
 type annotated_var_type = { var_type : var_type; qualifier : var_qualifier }
 [@@deriving eq, show]
@@ -49,7 +50,9 @@ type annotated_identifier = {
 }
 [@@deriving eq, show]
 
-type 'a definitions = (identifier * 'a) List.t [@@deriving eq]
+type 'a definitions = (identifier * 'a) list
+[@@deriving eq, show { with_path = false }]
+
 type variables_environment = annotated_var_type definitions
 
 let get_basic_type (tau : var_type) : basic_var_type option =

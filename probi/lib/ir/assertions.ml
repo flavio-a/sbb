@@ -2,14 +2,15 @@
 
 open Types
 open Program_states
-open Expr
+open Freevars
 open Distribution
+open Expr
 open Base
 open Base.Or_error.Let_syntax
 
 type assertion = {
   p : assertion_tree;
-  and_star_simplified : bool; [@equal.ignore]
+  and_star_simplified : bool; [@equal fun _ _ -> true]
 }
 (** Decorated assertions *)
 
@@ -61,6 +62,18 @@ let is_conditioning (p : assertion) : decorated_conditioning option =
 let is_existential (p : assertion) : (identifier * var_type * assertion) option
     =
   match p.p with Exist (x, tau, p') -> Some (x, tau, p') | _ -> None
+
+(** Compute the set of free variables of an assertion *)
+let rec fv (p : assertion) : var_set =
+  match p.p with
+  | Pure b -> fv_expr b
+  | And ps | Star ps -> List.map ~f:fv ps |> List.fold ~init:empty ~f:union
+  | Exist (x, _t, p) -> remove (fv p) x
+  | Dist (a, mu) -> union (fv_expr a) (fv_distribution mu)
+  | Sure b -> fv_expr b
+  | Conditioning { eta; v; p; exprs = _ } ->
+      union (fv_distribution eta) (remove (fv p) v)
+  | Relational b -> fv_expr b
 
 (* Substitutions *)
 
@@ -124,6 +137,59 @@ let replace_var (x : annotated_identifier) (v : value) (p : assertion) :
             Conditioning { eta; v = v_cond; p = p'; exprs = exprs' }
       | Relational ib ->
           let%map ib' = replace_var_expr x v ib in
+          Relational ib')
+    >>| aoat
+  in
+  go p
+
+(* Substitution of variable with an expression in assertions. *)
+let subst_var (x : annotated_identifier) (subst : typed_expr) (p : assertion) :
+    assertion Or_error.t =
+  let rec go (p : assertion) =
+    (match p.p with
+      | Pure b ->
+          let%map b = subst_var_expr x subst b in
+          Pure b
+      | And ps ->
+          let%map ps = List.map ~f:go ps |> Or_error.all in
+          And ps
+      | Star ps ->
+          let%map ps = List.map ~f:go ps |> Or_error.all in
+          Star ps
+      | Exist (name, tau, p) ->
+          let%map p = if equal_identifier name x.id then return p else go p in
+          Exist (name, tau, p)
+      | Dist (ia, mu) ->
+          let%bind ia' = subst_var_expr x subst ia in
+          let%map mu' =
+            let fvs = fv_distribution mu in
+            if mem fvs x.id then
+              let%bind v =
+                value_of_typed_expr subst
+                |> Result.of_option
+                     ~error:
+                       (Error.createf
+                          "can't replace variable %s with expression because \
+                           it appears in a distribution"
+                          x.id)
+              in
+              replace_var_distribution x v mu
+            else return mu
+          in
+          Dist (ia', mu')
+      | Sure b ->
+          let%map b = subst_var_expr x subst b in
+          Sure b
+      | Conditioning { eta; v = v_cond; p; exprs } ->
+          if equal_identifier v_cond x.id then return p.p
+          else
+            let%bind p' = go p in
+            let%map exprs' =
+              List.map ~f:(subst_var_expr x subst) exprs |> Or_error.all
+            in
+            Conditioning { eta; v = v_cond; p = p'; exprs = exprs' }
+      | Relational ib ->
+          let%map ib' = subst_var_expr x subst ib in
           Relational ib')
     >>| aoat
   in

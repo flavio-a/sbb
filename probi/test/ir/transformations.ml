@@ -5,9 +5,7 @@ open Ir.Transformations
 open Base
 
 let make_star ps = Star (List.map ps ~f:aoat)
-let make_star_n ps = Star (List.map ps ~f:(aoat ~and_star_simplified:true))
 let make_and ps = And (List.map ps ~f:aoat)
-let make_and_n ps = And (List.map ps ~f:(aoat ~and_star_simplified:true))
 let make_sure n = Sure { expr = ValI n; tau = TInteger }
 
 (* Test simplify_and_star, flatten star *)
@@ -28,7 +26,7 @@ let%expect_test _ =
     |> aoat
   in
   let expected_output =
-    make_star_n
+    make_star
       [
         Dist ({ expr = ValI 0; tau = TInteger }, Uniform 1);
         make_sure 100;
@@ -57,8 +55,8 @@ let%expect_test _ =
     |> aoat
   in
   let expected_output =
-    make_star_n
-      [ make_and_n [ dist; dist ]; make_sure 100; make_sure 110; make_sure 200 ]
+    make_star
+      [ make_and [ dist; dist ]; make_sure 100; make_sure 110; make_sure 200 ]
     |> aoat ~and_star_simplified:true
   in
   equal_assertion expected_output (sure_no_and input)
@@ -85,9 +83,9 @@ let%expect_test _ =
     |> aoat
   in
   let expected_output =
-    make_star_n
+    make_star
       [
-        make_and_n [ dist; dist; dist ];
+        make_and [ dist; dist; dist ];
         make_sure 100;
         make_sure 110;
         make_sure 200;

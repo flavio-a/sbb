@@ -2,6 +2,7 @@
 
 open Types
 open Program_states
+open Freevars
 open Base
 
 type distribution =
@@ -60,6 +61,9 @@ val nth_support : finite_distribution_support -> int -> Program_states.value
     [nth_support supp i == List.nth_exn (all_support supp) i] *)
 
 val is_finite_support : distribution -> bool
+
+val fv_distribution : distribution -> var_set
+(** Free variables of a distribution *)
 
 val rename_var_distribution :
   identifier -> annotated_identifier -> distribution -> distribution

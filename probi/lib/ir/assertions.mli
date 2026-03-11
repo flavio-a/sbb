@@ -2,6 +2,7 @@
 
 open Types
 open Program_states
+open Freevars
 open Expr
 open Distribution
 open Base
@@ -43,12 +44,19 @@ val is_sure_pure : assertion -> typed_expr option
 val is_conditioning : assertion -> decorated_conditioning option
 val is_existential : assertion -> (string * var_type * assertion) option
 
+val fv : assertion -> var_set
+(** Set of free variables of an assertion *)
+
 val rename_variable : string -> annotated_identifier -> assertion -> assertion
 (** Renaming of variables in assertions *)
 
 val replace_var :
   annotated_identifier -> value -> assertion -> assertion Or_error.t
 (** Replacement of variable with a value in assertions *)
+
+val subst_var :
+  annotated_identifier -> typed_expr -> assertion -> assertion Or_error.t
+(** Substitution of variable with an expression in assertions *)
 
 val replace_distr :
   annotated_identifier -> distribution -> assertion -> assertion Or_error.t

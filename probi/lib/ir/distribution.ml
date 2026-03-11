@@ -2,6 +2,7 @@
 
 open Types
 open Program_states
+open Freevars
 open Base
 open Base.Or_error.Let_syntax
 
@@ -138,6 +139,15 @@ let nth_support (supp : finite_distribution_support) :
 let is_finite_support (mu : distribution) : bool =
   support_of_finite_distribution mu |> Or_error.is_ok
 
+let rec fv_distribution (mu : distribution) : var_set =
+  match mu with
+  | BernoulliF _ -> empty
+  | BernoulliI x -> singleton x.id
+  | Uniform _ -> empty
+  | IndepProd (mu1, mu2) -> union (fv_distribution mu1) (fv_distribution mu2)
+  | Id x -> singleton x.id
+
+(* Substitutions *)
 let rename_var_distribution (oldx : identifier) (newx : annotated_identifier) :
     distribution -> distribution =
   let rec go mu =

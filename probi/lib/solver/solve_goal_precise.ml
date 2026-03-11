@@ -32,7 +32,7 @@ let assertion_of_goal (vars : variables_environment)
   in
   return
     ( vars,
-      Star (p :: List.map (constrs @ gamma) ~f:(fun e -> Pure e |> aoat))
+      Star (p :: List.map (constrs @ gamma) ~f:(fun e -> Sure e |> aoat))
       |> aoat,
       q )
 

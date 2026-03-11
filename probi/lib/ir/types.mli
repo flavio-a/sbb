@@ -15,9 +15,9 @@ type var_type = TBasic of basic_var_type | TDistribution of basic_var_type
 type var_qualifier =
   | VarProgram
   | VarUniversal
-  | VarExistential
   | VarConditioning
-[@@deriving eq, show]
+  | VarExistential
+[@@deriving eq, show, ord]
 
 type annotated_var_type = { var_type : var_type; qualifier : var_qualifier }
 [@@deriving eq, show]
@@ -29,7 +29,7 @@ type annotated_identifier = {
 }
 [@@deriving eq, show]
 
-type 'a definitions = (identifier, 'a) Base.List.Assoc.t [@@deriving eq]
+type 'a definitions = (identifier, 'a) Base.List.Assoc.t [@@deriving eq, show]
 type variables_environment = annotated_var_type definitions
 
 val get_basic_type : var_type -> basic_var_type option

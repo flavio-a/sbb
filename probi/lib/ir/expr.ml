@@ -5,8 +5,10 @@
 
 open Types
 open Program_states
+open Freevars
 open Distribution
 open Base
+open Base.Set
 open Base.Or_error.Let_syntax
 
 (* Unary operators on expressions *)
@@ -80,11 +82,28 @@ let is_id (e : typed_expr) : annotated_identifier option =
 let is_valb (e : typed_expr) : bool option =
   match e.expr with ValB b -> Some b | _ -> None
 
+let is_equality (e : typed_expr) : (typed_expr * typed_expr) option =
+  match e.expr with Binop (Equal, e1, e2) -> Some (e1, e2) | _ -> None
+
 (* Splits an expresison b in a list of exprs that are conjoined in b. *)
 let rec split_sure (b : typed_expr) : typed_expr list =
   match b.expr with
   | Binop (And, b1, b2) -> List.concat_map ~f:split_sure [ b1; b2 ]
   | _ -> [ b ]
+
+(* Given two identifiers, sort them in a way that makes the one on the left be
+   defined in terms of the one on the right.
+
+   Existential variables should always be defined in terms of something else, then universal and conditioning variables, and lastly program variables. *)
+let le_identifiers_kind (x1 : annotated_identifier) (x2 : annotated_identifier)
+    : bool =
+  let comp = compare_var_qualifier x1.tau.qualifier x2.tau.qualifier in
+  if comp > 0 then true
+  else if comp = 0 then
+    let cmp_id = String.compare x1.id x2.id in
+    if Int.equal 0 cmp_id then Option.compare Int.compare x1.idx x2.idx <= 0
+    else cmp_id < 0
+  else false
 
 (* Goes through an assertion and "normalizes" equalities. Normalized equalities
    have identifiers on the left first, and if both LHS and RHS are identifiers
@@ -93,14 +112,14 @@ let rec normalize_equalities (b : typed_expr) : typed_expr =
   let wrap_in_b expr = { expr; tau = b.tau } in
   match b.expr with
   | Binop (Equal, b1, b2) ->
-      (let b1 = normalize_equalities b1 in
-       let b2 = normalize_equalities b2 in
-       match (is_id b1, is_id b2) with
-       | None, None -> (b1, b2)
-       | None, Some _ -> (b2, b1)
-       | Some _, None -> (b1, b2)
-       | Some x1, Some x2 ->
-           if le_annotated_identifier_notype x1 x2 then (b1, b2) else (b2, b1))
+      let b1 = normalize_equalities b1 in
+      let b2 = normalize_equalities b2 in
+      (match (is_id b1, is_id b2) with
+        | None, None -> (b1, b2)
+        | None, Some _ -> (b2, b1)
+        | Some _, None -> (b1, b2)
+        | Some x1, Some x2 ->
+            if le_identifiers_kind x1 x2 then (b1, b2) else (b2, b1))
       |> fun (b1, b2) -> Binop (Equal, b1, b2) |> wrap_in_b
   | Id _ | ValI _ | ValB _ | ValR _ -> b
   | Unop (op, b') -> Unop (op, normalize_equalities b') |> wrap_in_b
@@ -147,6 +166,19 @@ let rec simplify_expr (e : typed_expr) : typed_expr =
     | MarginalEq (_, _, _) | ProbOf (_, _) -> e)
   |> normalize_equalities
 
+(** The set of variables in an expression. *)
+let rec fv_expr (a : typed_expr) : var_set =
+  match a.expr with
+  | Id x -> singleton (module String) x.id
+  | ValI _ | ValB _ | ValR _ -> empty (module String)
+  | Unop (_, a1) -> fv_expr a1
+  | Binop (_, a1, a2) -> union (fv_expr a1) (fv_expr a2)
+  | TernaryOp (ag, a1, a2) ->
+      union (union (fv_expr ag) (fv_expr a1)) (fv_expr a2)
+  | MarginalEq (mu, _, mu') -> union (fv_distribution mu) (fv_distribution mu')
+  | ProbOf (mu, _) -> fv_distribution mu
+
+(* Substitutions *)
 let rec typed_expr_of_value (v : value) : typed_expr =
   match v with
   | BooleanV b -> { expr = ValB b; tau = TBoolean }
@@ -156,6 +188,13 @@ let rec typed_expr_of_value (v : value) : typed_expr =
       let v1 = typed_expr_of_value v1 in
       let v2 = typed_expr_of_value v2 in
       { expr = Binop (Comma, v1, v2); tau = TPair (v1.tau, v2.tau) }
+
+let value_of_typed_expr (e : typed_expr) : value option =
+  match e.expr with
+  | ValI n -> Some (IntegerV n)
+  | ValB b -> Some (BooleanV b)
+  | ValR x -> Some (RealV x)
+  | Id _ | Unop _ | Binop _ | TernaryOp _ | MarginalEq _ | ProbOf _ -> None
 
 let rename_var_expr (oldx : identifier) (newx : annotated_identifier) :
     typed_expr -> typed_expr =
@@ -229,6 +268,73 @@ let replace_var_expr (x : annotated_identifier) (v : value) (a : typed_expr) :
     | ProbOf (mu, va) ->
         let%bind mu = replace_var_distribution x v mu in
         return (ProbOf (mu, va) |> warp_a_type)
+  in
+  go a >>| simplify_expr
+
+let subst_var_expr (x : annotated_identifier) (subst : typed_expr)
+    (a : typed_expr) : typed_expr Or_error.t =
+  let rec go (a : typed_expr) =
+    let warp_a_type expr = { expr; tau = a.tau } in
+    match a.expr with
+    | Id y ->
+        if equal_annotated_identifier x y then
+          match y.tau with
+          | { var_type = TDistribution _; _ } ->
+              Or_error.error_string "Can't substitute a distribution variable"
+          | { var_type = TBasic tau_y; qualifier = _ } ->
+              let%bind () =
+                Result.ok_if_true
+                  (is_same_type tau_y subst.tau)
+                  ~error:
+                    (Error.of_string "Replacement expresion has different type")
+              in
+              return subst
+        else return a
+    | ValI _ | ValB _ | ValR _ -> return a
+    | Unop (op, a1) ->
+        let%map a1' = go a1 in
+        Unop (op, a1') |> warp_a_type
+    | Binop (op, a1, a2) ->
+        let%bind a1' = go a1 in
+        let%bind a2' = go a2 in
+        return (Binop (op, a1', a2') |> warp_a_type)
+    | TernaryOp (ag, a1, a2) ->
+        let%bind ag' = go ag in
+        let%bind a1' = go a1 in
+        let%bind a2' = go a2 in
+        return (TernaryOp (ag', a1', a2') |> warp_a_type)
+    | MarginalEq (mu, idx_list, mu') ->
+        (* The substitution fails if the variable is free in mu/mu' and subst is not a value *)
+        let fvs = union (fv_distribution mu) (fv_distribution mu') in
+        if mem fvs x.id then
+          let%bind v =
+            value_of_typed_expr subst
+            |> Result.of_option
+                 ~error:
+                   (Error.createf
+                      "can't replace variable %s with expression because it \
+                       appears in a distribution"
+                      x.id)
+          in
+          let%bind mu = replace_var_distribution x v mu in
+          let%bind mu' = replace_var_distribution x v mu' in
+          MarginalEq (mu, idx_list, mu') |> warp_a_type |> return
+        else return a
+    | ProbOf (mu, va) ->
+        let fvs = fv_distribution mu in
+        if mem fvs x.id then
+          let%bind v =
+            value_of_typed_expr subst
+            |> Result.of_option
+                 ~error:
+                   (Error.createf
+                      "can't replace variable %s with expression because it \
+                       appears in a distribution"
+                      x.id)
+          in
+          let%bind mu = replace_var_distribution x v mu in
+          ProbOf (mu, va) |> warp_a_type |> return
+        else return a
   in
   go a >>| simplify_expr
 

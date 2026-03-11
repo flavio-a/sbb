@@ -13,7 +13,7 @@
 - [ ] evars
   - [x] matching
     - [ ] improve `Solver.Assertions_utils.are_expr_equal`
-    - [ ] as-rewrite
+    - [x] as-rewrite
     - [ ] magic for product distributions and marginals
   - [x] unification
 - solver

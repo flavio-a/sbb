@@ -5,6 +5,7 @@
 
 open Types
 open Program_states
+open Freevars
 open Distribution
 open Base
 
@@ -43,10 +44,13 @@ and typed_expr = { expr : expr; tau : basic_var_type } [@@deriving eq, show]
 
 val is_id : typed_expr -> annotated_identifier option
 val is_valb : typed_expr -> bool option
+val is_equality : typed_expr -> (typed_expr * typed_expr) option
 
 val split_sure : typed_expr -> typed_expr list
 (** Uses [|b1 ∧ b2|] <-> [|b1| * |b2|] to split sure in smaller expressions.
     Effectively, it produces a list of typed expressions. *)
+
+val le_identifiers_kind : annotated_identifier -> annotated_identifier -> bool
 
 val normalize_equalities : typed_expr -> typed_expr
 (** Normalizes equalities. Normalized equalities have identifiers on the left
@@ -55,8 +59,14 @@ val normalize_equalities : typed_expr -> typed_expr
 val simplify_expr : typed_expr -> typed_expr
 (** Simplify expressions. *)
 
+val fv_expr : typed_expr -> var_set
+(** The set of variables in an expression. *)
+
 val typed_expr_of_value : value -> typed_expr
 (** Transforms a value in a typed expression *)
+
+val value_of_typed_expr : typed_expr -> value Option.t
+(** Transforms a typed expression in a value (or fails) *)
 
 val rename_var_expr :
   identifier -> annotated_identifier -> typed_expr -> typed_expr
@@ -65,6 +75,10 @@ val rename_var_expr :
 val replace_var_expr :
   annotated_identifier -> value -> typed_expr -> typed_expr Or_error.t
 (** Replacement of variable with a value in expressions *)
+
+val subst_var_expr :
+  annotated_identifier -> typed_expr -> typed_expr -> typed_expr Or_error.t
+(** Substitution of variable with an expression in expressions *)
 
 val replace_distr_expr :
   annotated_identifier -> distribution -> typed_expr -> typed_expr Or_error.t

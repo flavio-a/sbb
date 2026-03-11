@@ -24,6 +24,9 @@ let and_split : step = And_split.and_split
 (* EXISTS-PREMISE *)
 let exists_premise : step = Exists_premise.exists_premise
 
+(* AS-REWRITE *)
+let as_rewrite : step = As_rewrite.as_rewrite
+
 (* REMOVE-VARIABLE *)
 let remove_variables : step = Remove_variables.remove_variables
 
@@ -42,6 +45,8 @@ let apply_normalizing_steps (state : goal) : goal list =
       frame_cons;
       and_split;
       exists_premise;
+      (* We always conclude by rewriting and then eliminating variables *)
+      as_rewrite;
       remove_variables;
     ]
   in
