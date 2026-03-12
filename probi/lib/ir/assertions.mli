@@ -44,6 +44,12 @@ val is_sure_pure : assertion -> typed_expr option
 val is_conditioning : assertion -> decorated_conditioning option
 val is_existential : assertion -> (string * var_type * assertion) option
 
+val match_pure_sure : typed_expr -> assertion -> bool
+(** [p == |e|] or [p == [e]] *)
+
+val match_true : assertion -> bool
+(** [p == |true|] or [p == [true]] *)
+
 val fv : assertion -> var_set
 (** Set of free variables of an assertion *)
 

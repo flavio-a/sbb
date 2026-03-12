@@ -63,6 +63,14 @@ let is_existential (p : assertion) : (identifier * var_type * assertion) option
     =
   match p.p with Exist (x, tau, p') -> Some (x, tau, p') | _ -> None
 
+(* p == |e| \/ p == [e] *)
+let match_pure_sure (e : typed_expr) (p : assertion) : bool =
+  match is_sure_pure p with
+  | None -> false
+  | Some e' -> equal_typed_expr e (normalize_equalities e')
+
+let match_true = match_pure_sure { expr = ValB true; tau = TBoolean }
+
 (** Compute the set of free variables of an assertion *)
 let rec fv (p : assertion) : var_set =
   match p.p with

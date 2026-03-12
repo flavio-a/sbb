@@ -3,8 +3,15 @@ open Ir.Assertions
 open Ir.Transformations
 open State_t
 open Normalizing_steps_t
-open Assertions_utils
 open Base
+
+(** Uses [|b1 ∧ b2|] <-> [|b1| * |b2|] to split sure/pure in smaller
+    expressions. *)
+let split_pure_sure (p : assertion) : assertion list =
+  match p.p with
+  | Pure e -> split_and e |> List.map ~f:(fun e -> Pure e |> aoat)
+  | Sure e -> split_and e |> List.map ~f:(fun e -> Sure e |> aoat)
+  | Dist _ | Relational _ | And _ | Star _ | Exist _ | Conditioning _ -> [ p ]
 
 (* Eliminate all occurences of |e| and [e] from ps *)
 let elim_pure_sure (e : typed_expr) : assertion list -> assertion list =

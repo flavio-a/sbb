@@ -23,12 +23,11 @@
 
 # TODO list
 - [ ] conditioning syntax (allow `P` to depend on `v`)
-- [ ] try to handle condition variable universally first, substitution as a fallback
 - [ ] `precise_assertions.make_precise_assertion`: TODO rename bound variables on conds to avoid captures
 - [ ] split pair equalities (?)
 
 - [ ] extend types: bounded integers
-  - [ ] support in ast and parser
+  - [x] support in ast and parser
   - [ ] support in SMT and make leaf prob_space (is there anything to do?)
   - [ ] typecheck of expr in assertions (after support in ast)
 

@@ -8,7 +8,7 @@ open Ir.Freevars
 open Ir.Transformations
 open State_t
 open Properties
-open Distributions_utils
+open Match_distributions
 open Solve_step_monad
 open Solve_step_monad.S.Let_syntax
 open Base

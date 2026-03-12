@@ -14,5 +14,5 @@ let string_of_goal ({ lambda; gamma; p; q } : goal) : string =
   in
   let p_string = Ir.Printer.string_of_assertion p in
   let q_string = Ir.Printer.string_of_assertion q in
-  sprintf " Lambda:\n  %s\n Gamma:\n  %s\n P: %s\n Q: %s" lambda_string
-    gamma_string p_string q_string
+  sprintf "Lambda:\n  %s\nGamma:\n  %s\nP: %s\nQ: %s" lambda_string gamma_string
+    p_string q_string
