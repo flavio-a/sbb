@@ -18,7 +18,7 @@ let frame_persistent_inner ({ lambda; gamma; p; q } : goal) : goal * bool =
             |> Option.value ~default:(Base__.Either.Second p))
       in
       let new_gamma =
-        (List.concat_map pure_sures ~f:split_sure
+        (List.concat_map pure_sures ~f:split_and
         |> List.map ~f:normalize_equalities)
         @ gamma
       in

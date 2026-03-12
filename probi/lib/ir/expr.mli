@@ -46,9 +46,8 @@ val is_id : typed_expr -> annotated_identifier option
 val is_valb : typed_expr -> bool option
 val is_equality : typed_expr -> (typed_expr * typed_expr) option
 
-val split_sure : typed_expr -> typed_expr list
-(** Uses [|b1 ∧ b2|] <-> [|b1| * |b2|] to split sure in smaller expressions.
-    Effectively, it produces a list of typed expressions. *)
+val split_and : typed_expr -> typed_expr list
+(** Splits an expresison b in a list of exprs that are conjoined in b. *)
 
 val le_identifiers_kind : annotated_identifier -> annotated_identifier -> bool
 

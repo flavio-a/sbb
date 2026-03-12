@@ -3,13 +3,8 @@ open Ir.Assertions
 open Ir.Transformations
 open State_t
 open Normalizing_steps_t
+open Assertions_utils
 open Base
-
-(* p == |e| \/ p == [e] *)
-let match_pure_sure (e : typed_expr) (p : assertion) : bool =
-  match is_sure_pure p with
-  | None -> false
-  | Some e' -> equal_typed_expr e (normalize_equalities e')
 
 (* Eliminate all occurences of |e| and [e] from ps *)
 let elim_pure_sure (e : typed_expr) : assertion list -> assertion list =
@@ -18,17 +13,24 @@ let elim_pure_sure (e : typed_expr) : assertion list -> assertion list =
 let elim_something (e : typed_expr) : assertion list -> bool =
   List.exists ~f:(match_pure_sure e)
 
-let elim_persistent_inner ({ lambda; gamma; p; q } : goal) : goal * bool =
+let elim_persistent ({ lambda; gamma; p; q } : goal) : step_output =
   (* Lifts sure (and pure) in Q to the top of bunches *)
   let q = sure_no_and q in
   match is_star q with
-  | None -> ({ lambda; gamma; p; q }, false)
+  | None -> NotFired { lambda; gamma; p; q }
   | Some qs ->
+      (* Splits up conjoined assertions, removes any assertion that is just [true] or |true| from qs *)
+      let qs =
+        qs
+        |> List.concat_map ~f:split_pure_sure
+        |> List.filter ~f:(Fn.non match_true)
+      in
       let qs', fired =
         (* For every expression in gamma, removes them from Q *)
         List.fold gamma ~init:(qs, false) ~f:(fun (qs', fired) e ->
             (elim_pure_sure e qs', fired || elim_something e qs'))
       in
-      ({ lambda; gamma; p; q = Star qs' |> aoat }, fired)
-
-let elim_persistent = fire_of_flag ~f:elim_persistent_inner
+      let new_goal = { lambda; gamma; p; q = Star qs' |> aoat } in
+      if List.is_empty qs' then Fired []
+      else if fired then Fired [ new_goal ]
+      else NotFired new_goal

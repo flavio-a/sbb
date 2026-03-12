@@ -88,9 +88,3 @@ and sure_no_and_helper (p : assertion) : assertion * assertion list =
     the top of a bunch. *)
 let sure_no_and : assertion -> assertion =
   Fn.compose simplify_and_star sure_no_and_inner
-
-(* Splits an expresison b in a list of exprs that are conjoined in b. *)
-let rec split_sure (b : typed_expr) : typed_expr list =
-  match b.expr with
-  | Binop (And, b1, b2) -> List.concat_map ~f:split_sure [ b1; b2 ]
-  | _ -> [ b ]

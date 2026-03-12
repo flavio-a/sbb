@@ -65,13 +65,13 @@ type step_inner_output_basic = {
       (** qs_after are the other *-conjoined assertions yet to scrutinize *)
 }
 
-and step_inner_output =
+type step_inner_output =
   | SIProgress of step_inner_output_basic
   | SINoProgress of step_inner_output_basic
   | SIStop of goal
 
 (** Makes a step on the selected element of a *-conjunct. *)
-let rec make_step_q_inner (ctx : Z3.context) (vars : variables_environment)
+let make_step_q_inner (_ctx : Z3.context) (_vars : variables_environment)
     (params : step_inner_param) : step_inner_output step_output =
   let { lambda; gamma; p; q'; qs_before; qs_after } = params in
   let rest_precise : bool =
@@ -86,8 +86,9 @@ let rec make_step_q_inner (ctx : Z3.context) (vars : variables_environment)
       let q_out = merge_and_dist q' in
       if is_and q_out |> Option.is_some then fail AndUnsolvable
       else
-        make_step_q_inner ctx vars
-          { lambda; gamma; p; qs_before; q' = q_out; qs_after }
+        return
+          (SIProgress
+             { lambda; gamma; p; qs_before; q_out = Some q_out; qs_after })
   | Dist (e, mu) -> (
       (* Tries to find a matching distribution *)
       match find_matching_distr gamma e mu p with

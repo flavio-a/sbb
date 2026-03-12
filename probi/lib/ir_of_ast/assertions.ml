@@ -43,7 +43,7 @@ let check_single_assertion_definitions (var_types : variables_environment)
         Pure b' |> aoat
     | Sure (b, i) ->
         let%map b' = Expr.convert_bexpr var_types (Some i) b in
-        Star (List.map ~f:(fun b -> Sure b |> aoat) (split_sure b')) |> aoat
+        Star (List.map ~f:(fun b -> Sure b |> aoat) (split_and b')) |> aoat
     | And ps ->
         let%map ps' = List.map ~f:(go var_types) ps |> Or_error.all in
         And ps' |> aoat

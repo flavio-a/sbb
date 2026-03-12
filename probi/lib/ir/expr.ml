@@ -86,9 +86,9 @@ let is_equality (e : typed_expr) : (typed_expr * typed_expr) option =
   match e.expr with Binop (Equal, e1, e2) -> Some (e1, e2) | _ -> None
 
 (* Splits an expresison b in a list of exprs that are conjoined in b. *)
-let rec split_sure (b : typed_expr) : typed_expr list =
+let rec split_and (b : typed_expr) : typed_expr list =
   match b.expr with
-  | Binop (And, b1, b2) -> List.concat_map ~f:split_sure [ b1; b2 ]
+  | Binop (And, b1, b2) -> List.concat_map ~f:split_and [ b1; b2 ]
   | _ -> [ b ]
 
 (* Given two identifiers, sort them in a way that makes the one on the left be

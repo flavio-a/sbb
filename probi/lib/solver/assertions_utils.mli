@@ -1,13 +1,12 @@
+open Ir.Expr
 open Ir.Assertions
-open Base
 
-val remove_from_top_level : assertion_tree -> assertion -> assertion
-(** Given a sub assertion f and an assertion p, it removes f from the top level
-    *-conjuction (either * or ∧) if it can find it. If p is not a *-conjunction,
-    or if f is not one of the conjuncts, raises Invalid_argument. *)
+val match_pure_sure : typed_expr -> assertion -> bool
+(** [p == |e|] or [p == [e]] *)
 
-val find_matching_star_conjunct :
-  (assertion -> bool) -> assertion -> assertion -> assertion list option
-(** Given a predicate on assertions and two assertions p, q, checks if they are
-    both star at the top level and find a *-conjunct that appears in both and
-    satisfy the predicate. *)
+val match_true : assertion -> bool
+(** [p == |true|] or [p == [true]] *)
+
+val split_pure_sure : assertion -> assertion list
+(** Uses [|b1 ∧ b2|] <-> [|b1| * |b2|] to split sure/pure in smaller
+    expressions. Actually returns a list of assertions to be *-conjoined. *)

@@ -30,6 +30,9 @@ let as_rewrite : step = As_rewrite.as_rewrite
 (* REMOVE-VARIABLE *)
 let remove_variables : step = Remove_variables.remove_variables
 
+(* REMOVE-TRUE *)
+let remove_true : step = Remove_true.remove_true
+
 (** Application engine for normalizing steps.
 
     Since they are all invertible, it's sound to just apply them repeatedly
@@ -48,6 +51,7 @@ let apply_normalizing_steps (state : goal) : goal list =
       (* We always conclude by rewriting and then eliminating variables *)
       as_rewrite;
       remove_variables;
+      remove_true;
     ]
   in
   let composed_step = compose_steps all_steps in
