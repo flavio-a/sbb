@@ -29,9 +29,6 @@ open Base
 
  *)
 
-(* TODO: get accessors from the outside and only overwrite state accessors for
-   universal quantification. *)
-
 (** Encode independence of probability spaces in a Z3 expression. *)
 let are_indep_constraint (ctx : Z3.context) accessors
     (e_st_vars : Z3.Expr.expr list) (prob_spaces : prob_space list) :

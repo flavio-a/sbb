@@ -48,7 +48,10 @@ let universal_distribution_to_vars (ctx : context) (mu_name : identifier)
   (all_prob_vars, constrs)
 
 (** Wraps an expression in universal quantification for all universal variables
-    in vars. *)
+    in vars.
+
+    ASSUMPTION: the accessors used in [expr] were produced by
+    [Program_states.make_vars_accessors]. *)
 let wrap_in_universal_vars (ctx : context) (vars : variables_environment)
     (expr : Expr.expr) : Expr.expr =
   let u_vars, u_constrs =

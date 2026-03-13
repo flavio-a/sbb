@@ -13,6 +13,12 @@ type pair_names = { sort : string; fst : string; snd : string; mkpair : string }
 val mk_basic_sort : Z3.context -> basic_var_type -> Z3.Sort.sort
 val get_variable_sort : Z3.context -> var_type -> Z3.Sort.sort option
 
+val encode_pair_value :
+  Z3.context ->
+  Z3.Expr.expr * Z3.Sort.sort ->
+  Z3.Expr.expr * Z3.Sort.sort ->
+  Z3.Expr.expr * Z3.Sort.sort
+
 val encode_program_value : Z3.context -> value -> Z3.Expr.expr * Z3.Sort.sort
 (** Encodes a value as a Z3 expression *)
 

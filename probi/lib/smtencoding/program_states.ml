@@ -45,6 +45,12 @@ let rec mk_basic_sort (ctx : Z3.context) (tau : basic_var_type) : Z3.Sort.sort =
       let sort2 = mk_basic_sort ctx tau2 in
       make_pair_sort ctx sort1 sort2
 
+let encode_pair_value (ctx : Z3.context) (e1, s1) (e2, s2) :
+    Z3.Expr.expr * Z3.Sort.sort =
+  let pair_sort = make_pair_sort ctx s1 s2 in
+  let mkpair = Z3.Datatype.get_constructors pair_sort |> List.hd_exn in
+  (Z3.FuncDecl.apply mkpair [ e1; e2 ], pair_sort)
+
 let rec encode_program_value (ctx : Z3.context) (v : value) :
     Z3.Expr.expr * Z3.Sort.sort =
   match v with
@@ -54,11 +60,9 @@ let rec encode_program_value (ctx : Z3.context) (v : value) :
         Z3.Arithmetic.Integer.mk_sort ctx )
   | RealV x -> (Utils.mk_real_of_float ctx x, Z3.Arithmetic.Real.mk_sort ctx)
   | PairV (v1, v2) ->
-      let e1, s1 = encode_program_value ctx v1 in
-      let e2, s2 = encode_program_value ctx v2 in
-      let pair_sort = make_pair_sort ctx s1 s2 in
-      let mkpair = Z3.Datatype.get_constructors pair_sort |> List.hd_exn in
-      (Z3.FuncDecl.apply mkpair [ e1; e2 ], pair_sort)
+      let es1 = encode_program_value ctx v1 in
+      let es2 = encode_program_value ctx v2 in
+      encode_pair_value ctx es1 es2
 
 let get_variable_sort (ctx : Z3.context) (v_type : var_type) :
     Z3.Sort.sort option =
@@ -84,7 +88,7 @@ let make_vars_accessors ~(prefix : string) (ctx : Z3.context)
   let association =
     Hashtbl.of_alist_exn ~growth_allowed:false
       ~size:(List.length vars_with_sort)
-      (module Base.String)
+      (module String)
       vars_with_sort
     |> Hashtbl.map ~f:(fun (_, var_expr, _) -> var_expr)
   in
