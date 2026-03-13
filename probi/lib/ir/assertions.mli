@@ -53,7 +53,8 @@ val match_true : assertion -> bool
 val fv : assertion -> var_set
 (** Set of free variables of an assertion *)
 
-val rename_variable : string -> annotated_identifier -> assertion -> assertion
+val rename_variable :
+  identifier -> annotated_identifier -> assertion -> assertion
 (** Renaming of variables in assertions *)
 
 val replace_var :

@@ -1,16 +1,12 @@
-(* Probability spaces of precise assertions
+(** Probability spaces of precise assertions
 
-This file contains utility functions to compute the minimal probability space of
-a precise assertion.
+    This file contains utility functions to compute the minimal probability
+    space of a precise assertion.
 
-There are two main catches here.
-First, we can compute directly the minimal probability space of precise
-assertions.
-Second, for precise assertions we can check entailment by comparing the minimal
-models only (P |- Q iff F_Q <= F_P, where F_P/F_Q are the minimal models of P/Q
-respectively).
-
-*)
+    There are two main catches here. First, we can compute directly the minimal
+    probability space of precise assertions. Second, for precise assertions we
+    can check entailment by comparing the minimal models only (P |- Q iff F_Q <=
+    F_P, where F_P/F_Q are the minimal models of P/Q respectively). *)
 
 open Prob_space_t
 open Atoms_utils
@@ -21,6 +17,8 @@ open Smtencoding.Symbolic_probabilities
 open Smtencoding.Encode_expr
 open Smtencoding.Program_states
 open Smtencoding.Quantifiers_utils
+open Precise_assertion
+open Leaf_prob_space
 open Base
 
 let mu_null_wrapper (ctx : Z3.context) (mu : prob_measure) (at : atom) :
@@ -32,8 +30,8 @@ let probspace_of_star (ctx : Z3.context) (vars : variables_environment)
   let accessors_e_vars, e_prog_vars =
     make_vars_accessors ~prefix:"_e_st_" ctx vars
   in
-  let pspaces =
-    List.map ~f:(Leaf_prob_space.probspace_of_precise_leaf ctx e_prog_vars) pls
+  let pspaces : prob_space list =
+    List.map ~f:(probspace_of_precise_leaf ctx e_prog_vars) pls
   in
   let len = List.length pspaces in
   let atoms = ASList (List.map ~f:(fun pspace -> pspace.atoms) pspaces) in
@@ -114,8 +112,7 @@ let probspace_of_precise_assertion (ctx : Z3.context)
               }
             in
             let { conds = new_conds; ps = new_pls } =
-              Make_precise_assertion.replace_variable pp_inner v_var v
-              |> Or_error.ok_exn
+              replace_var_precise v_var v pp_inner |> Or_error.ok_exn
             in
             (v, iterate_conds new_conds new_pls))
         |> fun all_pspaces ->

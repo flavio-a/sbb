@@ -23,7 +23,7 @@
 
 # TODO list
 - [ ] conditioning syntax (allow `P` to depend on `v`)
-- [ ] `precise_assertions.make_precise_assertion`: TODO rename bound variables on conds to avoid captures
+- [x] `precise_assertions.make_precise_assertion`: TODO rename bound variables on conds to avoid captures
 - [ ] split pair equalities (?)
 
 - [ ] extend types: bounded integers
