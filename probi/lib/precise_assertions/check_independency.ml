@@ -2,8 +2,8 @@
 
 open Smtencoding.Symbolic_probabilities
 open Smtencoding.Quantifiers_utils
+open Atoms
 open Prob_space_t
-open Atoms_utils
 open Base
 
 (*

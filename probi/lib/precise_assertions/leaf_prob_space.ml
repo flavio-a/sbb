@@ -9,8 +9,8 @@ open Smtencoding.Encode_expr
 open Smtencoding.Symbolic_probabilities
 open Smtencoding.Quantifiers_utils
 open Precise_assertion
+open Atoms
 open Prob_space_t
-open Atoms_utils
 open Base
 
 let mu_sure (ctx : Z3.context) : prob_measure = match_atom_singleton (z3_1f ctx)

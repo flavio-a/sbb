@@ -1,7 +1,7 @@
 (* Functions to check if a probability space is an extension of another *)
 
+open Atoms
 open Prob_space_t
-open Atoms_utils
 open Smtencoding
 open Smtencoding.Symbolic_probabilities
 open Base

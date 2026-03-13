@@ -1,9 +1,9 @@
 (** Tests for computation of probability spaces of precise assertions *)
 
-open Base
-open Precise_assertions.Prob_space_t
+open Precise_assertions.Atoms
 open Test_utils
 open Get_inclusion_map
+open Base
 
 let print_hashtbl (htable : (atom, atom option) List.Assoc.t option) : unit =
   match htable with

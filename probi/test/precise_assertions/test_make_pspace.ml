@@ -1,6 +1,6 @@
 (** Tests for computation of probability spaces of precise assertions *)
 
-open Precise_assertions
+open Precise_assertions.Atoms
 open Precise_assertions.Prob_space_t
 open Test_utils
 open Z3.Solver
@@ -15,7 +15,7 @@ let print_pspace (pspace : prob_space) : unit =
   | UNKNOWN -> Stdio.print_endline "SMT solver failure"
   | UNSATISFIABLE -> Stdio.print_endline "invalid resource"
   | SATISFIABLE ->
-      Atoms_utils.all_atoms_of pspace.atoms
+      all_atoms_of pspace.atoms
       |> List.iter ~f:(fun at ->
           Printf.sprintf "mu%s = %s" (show_atom at)
             (Z3.Expr.to_string (pspace.mu at))

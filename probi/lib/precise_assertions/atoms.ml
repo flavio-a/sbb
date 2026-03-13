@@ -1,18 +1,26 @@
 (** Utility functions for atoms *)
 
 open Ir.Program_states
-open Prob_space_t
-
-module AtomHelpers = struct
-  type t = atom
-
-  let equal = equal_atom
-  let compare = compare_atom
-  let sexp_of_t = sexp_of_atom
-  let hash = Hashtbl.hash
-end
-
+open Ir.Distribution
 open Base
+
+(** We represent atoms as either the special value Null (the only atom of
+    probability 0), an index or a compound of other atoms. *)
+type atom =
+  | AtNull
+  | AtBase of int
+  | AtPair of value * atom
+  | AtList of atom list
+[@@deriving show { with_path = false }, eq, ord, sexp]
+
+(* An atoms_set describes how a valid atom looks like *)
+type atoms_set =
+  (* A valid atom for (FiniteS n) is (Base j) for 0 <= j < n *)
+  | ASFinite of int
+  | ASPair of finite_distribution_support * (value, atoms_set) List.Assoc.t
+  | ASList of atoms_set list
+
+let invalid_atom = Invalid_argument "Invalid atom shape"
 
 let rec all_atoms_of (atoms_set : atoms_set) : atom list =
   match atoms_set with

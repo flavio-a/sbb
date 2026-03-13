@@ -1,9 +1,8 @@
 (** Tests for computation of probability spaces of precise assertions *)
 
-open Precise_assertions
+open Precise_assertions.Atoms
 open Precise_assertions.Prob_space_t
 open Precise_assertions.Pspace_ordering
-open Atoms_utils
 open Smtencoding
 open Test_utils
 open Base

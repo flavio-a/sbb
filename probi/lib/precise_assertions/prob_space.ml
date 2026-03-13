@@ -8,17 +8,17 @@
     can check entailment by comparing the minimal models only (P |- Q iff F_Q <=
     F_P, where F_P/F_Q are the minimal models of P/Q respectively). *)
 
-open Prob_space_t
-open Atoms_utils
 open Ir.Types
 open Ir.Distribution
 open Ir.Program_states
+open Atoms
+open Prob_space_t
+open Precise_assertion
+open Leaf_prob_space
 open Smtencoding.Symbolic_probabilities
 open Smtencoding.Encode_expr
 open Smtencoding.Program_states
 open Smtencoding.Quantifiers_utils
-open Precise_assertion
-open Leaf_prob_space
 open Base
 
 let mu_null_wrapper (ctx : Z3.context) (mu : prob_measure) (at : atom) :
