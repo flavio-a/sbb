@@ -31,7 +31,7 @@ let rec precise_assertion_of_assertion (p : assertion) :
       }
   | Conditioning { eta; v; p; exprs } ->
       if (not (is_finite_support eta)) || List.is_empty exprs then
-        error_string "Imprecise conditioning"
+        error_string "Infinite conditioning"
       else
         let%map pp = precise_assertion_of_assertion p in
         { conds = (eta, v) :: pp.conds; ps = pp.ps }

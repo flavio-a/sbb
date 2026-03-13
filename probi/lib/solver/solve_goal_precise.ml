@@ -37,8 +37,8 @@ let assertion_of_goal (vars : variables_environment)
       q )
 
 (** Tries to encode the goal as precise and solve it using the SMT-solver *)
-let solve_goal_precise (ctx : Z3.context) (vars : variables_environment)
-    (state : goal) : unit step_output =
+let solve_goal_precise (ctx : Z3.context) (solver : Z3.Solver.solver)
+    (vars : variables_environment) (state : goal) : unit step_output =
   let%bind () = progress_if_true (is_precise state.p) ~error:NotPrecise in
   let%bind () = progress_if_true (is_precise state.q) ~error:NotPrecise in
   let%bind vars', p, q = assertion_of_goal vars state in
@@ -46,7 +46,10 @@ let solve_goal_precise (ctx : Z3.context) (vars : variables_environment)
   let%bind q_prec = precise_assertion_of_assertion q |> of_or_error in
   let p_pspace = probspace_of_precise_assertion ctx vars' p_prec in
   let q_pspace = probspace_of_precise_assertion ctx vars' q_prec in
-  match le ctx vars' q_pspace p_pspace with
+  Z3.Solver.push solver;
+  let res = le ctx solver vars' q_pspace p_pspace in
+  Z3.Solver.pop solver 1;
+  match res with
   | Z3.Solver.UNSATISFIABLE -> fail SMTNotValid
   | Z3.Solver.UNKNOWN -> fail SMTFailure
   | Z3.Solver.SATISFIABLE -> Solved

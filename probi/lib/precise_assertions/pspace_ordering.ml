@@ -125,8 +125,9 @@ let mk_probabilities_match (ctx : Z3.context)
   Z3.Boolean.mk_and ctx combined_probs
 
 (** <= between probability spaces: checks p1 <= p2. *)
-let le (ctx : Z3.context) (vars : Ir.Types.variables_environment)
-    (p1 : prob_space) (p2 : prob_space) : Z3.Solver.status =
+let le (ctx : Z3.context) (solver : Z3.Solver.solver)
+    (vars : Ir.Types.variables_environment) (p1 : prob_space) (p2 : prob_space)
+    : Z3.Solver.status =
   let prefix = "_u_st_" in
   (* Stdlib.print_endline "Starting encoding..."; *)
   let accessors, st_vars =
@@ -147,9 +148,8 @@ let le (ctx : Z3.context) (vars : Ir.Types.variables_environment)
     Z3.Boolean.mk_implies ctx has_model_p2 model_p1_inclusion_prob
     |> Quantifiers_utils.wrap_in_universal_vars ctx vars
   in
-  (* Stdlib.print_endline "Sending to SMT solver..."; *)
-  let solver = Z3.Solver.mk_solver ctx None in
-  Z3.Solver.add solver [ le_expr |> Encode_expr.z3_simplify_bexpr_expr ctx ];
-  (* Z3.Solver.add solver [ le_expr ]; *)
+  (* Stdlib.print_endline "######## Sending to SMT solver..."; *)
+  let le_expr = le_expr |> Encode_expr.z3_simplify_bexpr_expr ctx in
+  Z3.Solver.add solver [ le_expr ];
   (* Stdlib.print_endline (Z3.Solver.to_string solver); *)
   Z3.Solver.check solver []

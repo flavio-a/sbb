@@ -12,8 +12,8 @@ open Base
 let print_endline = Stdlib.print_endline
 (* let print_endline = Fn.const () *)
 
-let solver_search (ctx : Z3.context) (vars : variables_environment)
-    (state : goal) : unit step_output =
+let solver_search (ctx : Z3.context) (solver : Z3.Solver.solver)
+    (vars : variables_environment) (state : goal) : unit step_output =
   (* The search normalizes at every step, then tries, in order:
      - step based on Q
      - instantiation of conditioning boolean variables
@@ -45,7 +45,7 @@ let solver_search (ctx : Z3.context) (vars : variables_environment)
         | Unsolvable _ -> (
             (* SMT is the last *)
             print_endline ">>> Not solved, trying SMT";
-            let res = solve_goal_precise ctx vars state in
+            let res = solve_goal_precise ctx solver vars state in
             match res with
             | Unsolvable _ ->
                 print_endline ">>> Not solved, failing";

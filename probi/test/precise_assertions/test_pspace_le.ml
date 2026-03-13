@@ -4,17 +4,23 @@ open Precise_assertions
 open Test_utils
 open Base
 
+let solver = Z3.Solver.mk_simple_solver ctx
+
 let print_le_wrapped_vars vars p q =
   let p_pspace = make_pspace_vars vars p in
   let q_pspace = make_pspace_vars vars q in
-  Pspace_ordering.le ctx vars p_pspace q_pspace
-  |> Z3.Solver.string_of_status |> print
+  Z3.Solver.push solver;
+  let res = Pspace_ordering.le ctx solver vars p_pspace q_pspace in
+  Z3.Solver.pop solver 1;
+  res |> Z3.Solver.string_of_status |> print
 
 let print_le_wrapped p q =
   let p_pspace = make_pspace_vars vars p in
   let q_pspace = make_pspace_p vars q in
-  Pspace_ordering.le ctx vars p_pspace q_pspace
-  |> Z3.Solver.string_of_status |> print
+  Z3.Solver.push solver;
+  let res = Pspace_ordering.le ctx solver vars p_pspace q_pspace in
+  Z3.Solver.pop solver 1;
+  res |> Z3.Solver.string_of_status |> print
 
 (* Reflexivity *)
 let%expect_test _ =

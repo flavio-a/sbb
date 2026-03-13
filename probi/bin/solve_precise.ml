@@ -34,8 +34,9 @@ let () =
         Precise_assertions.Prob_space.probspace_of_precise_assertion ctx
           parsed_file.variables_types q_precise
       in
+      let solver = Z3.Solver.mk_simple_solver ctx in
       let result =
-        Precise_assertions.Pspace_ordering.le ctx parsed_file.variables_types
-          q_pspace p_pspace
+        Precise_assertions.Pspace_ordering.le ctx solver
+          parsed_file.variables_types q_pspace p_pspace
       in
       result |> Z3.Solver.string_of_status |> Stdlib.print_endline
