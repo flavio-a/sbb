@@ -22,11 +22,20 @@ type atoms_set =
 
 let invalid_atom = Invalid_argument "Invalid atom shape"
 
+module AtomHelpers = struct
+  type t = atom
+
+  let equal = equal_atom
+  let compare = compare_atom
+  let sexp_of_t = sexp_of_atom
+  let hash = Hashtbl.hash
+end
+
 let rec all_atoms_of (atoms_set : atoms_set) : atom list =
   match atoms_set with
   | ASFinite n -> List.init n ~f:(fun i -> AtBase i)
   | ASPair (ds, as2) ->
-      List.bind (Ir.Distribution.all_support ds) ~f:(fun v ->
+      List.bind (all_support ds) ~f:(fun v ->
           List.Assoc.find_exn as2 v ~equal:equal_value
           |> all_atoms_of
           |> List.map ~f:(fun at -> AtPair (v, at)))
@@ -37,6 +46,20 @@ let rec all_atoms_of (atoms_set : atoms_set) : atom list =
               match at' with
               | AtList at'' -> AtList (at :: at'')
               | _ -> raise (Match_failure ("Doesn't happen", 31, 15))))
+
+(** The number of atoms in a given atoms_set.
+
+    It is guaranteed that [num_atoms set = List.length (all_atoms_of set)]. *)
+let rec num_atoms (atoms_set : atoms_set) : int =
+  match atoms_set with
+  | ASFinite n -> n
+  | ASPair (ds, as2) ->
+      List.sum
+        (module Int)
+        (all_support ds)
+        ~f:(fun v -> List.Assoc.find_exn as2 v ~equal:equal_value |> num_atoms)
+  | ASList atoms ->
+      List.map atoms ~f:num_atoms |> List.fold ~init:1 ~f:Int.( * )
 
 (** Matches an atom to be a singleton and returns f (). Raise if the atom is
     invalid *)

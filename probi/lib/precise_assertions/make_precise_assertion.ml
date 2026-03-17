@@ -43,3 +43,15 @@ let rec precise_assertion_of_assertion (p : assertion) :
   | And _ -> error_string "And is not precise"
   | Exist _ -> error_string "Exist is not precise"
   | Relational _ -> error_string "Relational not supported"
+
+let assertion_of_precise_leaf (p : precise_assertion_leaf) : assertion =
+  match p with
+  | PrecisePure e -> Pure e |> aoat
+  | PreciseSure e -> Sure e |> aoat
+  | PreciseDist (e, mu) -> Dist (e, mu) |> aoat
+
+let assertion_of_precise_assertion ({ conds; ps } : precise_assertion) :
+    assertion =
+  let ps = Star (List.map ps ~f:assertion_of_precise_leaf) |> aoat in
+  if List.is_empty conds then ps
+  else failwith "Precise conditioning back to assertion not implemented"

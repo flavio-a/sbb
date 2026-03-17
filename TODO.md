@@ -19,9 +19,9 @@
 - solver
   - [x] something
   - [x] bugfix for *-conjuncts (idk exactly the problem but there is some)
-- [ ] frame inference
+- [x] frame inference
   - [x] le with randomized universal variables
-  - [ ] search for irrelevant *-disjuncts in P
+  - [x] search for irrelevant *-disjuncts in P
 
 # TODO list
 - [ ] conditioning syntax (allow `P` to depend on `v`)
