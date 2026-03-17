@@ -216,7 +216,7 @@ let rename_var_expr (oldx : identifier) (newx : annotated_identifier) :
     | Unop (op, a1) -> { expr = Unop (op, go a1); tau = a.tau }
     | Binop (op, a1, a2) -> { expr = Binop (op, go a1, go a2); tau = a.tau }
     | TernaryOp (ag, a1, a2) ->
-        { expr = TernaryOp (ag, go a1, go a2); tau = a.tau }
+        { expr = TernaryOp (go ag, go a1, go a2); tau = a.tau }
     | MarginalEq (mu, idx_list, mu') ->
         {
           expr =

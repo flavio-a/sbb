@@ -87,34 +87,31 @@ let has_model_constraint_cond (ctx : Z3.context) (eta : distribution)
   |> Z3.Boolean.mk_and ctx
 
 let probspace_of_precise_assertion (ctx : Z3.context)
-    (vars : variables_environment) ({ conds; ps } : precise_assertion) :
-    prob_space =
-  let rec iterate_conds (conds : (distribution * identifier) list) pls :
-      prob_space =
+    (vars : variables_environment) : precise_assertion -> prob_space =
+  let rec iterate_conds ({ conds; ps = pls } : precise_assertion) : prob_space =
     match conds with
     | [] -> probspace_of_star ctx vars pls
-    | (eta, v_name) :: conds ->
+    | (eta, v_name) :: conds' ->
         let support_of_eta =
           support_of_finite_distribution eta |> Or_error.ok_exn
         in
-        let pp_inner = { conds; ps = pls } in
+        let pp_inner = { conds = conds'; ps = pls } in
+        let v_var : annotated_identifier =
+          {
+            id = v_name;
+            tau =
+              {
+                var_type = TBasic (output_type_of_distribution eta);
+                qualifier = VarConditioning;
+              };
+            idx = None;
+          }
+        in
         all_support support_of_eta
         |> List.map ~f:(fun v ->
-            let v_var : annotated_identifier =
-              {
-                id = v_name;
-                tau =
-                  {
-                    var_type = TBasic (output_type_of_distribution eta);
-                    qualifier = VarConditioning;
-                  };
-                idx = None;
-              }
-            in
-            let { conds = new_conds; ps = new_pls } =
-              replace_var_precise v_var v pp_inner |> Or_error.ok_exn
-            in
-            (v, iterate_conds new_conds new_pls))
+            ( v,
+              replace_var_precise v_var v pp_inner
+              |> Or_error.ok_exn |> iterate_conds ))
         |> fun all_pspaces ->
         {
           atoms =
@@ -130,4 +127,4 @@ let probspace_of_precise_assertion (ctx : Z3.context)
           has_model_constraint = has_model_constraint_cond ctx eta all_pspaces;
         }
   in
-  iterate_conds conds ps
+  iterate_conds

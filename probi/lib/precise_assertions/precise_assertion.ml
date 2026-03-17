@@ -78,8 +78,8 @@ let replace_var_precise (old_var : annotated_identifier) (v : value)
         else return ((eta, v_name) :: conds, continue))
   in
   if continue then
-    let%map ps = List.map ps ~f:(replace_var_leaf old_var v) |> Or_error.all in
-    { ps; conds }
+    let%bind ps = List.map ps ~f:(replace_var_leaf old_var v) |> Or_error.all in
+    return { ps; conds }
   else return { ps; conds }
 
 let rename_var_leaf (old_x : identifier) (new_x : annotated_identifier)
@@ -88,13 +88,13 @@ let rename_var_leaf (old_x : identifier) (new_x : annotated_identifier)
   | PrecisePure b ->
       let b = rename_var_expr old_x new_x b in
       PrecisePure b
+  | PreciseSure b ->
+      let b = rename_var_expr old_x new_x b in
+      PreciseSure b
   | PreciseDist (ai, mu) ->
       let ai = rename_var_expr old_x new_x ai in
       let mu = rename_var_distribution old_x new_x mu in
       PreciseDist (ai, mu)
-  | PreciseSure b ->
-      let b = rename_var_expr old_x new_x b in
-      PreciseSure b
 
 let rename_var_precise (old_x : identifier) (new_x : annotated_identifier)
     ({ conds; ps } : precise_assertion) : precise_assertion =
