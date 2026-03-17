@@ -145,7 +145,7 @@ let mk_le_inner (ctx : Z3.context) (accessors : accessors_association)
 let le (ctx : Z3.context) (solver : Z3.Solver.solver)
     (vars : Ir.Types.variables_environment) (p1 : prob_space) (p2 : prob_space)
     : Z3.Solver.status =
-  (* Stdlib.print_endline "Starting encoding..."; *)
+  (* Stdlib.print_endline "######## Starting encoding..."; *)
   let accessors, st_vars = make_vars_accessors ~prefix:"_u_st_" ctx vars in
   (* encode `P1 <= P2` as
      ∀ u_vars . hasModel(P2)) ⇒(hasModel(P1) ∧ inclusion_map ∧ probabilities match)
@@ -153,6 +153,7 @@ let le (ctx : Z3.context) (solver : Z3.Solver.solver)
   let le_expr =
     mk_le_inner ctx accessors st_vars p1 p2
     |> Quantifiers_utils.wrap_in_universal_vars ctx vars
+    |> Encode_expr.z3_simplify_bexpr_expr ctx
   in
   (* Stdlib.print_endline "######## Sending to SMT solver..."; *)
   Z3.Solver.add solver [ le_expr ];
