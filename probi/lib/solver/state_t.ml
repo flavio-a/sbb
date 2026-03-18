@@ -46,3 +46,8 @@ type failure_reason =
 
 type 'a step_output = Unsolvable of failure_reason | Solved | Progress of 'a
 [@@deriving eq, show { with_path = false }]
+
+let show_unit_step_output (o : unit step_output) : string =
+  match o with
+  | Solved | Progress () -> "Solved"
+  | Unsolvable reason -> "Unsolvable: " ^ show_failure_reason reason

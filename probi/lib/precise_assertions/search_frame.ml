@@ -10,13 +10,11 @@
     μ) is a candidate frame, so we check [P \ (E ~ μ) |- Q]. *)
 
 open Ir.Types
-open Ir.Assertions
 open Smtencoding.Program_states
 open Smtencoding.Quantifiers_utils
 open Atoms
 open Precise_assertion
 open Prob_space_t
-open Make_precise_assertion
 open Prob_space
 open Pspace_ordering
 open Base
@@ -33,7 +31,8 @@ let rec get_random_value (ctx : Z3.context) (tau : basic_var_type) :
       ( Random.int 256 + 5321 |> Z3.Arithmetic.Integer.mk_numeral_i ctx,
         Z3.Arithmetic.Integer.mk_sort ctx )
   | TReal ->
-      ( Random.float_range 0.05 20.0
+      (* We expect floats to be probabilities in disguise *)
+      ( Random.float_range 0.05 1.0
         |> Float.to_string
         |> Z3.Arithmetic.Real.mk_numeral_s ctx,
         Z3.Arithmetic.Real.mk_sort ctx )
@@ -243,20 +242,18 @@ let is_resource_unused (indicators_values : indicators_values)
       |> Option.is_some)
 
 let compute_frame_inner1 (ctx : Z3.context) (vars : variables_environment)
-    (p : assertion) (q : assertion) :
+    (p : precise_assertion) (q : precise_assertion) :
     (Z3.Model.model * precise_assertion * precise_assertion, unit) Result.t =
   let u_err r = Result.map_error ~f:(Fn.const ()) r in
-  let%bind p_prec = precise_assertion_of_assertion p |> u_err in
-  let%bind _ = Result.ok_if_true (List.is_empty p_prec.conds) ~error:() in
-  let%bind q_prec = precise_assertion_of_assertion q |> u_err in
-  let p_pspace = probspace_of_precise_assertion ctx vars p_prec in
-  let q_pspace = probspace_of_precise_assertion ctx vars q_prec in
+  let%bind _ = Result.ok_if_true (List.is_empty p.conds) ~error:() in
+  let p_pspace = probspace_of_precise_assertion ctx vars p in
+  let q_pspace = probspace_of_precise_assertion ctx vars q in
   let%bind model = le_random_universals ctx vars q_pspace p_pspace |> u_err in
-  return (model, p_prec, q_prec)
+  return (model, p, q)
 
 let compute_frame_inner2 (ctx : Z3.context) (vars : variables_environment)
     (model : Z3.Model.model) (p : precise_assertion) (q : precise_assertion) :
-    assertion * assertion list =
+    precise_assertion * precise_assertion_leaf list =
   let p_pspace_atoms = (probspace_of_precise_assertion ctx vars p).atoms in
   let q_pspace_atoms = (probspace_of_precise_assertion ctx vars q).atoms in
   let indicators_values =
@@ -274,8 +271,7 @@ let compute_frame_inner2 (ctx : Z3.context) (vars : variables_environment)
         in
         if is_unused then Either.First p_leaf else Either.Second p_leaf)
   in
-  ( assertion_of_precise_assertion { conds = []; ps = leaves_p },
-    List.map leaves_unused ~f:assertion_of_precise_leaf )
+  ({ conds = []; ps = leaves_p }, leaves_unused)
 
 (** Checks which resources can be framed in P |- Q.
 
@@ -286,7 +282,8 @@ let compute_frame_inner2 (ctx : Z3.context) (vars : variables_environment)
     IMPORTANT: this algorithm is heuristics. There is no guarantee that the
     computed frame is correct, it should always be checked by other means. *)
 let compute_frame (ctx : Z3.context) (vars : variables_environment)
-    (p : assertion) (q : assertion) : assertion * assertion list =
+    (p : precise_assertion) (q : precise_assertion) :
+    precise_assertion * precise_assertion_leaf list =
   match compute_frame_inner1 ctx vars p q with
   | Result.Error () -> (p, [])
   | Result.Ok (model, p_prec, q_prec) ->

@@ -19,4 +19,4 @@ let () =
   let ctx = Z3.mk_context [ ("timeout", "10000") ] in
   let solver = Z3.Solver.mk_simple_solver ctx in
   Solver_search.solver_search ctx solver parsed_file.variables_types goal
-  |> show_step_output Unit.pp |> Stdlib.print_endline
+  |> show_unit_step_output |> Stdlib.print_endline

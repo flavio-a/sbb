@@ -1,8 +1,8 @@
 (** Values used to define tests *)
 
-open! Base
 open Ast.Types
 open Ast.Syntax
+open! Base
 
 let ctx = Z3.mk_context []
 
@@ -64,13 +64,15 @@ let print = Stdio.print_string
 let pspace_of_precise_assertion =
   Precise_assertions.Prob_space.probspace_of_precise_assertion ctx
 
-let make_pspace_vars vars p =
+let make_precise_vars vars p =
   p
   |> Ir_of_ast.Assertions.convert_assertion vars []
   |> Or_error.ok_exn
   |> Precise_assertions.Make_precise_assertion.precise_assertion_of_assertion
   |> Or_error.ok_exn
-  |> pspace_of_precise_assertion vars
+
+let make_pspace_vars vars p =
+  make_precise_vars vars p |> pspace_of_precise_assertion vars
 
 let make_pspace_p vars p =
   Star

@@ -4,9 +4,11 @@
 open Ir.Types
 open Ir.Distribution
 open Ir.Assertions
+open Precise_assertions.Precise_assertion
 open Precise_assertions.Make_precise_assertion
 open Precise_assertions.Prob_space
 open Precise_assertions.Pspace_ordering
+open Precise_assertions.Search_frame
 open State_t
 open Solve_step_monad
 open Solve_step_monad.S.Let_syntax
@@ -36,20 +38,52 @@ let assertion_of_goal (vars : variables_environment)
       |> aoat,
       q )
 
-(** Tries to encode the goal as precise and solve it using the SMT-solver *)
-let solve_goal_precise (ctx : Z3.context) (solver : Z3.Solver.solver)
-    (vars : variables_environment) (state : goal) : unit step_output =
+(** Solves a precise entailment with SMT solver *)
+let solve_entailment_precise (ctx : Z3.context) (solver : Z3.Solver.solver)
+    (vars : variables_environment) (p_prec : precise_assertion)
+    (q_prec : precise_assertion) : Z3.Solver.status =
+  let p_pspace = probspace_of_precise_assertion ctx vars p_prec in
+  let q_pspace = probspace_of_precise_assertion ctx vars q_prec in
+  Z3.Solver.push solver;
+  let res = le ctx solver vars q_pspace p_pspace in
+  Z3.Solver.pop solver 1;
+  res
+
+let solve_goal_frame_inference (ctx : Z3.context) (solver : Z3.Solver.solver)
+    (vars : variables_environment) (p_prec : precise_assertion)
+    (q_prec : precise_assertion) : bool =
+  let p', p_frames = compute_frame ctx vars p_prec q_prec in
+  if List.is_empty p_frames then
+    (* No frame found, so failure of the frame inference, will try to solve the whole goal *)
+    false
+  else
+    match solve_entailment_precise ctx solver vars p' q_prec with
+    | Z3.Solver.UNSATISFIABLE -> false
+    | Z3.Solver.UNKNOWN -> false
+    | Z3.Solver.SATISFIABLE -> true
+
+(** Tries to encode the goal as precise and solve it using the SMT-solver
+
+    [frame_inference] decides whether to try frame inference to speed-up the
+    solver. *)
+let solve_goal_precise ?(frame_inference : bool = false) (ctx : Z3.context)
+    (solver : Z3.Solver.solver) (vars : variables_environment) (state : goal) :
+    unit step_output =
   let%bind () = progress_if_true (is_precise state.p) ~error:NotPrecise in
   let%bind () = progress_if_true (is_precise state.q) ~error:NotPrecise in
   let%bind vars', p, q = assertion_of_goal vars state in
   let%bind p_prec = precise_assertion_of_assertion p |> of_or_error in
   let%bind q_prec = precise_assertion_of_assertion q |> of_or_error in
-  let p_pspace = probspace_of_precise_assertion ctx vars' p_prec in
-  let q_pspace = probspace_of_precise_assertion ctx vars' q_prec in
-  Z3.Solver.push solver;
-  let res = le ctx solver vars' q_pspace p_pspace in
-  Z3.Solver.pop solver 1;
-  match res with
-  | Z3.Solver.UNSATISFIABLE -> fail SMTNotValid
-  | Z3.Solver.UNKNOWN -> fail SMTFailure
-  | Z3.Solver.SATISFIABLE -> Solved
+  (* Tries to solve with heuristic frame inference *)
+  let solved_frame_inference =
+    if frame_inference then
+      solve_goal_frame_inference ctx solver vars' p_prec q_prec
+    else false
+  in
+  if solved_frame_inference then return ()
+  else
+    (* If this fails, goes on with the full test *)
+    match solve_entailment_precise ctx solver vars' p_prec q_prec with
+    | Z3.Solver.UNSATISFIABLE -> fail SMTNotValid
+    | Z3.Solver.UNKNOWN -> fail SMTFailure
+    | Z3.Solver.SATISFIABLE -> Solved
