@@ -1,9 +1,12 @@
 open Ir.Types
 open Ir.Program_states
+open Ir.Freevars
 open Ir.Distribution
 open Ir.Expr
 open Ir.Assertions
 open Ir.Transformations
+open Smtencoding.Invert_functions
+open State_t
 open Base
 open Base.Option.Let_syntax
 
@@ -92,12 +95,78 @@ let apply_unifier_expr (e : typed_expr) (unifier : unifier) : typed_expr =
   | UEBasicV (x, v) -> replace_var_expr x v e |> Or_error.ok_exn
   | UEBasicI (x, y) -> rename_var_expr x.id y e
 
-(* Given a context (a list of true expressions) and two expressions e1 and e2
-   decides whether they are equal in the context. *)
-let are_expr_equal (_context : typed_expr list) (e1 : typed_expr)
-    (e2 : typed_expr) : bool =
+(** Decides whether two expressions e1 and e2 are equal in the context. *)
+let are_expr_equal (e1 : typed_expr) (e2 : typed_expr) : bool =
   (* TODO implementation can be improved *)
   equal_typed_expr e1 e2
+
+(* ========================================================================== *)
+
+(* Checks that mu1 is uniform, returns the output type *)
+let match_unif_transform_check_mu (mu : distribution) : basic_var_type option =
+  match mu with
+  | BernoulliF 0.5 -> return TBoolean
+  | BernoulliF _ -> None
+  | BernoulliI _ -> None (* TODO approximation *)
+  | Uniform n -> return (TIntegerBounded n)
+  | IndepProd (_mu1, _mu2) ->
+      None
+      (* Not supported yet *)
+      (* let%bind tau_1 = match_unif_transform_check_mu mu1 in
+      let%bind tau_2 = match_unif_transform_check_mu mu2 in
+      return (TPair (tau_1, tau_2)) *)
+  | Id _ -> None (* TODO approximation *)
+
+let match_unif_transform_check_own (lambda : quantified_identifier list)
+    (_gamma : typed_expr list) (_p : assertion) (y_vex : var_set) : unit option
+    =
+  let lambda_vars = List.map lambda ~f:to_identifier in
+  Set.fold_result y_vex ~init:() ~f:(fun () x ->
+      (* TODO improve this check. Right now we say we only own quantified variables *)
+      Result.ok_if_true
+        (List.mem ~equal:equal_identifier lambda_vars x)
+        ~error:())
+  |> Result.ok
+
+(* Doesn't get y_vec because it also needs types of variables, so it extracts them directly from e1' *)
+let match_unif_transform_check_f_inv (ctx : Z3.context) (e1' : typed_expr)
+    (x : annotated_identifier) : unit option =
+  Option.some_if (is_invertible ctx e1' x) ()
+
+(** Matches expressions through UNIF-TRANS, that is, it tries to apply an
+    invertible function to e2 to match e1 when e1 is distributed uniformly. *)
+let match_unif_transform (ctx : Z3.context)
+    (lambda : quantified_identifier list) (gamma : typed_expr list)
+    (p : assertion) (mu1 : distribution) (e1 : typed_expr) (e2 : typed_expr) :
+    bool =
+  ((* mu1 must be uniform *)
+   let%bind _ = match_unif_transform_check_mu mu1 in
+   (* Printf.sprintf "match_unif_transform %s ~ %s \n %s" (show_typed_expr e1)
+     (show_distribution mu1) (show_typed_expr e2)
+   |> Stdlib.print_endline; *)
+   (* e1 and e2 must have the same type *)
+   let%bind () = Option.some_if (equal_basic_var_type e1.tau e2.tau) () in
+   (* e1 must appear as a subexpression of e2 *)
+   let e1_name = fresh_name ~prefix:"ut_var1" (fv_expr e2) in
+   let e1_var =
+     {
+       id = e1_name;
+       idx = None;
+       tau = { var_type = TBasic e1.tau; qualifier = VarUniversal };
+     }
+   in
+   let%bind e2' = replace_subexpression e1 e1_var e2 in
+   (* Printf.sprintf "identified %s" (show_typed_expr e2') |> Stdlib.print_endline; *)
+   (* The Y vector is made of all free variables in e2' except e1_name *)
+   let y_vec = remove (fv_expr e2') e1_name in
+   (* P entails ownership of all variables in y_vec *)
+   let%bind () = match_unif_transform_check_own lambda gamma p y_vec in
+   (* e2' defines a function invertible in e1_name, for every value of y_vec *)
+   let%bind () = match_unif_transform_check_f_inv ctx e2' e1_var in
+   return ())
+  |> Option.is_some
+
+(* ========================================================================== *)
 
 (* Returns an evaluation of f that returns Some, and returns None if there is no
    such element. Also returns the rest of the list. *)
@@ -121,21 +190,28 @@ type distr_match =
 
     A conditional C µ -> v . |v = E| matches. Returns a matching assertion, the
     rest of *-conjuncts in P and the unification needed. *)
-let find_matching_distr (context : typed_expr list) (e : typed_expr)
-    (mu : distribution) (p : assertion) :
-    (distr_match * assertion list * unifier list) option =
+let find_matching_distr (ctx : Z3.context) (lambda : quantified_identifier list)
+    (gamma : typed_expr list) (p0 : assertion) (e : typed_expr)
+    (mu : distribution) : (distr_match * assertion list * unifier list) option =
   let rec go (p : assertion) =
     match p.p with
     | Pure _ | Sure _ | Relational _ -> None
     | And _ -> None
     | Exist (_, _, _) -> None
     | Dist (e1, mu1) ->
-        let%bind () = Option.some_if (are_expr_equal context e e1) () in
+        (* Can match either equal expression, or through unif_transform *)
+        let matches =
+          are_expr_equal e e1
+          (* TODO this is not correct. If match_unif_transform then I can apply the unification, but I can't say they are equal and apply C-CONS *)
+          || match_unif_transform ctx lambda gamma p0 mu1 e1 e
+        in
+        let%bind () = Option.some_if matches () in
         let%bind unifiers = unify_distrs mu1 mu in
         return (DMDist (e1, mu1), [], unifiers)
     | Conditioning { eta; v; exprs; p } ->
         (* First, look for an expression that matches E *)
-        let%bind _ = List.find exprs ~f:(are_expr_equal context e) in
+        (* TODO add match_unif_transform here too? *)
+        let%bind _ = List.find exprs ~f:(are_expr_equal e) in
         (* If there is one, checks if mu and eta are unifiable *)
         let%bind unifiers = unify_distrs eta mu in
         return (DMConditioning { eta; v; exprs; p }, [], unifiers)
@@ -145,4 +221,4 @@ let find_matching_distr (context : typed_expr list) (e : typed_expr)
         let%bind p', ps'', unifiers = res in
         return (p', ps'' @ ps', unifiers)
   in
-  go (simplify_and_star p)
+  go (simplify_and_star p0)

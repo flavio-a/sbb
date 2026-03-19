@@ -24,15 +24,6 @@ let and_split : step = And_split.and_split
 (* EXISTS-PREMISE *)
 let exists_premise : step = Exists_premise.exists_premise
 
-(* AS-REWRITE *)
-let as_rewrite : step = As_rewrite.as_rewrite
-
-(* REMOVE-VARIABLE *)
-let remove_variables : step = Remove_variables.remove_variables
-
-(* REMOVE-TRUE *)
-let remove_true : step = Remove_true.remove_true
-
 (** Application engine for normalizing steps.
 
     Since they are all invertible, it's sound to just apply them repeatedly
@@ -48,10 +39,12 @@ let apply_normalizing_steps (state : goal) : goal list =
       frame_cons;
       and_split;
       exists_premise;
-      (* We always conclude by rewriting and then eliminating variables *)
-      as_rewrite;
-      remove_variables;
-      remove_true;
+      (* We rewrite and then eliminate variables *)
+      As_rewrite.as_rewrite;
+      Remove_variables.remove_variables;
+      Remove_true.remove_true;
+      (* Last step, we solve every goal that is just true *)
+      Solve_true.solve_true;
     ]
   in
   let composed_step = compose_steps all_steps in

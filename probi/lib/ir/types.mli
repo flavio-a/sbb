@@ -13,9 +13,9 @@ type var_type = TBasic of basic_var_type | TDistribution of basic_var_type
 
 (** Qualifier for variables *)
 type var_qualifier =
+  | VarConditioning
   | VarProgram
   | VarUniversal
-  | VarConditioning
   | VarExistential
 [@@deriving eq, show, ord]
 

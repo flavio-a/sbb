@@ -34,9 +34,9 @@ type var_type =
 
 (* Order here is important for ord *)
 type var_qualifier =
+  | VarConditioning
   | VarProgram
   | VarUniversal
-  | VarConditioning
   | VarExistential
 [@@deriving eq, show { with_path = false }, ord]
 

@@ -19,7 +19,7 @@ let mu_sure (ctx : Z3.context) : prob_measure = match_atom_singleton (z3_1f ctx)
 let make_state_in_atom_dist (ctx : Z3.context) (e : typed_expr)
     (mu : distribution) accessors : atom -> Z3.Expr.expr =
   let supp = support_of_finite_distribution mu |> Or_error.ok_exn in
-  let e = encode_typed_expr ctx accessors e |> fst in
+  let e = encode_typed_expr_accessors ctx accessors e in
   match supp with
   | FSBoolean _ ->
       match_atom_bool (fun b ->
@@ -50,7 +50,7 @@ let has_model_constraint_dist (ctx : Z3.context) (e : typed_expr)
   let all_supp = all_support supp in
   all_supp
   |> List.map ~f:(fun v ->
-      let e, _ = encode_typed_expr ctx accessors e in
+      let e = encode_typed_expr_accessors ctx accessors e in
       let v_rhs, _ = Smtencoding.Program_states.encode_program_value ctx v in
       let prob_null = mk_null ctx (probability_of_outcome ctx mu v) in
       let atom_nonempty = Z3.Boolean.mk_eq ctx e v_rhs in
@@ -62,7 +62,7 @@ let probspace_of_precise_leaf (ctx : Z3.context) (prog_vars : Z3.Expr.expr list)
     (pl : precise_assertion_leaf) : prob_space =
   match pl with
   | PrecisePure b | PreciseSure b ->
-      let b_encoder accessors = encode_typed_expr ctx accessors b |> fst in
+      let b_encoder accessors = encode_typed_expr_accessors ctx accessors b in
       {
         atoms = ASFinite 1;
         mk_state_in_atom = Fn.compose match_atom_singleton b_encoder;

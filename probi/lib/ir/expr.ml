@@ -170,6 +170,12 @@ let rec simplify_expr (e : typed_expr) : typed_expr =
               if equal_typed_expr zero_expr e1 then e2.expr
               else if equal_typed_expr zero_expr e2 then e1.expr
               else Binop (op, e1, e2)
+          | Xor -> (
+              match (e1, e2) with
+              | ( { expr = ValB b1; tau = TBoolean },
+                  { expr = ValB b2; tau = TBoolean } ) ->
+                  ValB (Bool.( <> ) b1 b2)
+              | _, _ -> Binop (op, e1, e2))
           | _ -> Binop (op, e1, e2))
         |> wrap_in_tau
     | TernaryOp (eg, e1, e2) -> (
@@ -196,6 +202,30 @@ let rec fv_expr (a : typed_expr) : var_set =
       union (union (fv_expr ag) (fv_expr a1)) (fv_expr a2)
   | MarginalEq (mu, _, mu') -> union (fv_distribution mu) (fv_distribution mu')
   | ProbOf (mu, _) -> fv_distribution mu
+
+(** The set of variables in an expression, annotated *)
+let rec fv_annotated_expr (a : typed_expr) : annotated_identifier list =
+  match a.expr with
+  | Id x -> [ x ]
+  | ValI _ | ValB _ | ValR _ -> []
+  | Unop (_, a) -> fv_annotated_expr a
+  | Binop (_, a1, a2) ->
+      let var1 = fv_annotated_expr a1 in
+      let var2 = fv_annotated_expr a2 in
+      (* Assumes typechecking, so a var has always the same type *)
+      List.merge ~compare:(fun x1 x2 -> String.compare x1.id x2.id) var1 var2
+      |> List.remove_consecutive_duplicates ~equal:(fun x1 x2 ->
+          String.equal x1.id x2.id)
+  | TernaryOp (ag, a1, a2) ->
+      let varg = fv_annotated_expr ag in
+      let var1 = fv_annotated_expr a1 in
+      let var2 = fv_annotated_expr a2 in
+      (* Assumes typechecking, so a var has always the same type *)
+      List.merge ~compare:(fun x1 x2 -> String.compare x1.id x2.id) varg var1
+      |> List.merge ~compare:(fun x1 x2 -> String.compare x1.id x2.id) var2
+      |> List.remove_consecutive_duplicates ~equal:(fun x1 x2 ->
+          String.equal x1.id x2.id)
+  | MarginalEq (_, _, _) | ProbOf (_, _) -> failwith "not implemented"
 
 (* Substitutions *)
 let value_of_typed_expr (e : typed_expr) : value option =
@@ -374,3 +404,35 @@ let replace_distr_expr (x : annotated_identifier) (eta : distribution) :
         ProbOf (mu, v) |> warp_a_type
   in
   go
+
+(* Subexpressions *)
+let replace_subexpression (e_in : typed_expr) (x : annotated_identifier)
+    (e : typed_expr) : typed_expr option =
+  let rec go (a : typed_expr) : typed_expr * bool =
+    if equal_typed_expr e_in a then ({ expr = Id x; tau = e_in.tau }, true)
+    else
+      let warp_a_type expr = { expr; tau = a.tau } in
+      match a.expr with
+      | Id _ | ValI _ | ValB _ | ValR _ -> (a, false)
+      | Unop (op, a1) ->
+          let a1, found = go a1 in
+          if found then (warp_a_type (Unop (op, a1)), true) else (a, false)
+      | Binop (op, a1, a2) ->
+          let a1, found1 = go a1 in
+          let a2, found2 = go a2 in
+          if found1 || found2 then (warp_a_type (Binop (op, a1, a2)), true)
+          else (a, false)
+      | TernaryOp (ag, a1, a2) ->
+          let ag, foundg = go ag in
+          let a1, found1 = go a1 in
+          let a2, found2 = go a2 in
+          if foundg || found1 || found2 then
+            (warp_a_type (TernaryOp (ag, a1, a2)), true)
+          else (a, false)
+      | MarginalEq _ | ProbOf _ -> (a, false)
+  in
+  if not (equal_var_type (TBasic e_in.tau) x.tau.var_type) then
+    failwith "bad variable type in replacement"
+  else
+    let e', found = go e in
+    if found then Some e' else None

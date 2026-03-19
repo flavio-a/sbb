@@ -71,7 +71,7 @@ type step_inner_output =
   | SIStop of goal
 
 (** Makes a step on the selected element of a *-conjunct. *)
-let make_step_q_inner (_ctx : Z3.context) (_vars : variables_environment)
+let make_step_q_inner (ctx : Z3.context) (_vars : variables_environment)
     (params : step_inner_param) : step_inner_output step_output =
   let { lambda; gamma; p; q'; qs_before; qs_after } = params in
   let rest_precise : bool =
@@ -91,7 +91,7 @@ let make_step_q_inner (_ctx : Z3.context) (_vars : variables_environment)
              { lambda; gamma; p; qs_before; q_out = Some q_out; qs_after })
   | Dist (e, mu) -> (
       (* Tries to find a matching distribution *)
-      match find_matching_distr gamma e mu p with
+      match find_matching_distr ctx lambda gamma p e mu with
       | None ->
           (* Not found: goes on *)
           return
@@ -144,7 +144,8 @@ let make_step_q_inner (_ctx : Z3.context) (_vars : variables_environment)
   | Conditioning { eta; v = _; exprs; p = _ } -> (
       (* Q' is a conditioning: looks for a matching distribution in P *)
       match
-        List.find_map exprs ~f:(fun e -> find_matching_distr gamma e eta p)
+        List.find_map exprs ~f:(fun e ->
+            find_matching_distr ctx lambda gamma p e eta)
       with
       | None ->
           (* Not found: goes on *)
@@ -249,7 +250,7 @@ let make_step_q (ctx : Z3.context) (vars : variables_environment) (state : goal)
   | Pure _ | Sure _ -> fail QNotStep
   | Dist (e, mu) -> (
       (* Tries to find a matching distribution: if found, the goal is solved *)
-      match find_matching_distr gamma e mu p with
+      match find_matching_distr ctx lambda gamma p e mu with
       (* If found, the goal is solved *)
       | Some (_, _, _) -> Solved
       | None -> fail QNotStep)
@@ -265,7 +266,8 @@ let make_step_q (ctx : Z3.context) (vars : variables_environment) (state : goal)
   | Conditioning { eta; v; exprs; p = _q' } -> (
       (* Q is a conditioning: looks for a matching distribution in P and applies C-CONS *)
       match
-        List.find_map exprs ~f:(fun e -> find_matching_distr gamma e eta p)
+        List.find_map exprs ~f:(fun e ->
+            find_matching_distr ctx lambda gamma p e eta)
       with
       | Some (p_match, ps', unifiers) ->
           (* applies the unifiers to Q and gamma *)

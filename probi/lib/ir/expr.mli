@@ -61,6 +61,9 @@ val simplify_expr : typed_expr -> typed_expr
 val fv_expr : typed_expr -> var_set
 (** The set of variables in an expression. *)
 
+val fv_annotated_expr : typed_expr -> annotated_identifier list
+(** The set of variables in an expression, annotated *)
+
 val typed_expr_of_value : value -> typed_expr
 (** Transforms a value in a typed expression *)
 
@@ -82,3 +85,9 @@ val subst_var_expr :
 val replace_distr_expr :
   annotated_identifier -> distribution -> typed_expr -> typed_expr Or_error.t
 (** Replaces a distribution variable with a distribution in expressions *)
+
+val replace_subexpression :
+  typed_expr -> annotated_identifier -> typed_expr -> typed_expr option
+(** Replaces a subexpression with a variable in a main expression. It returns
+    the new main expression, or none if the subexpression doesn't appear in the
+    main expression. *)

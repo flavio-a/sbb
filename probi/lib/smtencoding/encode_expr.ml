@@ -1,9 +1,9 @@
 (** Utils to encode an Assertions.Syntax.aexpr in the SMT *)
 
-open Program_states
-open Symbolic_probabilities
 open Ir.Types
 open Ir.Expr
+open Program_states
+open Symbolic_probabilities
 open Base
 
 let encode_comma (ctx : Z3.context) tau1 (e1 : Z3.Expr.expr) tau2
@@ -12,14 +12,15 @@ let encode_comma (ctx : Z3.context) tau1 (e1 : Z3.Expr.expr) tau2
   let mkpair = Z3.Datatype.get_constructors pair_sort |> List.hd_exn in
   (Z3.FuncDecl.apply mkpair [ e1; e2 ], pair_sort)
 
-(** Returns a Z3 expression encoding the aexpr evaluated on state st (with given
-    accessors) *)
-let encode_typed_expr (ctx : Z3.context) (accessors : accessors_association) =
+(** Returns a Z3 expression encoding the aexpr evaluated on state st.
+    Identifiers are resolved using a function. *)
+let encode_typed_expr (ctx : Z3.context)
+    (resolve_id : annotated_identifier -> Z3.Expr.expr) =
   let bool_sort = Z3.Boolean.mk_sort ctx in
   let rec go (a : typed_expr) : Z3.Expr.expr * Z3.Sort.sort =
     match a.expr with
     | Id x ->
-        let acc_x = Base.Hashtbl.find_exn accessors x.id in
+        let acc_x = resolve_id x in
         (acc_x, Z3.Expr.get_sort acc_x)
     | ValI v ->
         ( Z3.Arithmetic.Integer.mk_numeral_i ctx v,
@@ -32,12 +33,12 @@ let encode_typed_expr (ctx : Z3.context) (accessors : accessors_association) =
         let e, t = go a in
         match (op, Z3.Sort.get_sort_kind t) with
         | First, Z3enums.DATATYPE_SORT ->
-            let accessors = Z3.Datatype.get_accessors t |> List.hd_exn in
-            let fst = List.nth_exn accessors 0 in
+            let accs = Z3.Datatype.get_accessors t |> List.hd_exn in
+            let fst = List.nth_exn accs 0 in
             (Z3.FuncDecl.apply fst [ e ], Z3.FuncDecl.get_range fst)
         | Second, Z3enums.DATATYPE_SORT ->
-            let accessors = Z3.Datatype.get_accessors t |> List.hd_exn in
-            let snd = List.nth_exn accessors 1 in
+            let accs = Z3.Datatype.get_accessors t |> List.hd_exn in
+            let snd = List.nth_exn accs 1 in
             (Z3.FuncDecl.apply snd [ e ], Z3.FuncDecl.get_range snd)
         | Not, Z3enums.BOOL_SORT -> (Z3.Boolean.mk_not ctx e, bool_sort)
         | _ -> raise (Invalid_argument "Invalid type of operands"))
@@ -84,6 +85,13 @@ let encode_typed_expr (ctx : Z3.context) (accessors : accessors_association) =
         (probability_of_outcome ctx mu v, Z3.Arithmetic.Real.mk_sort ctx)
   in
   go
+
+(** Returns a Z3 expression encoding the aexpr evaluated on state st (with given
+    accessors) *)
+let encode_typed_expr_accessors (ctx : Z3.context)
+    (accessors : accessors_association) (a : typed_expr) : Z3.Expr.expr =
+  let resolver x = Base.Hashtbl.find_exn accessors x.id in
+  encode_typed_expr ctx resolver a |> fst
 
 (** Simplifies a boolean expression *)
 let z3_simplify_bexpr_expr ctx (e : Z3.Expr.expr) : Z3.Expr.expr =

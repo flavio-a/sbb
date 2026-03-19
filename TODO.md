@@ -8,8 +8,8 @@
   - [x] top-level ∧ on the rhs becomes two goals (rule)
   - [x] remove existential quantifiers in the premise
     - [x] move universal constraints to the premise
-  - [ ] split *-conjuncts on (program) variables
   - [ ] simplify expressions (using SMT?)
+  - [ ] split *-conjuncts on (program) variables
   - [ ] remove more variables (eg. universal that are equal to something?)
   - [ ] TODO encode `eta(v) != 0` => `P(v) |- Q(v)` (currently proves for all `v` period, including null-prob ones)
 - [ ] evars
@@ -18,10 +18,13 @@
     - [x] as-rewrite
     - [ ] magic for product distributions and marginals
     - [ ] change of variable for uniform distributions (match `z ~ U(n)` to `x ~ U(n)` with the side condition `|z = (x + y) % n| * own(y)`)
+      - [ ] BUGFIX: consider `match_unif_transform` separately from the "normal" match
   - [x] unification
 - solver
   - [x] something
   - [x] bugfix for *-conjuncts (idk exactly the problem but there is some)
+  - [ ] less eager existential lifting
+    - this allows more conditionals to be instantiated
   - [ ] eager conditioning to solve `?` guards?
     - this is probably equivalent to adding (separate) ownership of the conditioned variable, which is very strong
   - [ ] incorporate frame inference
