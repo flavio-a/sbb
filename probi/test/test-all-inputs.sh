@@ -3,6 +3,11 @@
 for file in test-inputs/*; do
     echo "======================== $file ============================"
     echo ""
-    time dune exec main -- "$file"
+    # if [[ $file == "test-inputs/ot-unif" || $file == "test-inputs/ot-indep" ]]; then
+    if [[ ! true ]]; then
+        echo "skipped"
+    else
+        time dune exec main -- "$file"
+    fi
     echo ""
 done

@@ -136,7 +136,7 @@ let is_invertible (ctx : Z3.context) (e : typed_expr) (x : annotated_identifier)
   | TIntegerBounded n -> Z3.Solver.add solver [ mk_f_linear ctx f_inv (Some n) ]
   | TInteger -> Z3.Solver.add solver [ mk_f_linear ctx f_inv None ]
   | TReal | TPair _ -> (* Nah thanks *) ());
-  Stdlib.print_endline (Z3.Solver.to_string solver);
+  (* Stdlib.print_endline (Z3.Solver.to_string solver); *)
   match Z3.Solver.check solver [] with
   | Z3.Solver.UNSATISFIABLE | Z3.Solver.UNKNOWN -> false
   | Z3.Solver.SATISFIABLE -> true

@@ -38,6 +38,4 @@ let elim_persistent ({ lambda; gamma; p; q } : goal) : step_output =
             (elim_pure_sure e qs', fired || elim_something e qs'))
       in
       let new_goal = { lambda; gamma; p; q = Star qs' |> aoat } in
-      if List.is_empty qs' then Fired []
-      else if fired then Fired [ new_goal ]
-      else NotFired new_goal
+      if fired then Fired [ new_goal ] else NotFired new_goal

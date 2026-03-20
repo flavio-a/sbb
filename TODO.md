@@ -17,8 +17,8 @@
     - [ ] improve `Solver.Assertions_utils.are_expr_equal`
     - [x] as-rewrite
     - [ ] magic for product distributions and marginals
-    - [ ] change of variable for uniform distributions (match `z ~ U(n)` to `x ~ U(n)` with the side condition `|z = (x + y) % n| * own(y)`)
-      - [ ] BUGFIX: consider `match_unif_transform` separately from the "normal" match
+    - [x] change of variable for uniform distributions (match `z ~ U(n)` to `x ~ U(n)` with the side condition `|z = (x + y) % n| * own(y)`)
+    - [ ] consider `match_unif_transform` separately from the "normal" match? (this sort of fits in the refactor of `make_step_q`)
   - [x] unification
 - solver
   - [x] something
@@ -36,6 +36,11 @@
   - [x] search for irrelevant *-disjuncts in P
 
 # TODO list
+- [ ] refactor of `make_step_q`
+  - [x] `make_step_q` should scan through the *-conjuncts until it finds one `make_step_q_inner` can work on
+  - [ ] always assume `q` is a Star conjunct, possibly of a single assertion
+  - [ ] merge `make_step_q_inner` and `make_step_q`
+
 - [ ] conditioning syntax (allow `P` to depend on `v`)
 - [x] `precise_assertions.make_precise_assertion`: TODO rename bound variables on conds to avoid captures
 - [ ] split pair equalities (?)

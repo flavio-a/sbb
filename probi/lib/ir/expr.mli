@@ -55,6 +55,10 @@ val normalize_equalities : typed_expr -> typed_expr
 (** Normalizes equalities. Normalized equalities have identifiers on the left
     first and sorted lexicografically. *)
 
+val recompute_types : typed_expr -> typed_expr
+(** Recompute types of compound expressions to get tighter bounds on integers.
+*)
+
 val simplify_expr : typed_expr -> typed_expr
 (** Simplify expressions. *)
 

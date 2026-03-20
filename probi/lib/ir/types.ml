@@ -58,6 +58,16 @@ type variables_environment = annotated_var_type definitions
 let get_basic_type (tau : var_type) : basic_var_type option =
   match tau with TBasic tau -> Some tau | TDistribution _ -> None
 
+let first_type (tau : basic_var_type) : basic_var_type option =
+  match tau with
+  | TPair (tau1, _) -> Some tau1
+  | TBoolean | TIntegerBounded _ | TInteger | TReal -> None
+
+let second_type (tau : basic_var_type) : basic_var_type option =
+  match tau with
+  | TPair (_, tau2) -> Some tau2
+  | TBoolean | TIntegerBounded _ | TInteger | TReal -> None
+
 let get_distribution_output_type (tau : var_type) : basic_var_type option =
   match tau with TBasic _ -> None | TDistribution tau -> Some tau
 

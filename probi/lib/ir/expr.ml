@@ -143,6 +143,66 @@ let rec normalize_equalities (b : typed_expr) : typed_expr =
       |> wrap_in_b
   | MarginalEq (_, _, _) | ProbOf (_, _) -> b
 
+(** Recompute types of compound expressions.
+
+    - updates bounds on integers when they are known (eg. modulo a constant) *)
+let rec recompute_types (e : typed_expr) : typed_expr =
+  match e.expr with
+  | Id x ->
+      { expr = e.expr; tau = get_basic_type x.tau.var_type |> Option.value_exn }
+  | ValI n -> { expr = e.expr; tau = TIntegerBounded n }
+  | ValB _ | ValR _ -> e
+  | Unop (op, e) ->
+      let e = recompute_types e in
+      let tau =
+        match op with
+        | Not -> TBoolean
+        | First -> first_type e.tau |> Option.value_exn
+        | Second -> second_type e.tau |> Option.value_exn
+      in
+      { expr = Unop (op, recompute_types e); tau }
+  | Binop (op, e1, e2) ->
+      let e1 = recompute_types e1 in
+      let e2 = recompute_types e2 in
+      let tau =
+        match op with
+        | Plus -> (
+            match (e1.tau, e2.tau) with
+            | TIntegerBounded n1, TIntegerBounded n2 -> TIntegerBounded (n1 + n2)
+            | TInteger, _ | _, TInteger -> TInteger
+            | _, _ -> failwith "typecheck failure")
+        | Minus ->
+            (* I'm doing a minus, the result can be negative *)
+            TInteger
+        | Times -> (
+            match (e1.tau, e2.tau) with
+            | TIntegerBounded n1, TIntegerBounded n2 -> TIntegerBounded (n1 * n2)
+            | TInteger, _ | _, TInteger -> TInteger
+            | _, _ -> failwith "typecheck failure")
+        | Mod ->
+            (* By cases, you can observe that the bound is the same as the bound on e2 *)
+            e2.tau
+        | And | Or | Xor | Equal | NotEqual | LessOrEqual | LessThan
+        | GreaterOrEqual | GreaterThan ->
+            TBoolean
+        | Comma -> TPair (e1.tau, e2.tau)
+      in
+      { expr = Binop (op, e1, e2); tau }
+  | TernaryOp (eg, e1, e2) ->
+      let eg = recompute_types eg in
+      let e1 = recompute_types e1 in
+      let e2 = recompute_types e2 in
+      let tau =
+        match (e1.tau, e2.tau) with
+        | TIntegerBounded n1, TIntegerBounded n2 ->
+            TIntegerBounded (Int.max n1 n2)
+        | TInteger, _ | _, TInteger -> TInteger
+        | TBoolean, TBoolean | TReal, TReal | TPair _, TPair _ -> e1.tau
+        | _ -> failwith "typecheck failure"
+      in
+      { expr = TernaryOp (eg, e1, e2); tau }
+  | MarginalEq _ | ProbOf _ -> e
+
 (** Simplify expressions in various ways.
 
     - Equality normalization. See [normalize_equalities].
@@ -431,8 +491,11 @@ let replace_subexpression (e_in : typed_expr) (x : annotated_identifier)
           else (a, false)
       | MarginalEq _ | ProbOf _ -> (a, false)
   in
-  if not (equal_var_type (TBasic e_in.tau) x.tau.var_type) then
-    failwith "bad variable type in replacement"
+  if
+    not
+      (Option.equal is_same_type (Some e_in.tau)
+         (get_basic_type x.tau.var_type))
+  then failwith "bad variable type in replacement"
   else
     let e', found = go e in
     if found then Some e' else None

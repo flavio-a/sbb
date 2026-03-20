@@ -89,11 +89,18 @@ let apply_unifier (q : assertion) (unifier : unifier) : assertion =
   | UEBasicV (x, v) -> replace_var x v q |> Or_error.ok_exn
   | UEBasicI (x, y) -> rename_variable x.id y q
 
+let apply_unifiers (unifiers : unifier list) (q : assertion) : assertion =
+  List.fold unifiers ~init:q ~f:apply_unifier
+
 let apply_unifier_expr (e : typed_expr) (unifier : unifier) : typed_expr =
   match unifier with
   | UEDistr (x, mu) -> replace_distr_expr x mu e |> Or_error.ok_exn
   | UEBasicV (x, v) -> replace_var_expr x v e |> Or_error.ok_exn
   | UEBasicI (x, y) -> rename_var_expr x.id y e
+
+let apply_unifiers_expr (unifiers : unifier list) (e : typed_expr) : typed_expr
+    =
+  List.fold unifiers ~init:e ~f:apply_unifier_expr
 
 (** Decides whether two expressions e1 and e2 are equal in the context. *)
 let are_expr_equal (e1 : typed_expr) (e2 : typed_expr) : bool =
@@ -137,7 +144,7 @@ let match_unif_transform_check_f_inv (ctx : Z3.context) (e1' : typed_expr)
     invertible function to e2 to match e1 when e1 is distributed uniformly. *)
 let match_unif_transform (ctx : Z3.context)
     (lambda : quantified_identifier list) (gamma : typed_expr list)
-    (p : assertion) (mu1 : distribution) (e1 : typed_expr) (e2 : typed_expr) :
+    (p : assertion) (e1 : typed_expr) (mu1 : distribution) (e2 : typed_expr) :
     bool =
   ((* mu1 must be uniform *)
    let%bind _ = match_unif_transform_check_mu mu1 in
@@ -145,7 +152,7 @@ let match_unif_transform (ctx : Z3.context)
      (show_distribution mu1) (show_typed_expr e2)
    |> Stdlib.print_endline; *)
    (* e1 and e2 must have the same type *)
-   let%bind () = Option.some_if (equal_basic_var_type e1.tau e2.tau) () in
+   let%bind () = Option.some_if (is_same_type e1.tau e2.tau) () in
    (* e1 must appear as a subexpression of e2 *)
    let e1_name = fresh_name ~prefix:"ut_var1" (fv_expr e2) in
    let e1_var =
@@ -188,6 +195,10 @@ type distr_match =
 (** Given expression E and distribution µ, looks for a matching (E ~ µ) in
     assertion P.
 
+    - a conditional C µ -> v . |v = E| matches.
+    - if µ is uniform, a (E1 ~ µ) matches if there is an invertible function f
+      such that E = f(E1).
+
     A conditional C µ -> v . |v = E| matches. Returns a matching assertion, the
     rest of *-conjuncts in P and the unification needed. *)
 let find_matching_distr (ctx : Z3.context) (lambda : quantified_identifier list)
@@ -203,7 +214,7 @@ let find_matching_distr (ctx : Z3.context) (lambda : quantified_identifier list)
         let matches =
           are_expr_equal e e1
           (* TODO this is not correct. If match_unif_transform then I can apply the unification, but I can't say they are equal and apply C-CONS *)
-          || match_unif_transform ctx lambda gamma p0 mu1 e1 e
+          || match_unif_transform ctx lambda gamma p0 e1 mu1 e
         in
         let%bind () = Option.some_if matches () in
         let%bind unifiers = unify_distrs mu1 mu in

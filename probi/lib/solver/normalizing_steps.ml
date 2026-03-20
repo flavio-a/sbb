@@ -6,23 +6,8 @@ open Steps_spec
 open Normalizing_steps_t
 open Base
 
-(* C-CONS when P/Q have the same expression *)
-let c_cons : step = C_cons.c_cons ~only_invertible:true
-
-(* FRAME-PERSISTENT *)
-let frame_persistent : step = Frame_persistent.frame_persistent
-
-(* ELIM-PERSISTENT *)
-let elim_persistent : step = Elim_persistent.elim_persistent
-
 (* FRAME-CONS with the side condition on variables. Also known as VAR-SPLIT *)
 let frame_cons : step = fun state -> NotFired state
-
-(* AND-SPLIT *)
-let and_split : step = And_split.and_split
-
-(* EXISTS-PREMISE *)
-let exists_premise : step = Exists_premise.exists_premise
 
 (** Application engine for normalizing steps.
 
@@ -32,13 +17,13 @@ let apply_normalizing_steps (state : goal) : goal list =
   let all_steps =
     [
       (* We always apply frame_persistent first and elim_persistent second *)
-      frame_persistent;
-      elim_persistent;
+      Frame_persistent.frame_persistent;
+      Elim_persistent.elim_persistent;
       (* Other steps *)
-      c_cons;
+      C_cons.c_cons ~only_invertible:true;
       frame_cons;
-      and_split;
-      exists_premise;
+      And_split.and_split;
+      Exists_premise.exists_premise;
       (* We rewrite and then eliminate variables *)
       As_rewrite.as_rewrite;
       Remove_variables.remove_variables;
