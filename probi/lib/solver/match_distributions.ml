@@ -147,7 +147,7 @@ let match_unif_transform (ctx : Z3.context)
     (p : assertion) (e1 : typed_expr) (mu1 : distribution) (e2 : typed_expr) :
     bool =
   ((* mu1 must be uniform *)
-   let%bind _ = match_unif_transform_check_mu mu1 in
+   let%bind tau_mu1 = match_unif_transform_check_mu mu1 in
    (* Printf.sprintf "match_unif_transform %s ~ %s \n %s" (show_typed_expr e1)
      (show_distribution mu1) (show_typed_expr e2)
    |> Stdlib.print_endline; *)
@@ -159,7 +159,7 @@ let match_unif_transform (ctx : Z3.context)
      {
        id = e1_name;
        idx = None;
-       tau = { var_type = TBasic e1.tau; qualifier = VarUniversal };
+       tau = { var_type = TBasic tau_mu1; qualifier = VarUniversal };
      }
    in
    let%bind e2' = replace_subexpression e1 e1_var e2 in
@@ -197,28 +197,31 @@ type distr_match =
 
     - a conditional C µ -> v . |v = E| matches.
     - if µ is uniform, a (E1 ~ µ) matches if there is an invertible function f
-      such that E = f(E1).
+      such that E = f(E1). Note that in that case you should consume (E1 ~ µ)
+      but you condition on (E ~ µ) also in P.
 
-    A conditional C µ -> v . |v = E| matches. Returns a matching assertion, the
-    rest of *-conjuncts in P and the unification needed. *)
+    Returns a matching assertion, the rest of *-conjuncts in P and the
+    unification needed. Note that, in the case of E = f(E1), the matching
+    assertion is (E ~ µ) even though it technically doesn't appear in P. *)
 let find_matching_distr (ctx : Z3.context) (lambda : quantified_identifier list)
     (gamma : typed_expr list) (p0 : assertion) (e : typed_expr)
     (mu : distribution) : (distr_match * assertion list * unifier list) option =
+  let e = recompute_types e in
   let rec go (p : assertion) =
     match p.p with
     | Pure _ | Sure _ | Relational _ -> None
     | And _ -> None
     | Exist (_, _, _) -> None
     | Dist (e1, mu1) ->
+        let e1 = recompute_types e1 in
         (* Can match either equal expression, or through unif_transform *)
         let matches =
-          are_expr_equal e e1
-          (* TODO this is not correct. If match_unif_transform then I can apply the unification, but I can't say they are equal and apply C-CONS *)
+          are_expr_equal e1 e
           || match_unif_transform ctx lambda gamma p0 e1 mu1 e
         in
         let%bind () = Option.some_if matches () in
         let%bind unifiers = unify_distrs mu1 mu in
-        return (DMDist (e1, mu1), [], unifiers)
+        return (DMDist (e, mu1), [], unifiers)
     | Conditioning { eta; v; exprs; p } ->
         (* First, look for an expression that matches E *)
         (* TODO add match_unif_transform here too? *)
