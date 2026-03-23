@@ -109,7 +109,9 @@ let le_random_universals (ctx : Z3.context) (vars : variables_environment)
   let accessors, state_vars = make_vars_accessors ~prefix:"_u_st_" ctx vars in
   let solver = Z3.Solver.mk_solver ctx None in
   let solver_params = Z3.Params.mk_params ctx in
-  Z3.Params.add_int solver_params (Z3.Symbol.mk_string ctx "timeout") 100;
+  Z3.Params.add_int solver_params
+    (Z3.Symbol.mk_string ctx "timeout")
+    ((Config.get ()).frame_inference_timeout / 10);
   Z3.Params.add_bool solver_params (Z3.Symbol.mk_string ctx "model") true;
   Z3.Solver.set_parameters solver solver_params;
   (* Adds has_model_p2 to the solver and looks for values satisfying it *)
@@ -139,7 +141,9 @@ let le_random_universals (ctx : Z3.context) (vars : variables_environment)
       p1.has_model_constraint accessors
       |> Smtencoding.Encode_expr.z3_simplify_bexpr_expr ctx;
     ];
-  Z3.Params.add_int solver_params (Z3.Symbol.mk_string ctx "timeout") 1000;
+  Z3.Params.add_int solver_params
+    (Z3.Symbol.mk_string ctx "timeout")
+    (Config.get ()).frame_inference_timeout;
   Z3.Solver.set_parameters solver solver_params;
   let solver_res = Z3.Solver.check solver [] in
   let%bind _ =

@@ -7,7 +7,7 @@ for file in test-inputs/*; do
     if [[ ! true ]]; then
         echo "skipped"
     else
-        time dune exec main -- "$file"
+        time dune exec main -- --print-steps=false "$file"
     fi
     echo ""
 done

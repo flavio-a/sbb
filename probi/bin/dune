@@ -1,7 +1,7 @@
 (executable
  (public_name main)
  (name main)
- (libraries base my_parser solver z3))
+ (libraries base my_parser solver z3 cmdliner config))
 
 (executable
  (public_name solve_precise)

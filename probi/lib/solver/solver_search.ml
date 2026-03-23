@@ -8,8 +8,8 @@ open Solve_goal_precise
 open Solve_steps
 open Base
 
-let myprint = Stdlib.print_endline
-(* let myprint = Fn.const () *)
+let myprint s =
+  if (Config.get ()).print_steps then Stdlib.print_endline s else ()
 
 (* Note that the search is currently not short-circuiting on lists, which makes
    no sense in terms of performances but it's nice for development of heuristics. *)
@@ -42,9 +42,7 @@ let solver_search (ctx : Z3.context) (solver : Z3.Solver.solver)
         | Unsolvable _ -> (
             (* SMT is the last *)
             myprint ">>> Not solved, trying SMT";
-            match
-              solve_goal_precise ~frame_inference:false ctx solver vars state
-            with
+            match solve_goal_precise ctx solver vars state with
             | Unsolvable reason ->
                 myprint ">>> Not solved, failing";
                 fail reason

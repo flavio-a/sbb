@@ -18,6 +18,7 @@ depends: [
   "ppx_deriving"
   "sexplib"
   "ppx_let"
+  "cmdliner"
   "odoc" {with-doc}
 ]
 build: [

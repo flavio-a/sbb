@@ -22,13 +22,14 @@
  (depends
   ocaml
   menhir
-  (z3 (>= 4.15))
+  (z3
+   (>= 4.15))
   base
   ppx_expect
   ppx_deriving
   sexplib
   ppx_let
- )
+  cmdliner)
  (tags
   ("add topics" "to describe" your project)))
 

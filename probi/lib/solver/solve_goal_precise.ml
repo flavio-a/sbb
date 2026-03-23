@@ -66,9 +66,8 @@ let solve_goal_frame_inference (ctx : Z3.context) (solver : Z3.Solver.solver)
 
     [frame_inference] decides whether to try frame inference to speed-up the
     solver. *)
-let solve_goal_precise ?(frame_inference : bool = false) (ctx : Z3.context)
-    (solver : Z3.Solver.solver) (vars : variables_environment) (state : goal) :
-    unit step_output =
+let solve_goal_precise (ctx : Z3.context) (solver : Z3.Solver.solver)
+    (vars : variables_environment) (state : goal) : unit step_output =
   let%bind () = progress_if_true (is_precise state.p) ~error:NotPrecise in
   let%bind () = progress_if_true (is_precise state.q) ~error:NotPrecise in
   let%bind vars', p, q = assertion_of_goal vars state in
@@ -76,7 +75,7 @@ let solve_goal_precise ?(frame_inference : bool = false) (ctx : Z3.context)
   let%bind q_prec = precise_assertion_of_assertion q |> of_or_error in
   (* Tries to solve with heuristic frame inference *)
   let solved_frame_inference =
-    if frame_inference then
+    if (Config.get ()).frame_inference_timeout > 0 then
       solve_goal_frame_inference ctx solver vars' p_prec q_prec
     else false
   in
