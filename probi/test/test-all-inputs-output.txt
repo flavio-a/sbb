@@ -1,0 +1,120 @@
+======================== test-inputs/conditional-indep ============================
+
+z{1} ~ Ber(0.50) * x1{1} ~ U(10) * y1{1} ~ U(10) * x2{1} ~ U(20) * y2{1} ~ U(20) * |(x{1} = z{1} ? x1{1} : x2{1})| * |(y{1} = z{1} ? y1{1} : y2{1})|
+ |-
+C Ber(0.50) -> b . (|(z{1} = b)| * ∃ mux : Distr(Int) . (x{1} ~ mux) * ∃ muy : Distr(Int) . (y{1} ~ muy))
+Solved
+
+real	0m0.375s
+user	0m0.280s
+sys	0m0.123s
+
+======================== test-inputs/ot-indep ============================
+
+m0{1} ~ mu0 * m1{1} ~ mu1 * c{1} ~ muc * d{1} ~ Ber(0.50) * r0{1} ~ U(32) * r1{1} ~ U(32) * |(rd{1} = d{1} ? r1{1} : r0{1})| * |(r1d{1} = d{1} ? r0{1} : r1{1})| * |(e{1} = (c{1} ⊕ d{1}))| * |(f0{1} = ((m0{1} + e{1} ? r1{1} : r0{1}) % 32))| * |(f1{1} = ((m1{1} + e{1} ? r0{1} : r1{1}) % 32))| * |(mc{1} = ((rd{1} + c{1} ? f1{1} : f0{1}) % 32))| * |(f1c{1} = ((c{1} ? m1{1} : m0{1} + r1d{1}) % 32))|
+ |-
+(c{1} ~ muc * ∃ mu_own@0 : Distr(Int) . (r1{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (r0{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Bool) . (e{1} ~ mu_own@0) ∧ C muc -> vc . (|(c{1} = vc)| * ∃ mu_own@0 : Distr(Int) . (c{1} ? m0{1} : m1{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Bool) . (d{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (rd{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (f0{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (f1{1} ~ mu_own@0)))
+Unsolvable: EVar
+
+real	0m3.801s
+user	0m3.747s
+sys	0m0.040s
+
+======================== test-inputs/otp-binary ============================
+
+(k{1} ~ Ber(0.50) * m{1} ~ Ber(p) * |(c{1} = (k{1} ⊕ m{1}))| ∧ c2{1} ~ Ber(0.50)) * [((p ≤ 1.00) ∧ (0.00 ≤ p))]
+ |-
+∃ mu : Distr(Bool) . ((c{1} ~ mu ∧ c2{1} ~ mu))
+Unsolvable: EVar
+
+real	0m0.091s
+user	0m0.063s
+sys	0m0.028s
+
+======================== test-inputs/otp-unary ============================
+
+k{1} ~ Ber(0.50) * m{1} ~ Ber(p) * |(c{1} = (k{1} ⊕ m{1}))| * [((p ≤ 1.00) ∧ (0.00 ≤ p))]
+ |-
+m{1} ~ Ber(p) * c{1} ~ Ber(0.50)
+Solved
+
+real	0m0.123s
+user	0m0.093s
+sys	0m0.030s
+
+======================== test-inputs/otp-unary-scale-out ============================
+
+k1{1} ~ Ber(0.50) * m1{1} ~ Ber(p) * |(c1{1} = (k1{1} ⊕ m1{1}))| * k2{1} ~ Ber(0.50) * m2{1} ~ Ber(p) * |(c2{1} = (k2{1} ⊕ m2{1}))| * k3{1} ~ Ber(0.50) * m3{1} ~ Ber(p) * |(c3{1} = (k3{1} ⊕ m3{1}))| * k4{1} ~ Ber(0.50) * m4{1} ~ Ber(p) * |(c4{1} = (k4{1} ⊕ m4{1}))| * k5{1} ~ Ber(0.50) * m5{1} ~ Ber(p) * |(c5{1} = (k5{1} ⊕ m5{1}))| * [((p ≤ 1.00) ∧ (0.00 ≤ p))]
+ |-
+m1{1} ~ Ber(p) * c1{1} ~ Ber(0.50) * m2{1} ~ Ber(p) * c2{1} ~ Ber(0.50) * m3{1} ~ Ber(p) * c3{1} ~ Ber(0.50) * m4{1} ~ Ber(p) * c4{1} ~ Ber(0.50) * m5{1} ~ Ber(p) * c5{1} ~ Ber(0.50)
+Solved
+
+real	0m0.116s
+user	0m0.081s
+sys	0m0.035s
+
+======================== test-inputs/otp-unary-scale-up ============================
+
+m{1} ~ U(32) * k{1} ~ U(32) * |(c{1} = ((k{1} + m{1}) % 32))|
+ |-
+m{1} ~ U(32) * c{1} ~ U(32)
+Solved
+
+real	0m0.966s
+user	0m0.930s
+sys	0m0.053s
+
+======================== test-inputs/ot-unif ============================
+
+m0{1} ~ mu0 * m1{1} ~ mu1 * c{1} ~ muc * d{1} ~ Ber(0.50) * r0{1} ~ U(4) * r1{1} ~ U(4) * |(rd{1} = d{1} ? r1{1} : r0{1})| * |(r1d{1} = d{1} ? r0{1} : r1{1})| * |(e{1} = (c{1} ⊕ d{1}))| * |(f0{1} = ((m0{1} + e{1} ? r1{1} : r0{1}) % 4))| * |(f1{1} = ((m1{1} + e{1} ? r0{1} : r1{1}) % 4))| * |(mc{1} = ((rd{1} + c{1} ? f1{1} : f0{1}) % 4))| * |(f1c{1} = ((c{1} ? m1{1} : m0{1} + r1d{1}) % 4))|
+ |-
+(e{1} ~ Ber(0.50) * r0{1} ~ U(4) * r1{1} ~ U(4) ∧ d{1} ~ Ber(0.50) * rd{1} ~ U(4) * f1c{1} ~ U(4))
+Solved
+
+real	0m2.325s
+user	0m2.266s
+sys	0m0.051s
+
+======================== test-inputs/pir-indep ============================
+
+(i0{1} ~ mu0 ∧ i1{1} ~ mu1) * C Ber(0.50) -> v0 . (|(q00{1} = v0)| * |(q10{1} = (v0 ⊕ i0{1}))| * |(a00{1} = v0 ? d0{1} : false)|) * C Ber(0.50) -> v1 . (|(q01{1} = v1)| * |(q11{1} = (v1 ⊕ i1{1}))| * |(a01{1} = v1 ? d1{1} : false)|)
+ |-
+((i0{1} ~ mu0 ∧ i1{1} ~ mu1) * (∃ mu0q : Distr(Bool) . (q00{1} ~ mu0q) ∧ ∃ mu1q : Distr(Bool) . (q01{1} ~ mu1q)) ∧ (i0{1} ~ mu0 ∧ i1{1} ~ mu1) * (∃ mu0q : Distr(Bool) . (q10{1} ~ mu0q) ∧ ∃ mu1q : Distr(Bool) . (q11{1} ~ mu1q)))
+Unsolvable: EVar
+
+real	0m0.104s
+user	0m0.077s
+sys	0m0.027s
+
+======================== test-inputs/pir-unif ============================
+
+(i0{1} ~ mu0 ∧ i1{1} ~ mu1) * C Ber(0.50) -> v0 . (|(q00{1} = v0)| * |(q10{1} = (v0 ⊕ i0{1}))| * |(a00{1} = v0 ? d0{1} : false)|) * C Ber(0.50) -> v1 . (|(q01{1} = v1)| * |(q11{1} = (v1 ⊕ i1{1}))| * |(a01{1} = v1 ? d1{1} : false)|)
+ |-
+(q00{1} ~ Ber(0.50) * q01{1} ~ Ber(0.50) ∧ q10{1} ~ Ber(0.50) * q11{1} ~ Ber(0.50))
+Solved
+
+real	0m0.112s
+user	0m0.089s
+sys	0m0.022s
+
+======================== test-inputs/von-neumann-extractor ============================
+
+|(coin1{1} ≠ coin2{1})| * (coin1{1} ~ Ber(p) ∧ coin2{1} ~ Ber(p)) * ∃ mu : Distr(Int) . (C mu -> l . (|(len{1} = l)| * |(l ≤ i{1})|)) * [((p ≤ 1.00) ∧ (0.00 ≤ p))]
+ |-
+∃ mu1 : Distr(Int) . (C mu1 -> l1 . (|(len{1} = l1)| * |(l1 ≤ i{1})| * coin1{1} ~ Ber(0.50)))
+Solved
+
+real	0m0.106s
+user	0m0.079s
+sys	0m0.026s
+
+======================== test-inputs/von-neumann-extractor-obiwan ============================
+
+|(coin1{1} ≠ coin2{1})| * (coin1{1} ~ Ber(p) ∧ coin2{1} ~ Ber(p)) * ∃ mu : Distr(Int) . (C mu -> l . (|(len{1} = l)| * |(l ≤ i{1})|)) * [((p ≤ 1.00) ∧ (0.00 ≤ p))]
+ |-
+∃ mu1 : Distr(Int) . (C mu1 -> l1 . (|((len{1} + 1) = l1)| * |(l1 ≤ (i{1} + 1))| * coin1{1} ~ Ber(0.50)))
+Unsolvable: NotPrecise
+
+real	0m0.098s
+user	0m0.071s
+sys	0m0.026s

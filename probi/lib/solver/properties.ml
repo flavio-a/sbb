@@ -16,6 +16,7 @@ let rec is_precise (p : assertion) : bool =
   | Dist _ -> true
   | Sure _ -> true
   | Conditioning { p; eta; v = _v; exprs } ->
+      (* TODO this is precise when eta doesn't contain existential variables *)
       (not (Ir.Distribution.is_distribution_id eta))
       && (not (List.is_empty exprs))
       && is_precise p

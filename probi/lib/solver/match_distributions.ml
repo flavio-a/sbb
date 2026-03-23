@@ -10,6 +10,9 @@ open State_t
 open Base
 open Base.Option.Let_syntax
 
+(* ========================================================================== *)
+(* Unifiers *)
+
 (** Gets the list of existential variables in a distribution. *)
 let rec get_distr_evars (mu : distribution) : annotated_identifier list =
   match mu with
@@ -102,6 +105,73 @@ let apply_unifiers_expr (unifiers : unifier list) (e : typed_expr) : typed_expr
     =
   List.fold unifiers ~init:e ~f:apply_unifier_expr
 
+(* ========================================================================== *)
+(* find_match_distr, parametric on the matching of expressions *)
+
+(* Returns an evaluation of f that returns Some, and returns None if there is no
+   such element. Also returns the rest of the list. *)
+let find_map_and_rest ~(f : 'a -> 'b option) : 'a list -> 'b option * 'a list =
+  let rec go (acc : 'a list) (xs : 'a list) =
+    match xs with
+    | [] -> (None, List.rev acc)
+    | x :: xs -> (
+        match f x with
+        | None -> go (x :: acc) xs
+        | Some v -> (Some v, List.rev_append acc xs))
+  in
+  go []
+
+type distr_match =
+  | DMDist of typed_expr * distribution
+  | DMConditioning of decorated_conditioning
+
+type matches_function = typed_expr -> distribution -> bool
+(** Parameters are E1 and µ1 respectively. It must return true if [E1 ~ µ1] in P
+    matches [E ~ µ] in Q *)
+
+(** Given expression E and distribution µ, looks for a matching [E ~ µ] in
+    assertion P0.
+
+    - the simple [E ~ µ] matches.
+    - a conditional [C µ -> v . |v = E|] matches.
+    - if µ1 is uniform, [E1 ~ µ1] matches if there is an invertible function f
+      such that E = f(E1).
+
+    Returns a matching assertion, the rest of *-conjuncts in P and the
+    unification needed.
+
+    Note that, in the case of E = f(E1), the matching assertion is [E ~ µ] even
+    though it doesn't appear in P. This is implicitly adding a "change of
+    variable" in P between E and E1 *)
+let find_matching_distr_equality ~(matches : matches_function) (p0 : assertion)
+    (e : typed_expr) (mu : distribution) :
+    (distr_match * assertion list * unifier list) option =
+  let e = recompute_types e in
+  let rec go (p : assertion) =
+    match p.p with
+    | Pure _ | Sure _ | Relational _ -> None
+    | And _ -> None
+    | Exist (_, _, _) -> None
+    | Dist (e1, mu1) ->
+        let e1 = recompute_types e1 in
+        let%bind () = Option.some_if (matches e1 mu1) () in
+        let%bind unifiers = unify_distrs mu1 mu in
+        return (DMDist (e, mu1), [], unifiers)
+    | Conditioning { eta; v; exprs; p } ->
+        (* First, look for an expression that matches E *)
+        (* TODO add match_unif_transform here too? *)
+        let%bind _ = List.find exprs ~f:(fun e1 -> matches e1 eta) in
+        (* If there is one, checks if mu and eta are unifiable *)
+        let%bind unifiers = unify_distrs eta mu in
+        return (DMConditioning { eta; v; exprs; p }, [], unifiers)
+    | Star ps ->
+        (* Goes through ps and gets a match *)
+        let res, ps' = find_map_and_rest ps ~f:go in
+        let%bind p', ps'', unifiers = res in
+        return (p', ps'' @ ps', unifiers)
+  in
+  go (simplify_and_star p0)
+
 (** Decides whether two expressions e1 and e2 are equal in the context. *)
 let are_expr_equal (e1 : typed_expr) (e2 : typed_expr) : bool =
   (* TODO implementation can be improved *)
@@ -125,23 +195,52 @@ let match_unif_transform_check_mu (mu : distribution) : basic_var_type option =
   | Id _ -> None (* TODO approximation *)
 
 let match_unif_transform_check_own (lambda : quantified_identifier list)
-    (_gamma : typed_expr list) (_p : assertion) (y_vex : var_set) : unit option
-    =
+    (_gamma : typed_expr list) (p : assertion)
+    (y_vex : annotated_identifier list) : unit option =
   let lambda_vars = List.map lambda ~f:to_identifier in
-  Set.fold_result y_vex ~init:() ~f:(fun () x ->
-      (* TODO improve this check. Right now we say we only own quantified variables *)
-      Result.ok_if_true
-        (List.mem ~equal:equal_identifier lambda_vars x)
-        ~error:())
+  let match_own_in_p (x : annotated_identifier) : bool =
+    let tau_x = get_basic_type x.tau.var_type |> Option.value_exn in
+    let mux_name =
+      fresh_name ~prefix:"!mux"
+        (union (Set.of_list (module String) lambda_vars) (fv p))
+    in
+    let mux : distribution =
+      Id
+        {
+          id = mux_name;
+          idx = None;
+          tau = { var_type = TDistribution tau_x; qualifier = VarExistential };
+        }
+    in
+    let x : typed_expr = { expr = Id x; tau = tau_x } in
+    find_matching_distr_equality
+      ~matches:(fun e1 _ -> are_expr_equal x e1)
+      p x mux
+    |> Option.is_some
+  in
+  List.fold_result y_vex ~init:() ~f:(fun () x ->
+      let is_owned =
+        (* We own quantified variables *)
+        List.mem ~equal:equal_identifier lambda_vars x.id
+        (* We own any variable that can be matched in P (we use non-recursive
+           matches for this, so it must explicitly appear as x ~ µ) *)
+        || match_own_in_p x
+      in
+      Result.ok_if_true is_owned ~error:())
   |> Result.ok
 
 (* Doesn't get y_vec because it also needs types of variables, so it extracts them directly from e1' *)
 let match_unif_transform_check_f_inv (ctx : Z3.context) (e1' : typed_expr)
-    (x : annotated_identifier) : unit option =
-  Option.some_if (is_invertible ctx e1' x) ()
+    (y_vec : annotated_identifier list) (x : annotated_identifier) : unit option
+    =
+  Option.some_if (is_invertible ctx e1' y_vec x) ()
 
 (** Matches expressions through UNIF-TRANS, that is, it tries to apply an
-    invertible function to e2 to match e1 when e1 is distributed uniformly. *)
+    invertible function to e2 to match e1 when e1 is distributed uniformly.
+
+    In other words, it matches [e2] if
+    - [e2 = f(e1)] for some invertible f, and
+    - [e1 ~ U(n)] *)
 let match_unif_transform (ctx : Z3.context)
     (lambda : quantified_identifier list) (gamma : typed_expr list)
     (p : assertion) (e1 : typed_expr) (mu1 : distribution) (e2 : typed_expr) :
@@ -165,74 +264,24 @@ let match_unif_transform (ctx : Z3.context)
    let%bind e2' = replace_subexpression e1 e1_var e2 in
    (* Printf.sprintf "identified %s" (show_typed_expr e2') |> Stdlib.print_endline; *)
    (* The Y vector is made of all free variables in e2' except e1_name *)
-   let y_vec = remove (fv_expr e2') e1_name in
+   let y_vec =
+     fv_annotated_expr e2'
+     |> List.filter ~f:(fun y -> not (equal_identifier e1_name y.id))
+   in
    (* P entails ownership of all variables in y_vec *)
    let%bind () = match_unif_transform_check_own lambda gamma p y_vec in
    (* e2' defines a function invertible in e1_name, for every value of y_vec *)
-   let%bind () = match_unif_transform_check_f_inv ctx e2' e1_var in
+   let%bind () = match_unif_transform_check_f_inv ctx e2' y_vec e1_var in
    return ())
   |> Option.is_some
 
 (* ========================================================================== *)
+(* Interface *)
 
-(* Returns an evaluation of f that returns Some, and returns None if there is no
-   such element. Also returns the rest of the list. *)
-let find_map_and_rest ~(f : 'a -> 'b option) : 'a list -> 'b option * 'a list =
-  let rec go (acc : 'a list) (xs : 'a list) =
-    match xs with
-    | [] -> (None, List.rev acc)
-    | x :: xs -> (
-        match f x with
-        | None -> go (x :: acc) xs
-        | Some v -> (Some v, List.rev_append acc xs))
-  in
-  go []
-
-type distr_match =
-  | DMDist of typed_expr * distribution
-  | DMConditioning of decorated_conditioning
-
-(** Given expression E and distribution µ, looks for a matching (E ~ µ) in
-    assertion P.
-
-    - a conditional C µ -> v . |v = E| matches.
-    - if µ is uniform, a (E1 ~ µ) matches if there is an invertible function f
-      such that E = f(E1). Note that in that case you should consume (E1 ~ µ)
-      but you condition on (E ~ µ) also in P.
-
-    Returns a matching assertion, the rest of *-conjuncts in P and the
-    unification needed. Note that, in the case of E = f(E1), the matching
-    assertion is (E ~ µ) even though it technically doesn't appear in P. *)
 let find_matching_distr (ctx : Z3.context) (lambda : quantified_identifier list)
-    (gamma : typed_expr list) (p0 : assertion) (e : typed_expr)
+    (gamma : typed_expr list) (p : assertion) (e : typed_expr)
     (mu : distribution) : (distr_match * assertion list * unifier list) option =
-  let e = recompute_types e in
-  let rec go (p : assertion) =
-    match p.p with
-    | Pure _ | Sure _ | Relational _ -> None
-    | And _ -> None
-    | Exist (_, _, _) -> None
-    | Dist (e1, mu1) ->
-        let e1 = recompute_types e1 in
-        (* Can match either equal expression, or through unif_transform *)
-        let matches =
-          are_expr_equal e1 e
-          || match_unif_transform ctx lambda gamma p0 e1 mu1 e
-        in
-        let%bind () = Option.some_if matches () in
-        let%bind unifiers = unify_distrs mu1 mu in
-        return (DMDist (e, mu1), [], unifiers)
-    | Conditioning { eta; v; exprs; p } ->
-        (* First, look for an expression that matches E *)
-        (* TODO add match_unif_transform here too? *)
-        let%bind _ = List.find exprs ~f:(are_expr_equal e) in
-        (* If there is one, checks if mu and eta are unifiable *)
-        let%bind unifiers = unify_distrs eta mu in
-        return (DMConditioning { eta; v; exprs; p }, [], unifiers)
-    | Star ps ->
-        (* Goes through ps and gets a match *)
-        let res, ps' = find_map_and_rest ps ~f:go in
-        let%bind p', ps'', unifiers = res in
-        return (p', ps'' @ ps', unifiers)
-  in
-  go (simplify_and_star p0)
+  find_matching_distr_equality
+    ~matches:(fun e1 mu1 ->
+      are_expr_equal e1 e || match_unif_transform ctx lambda gamma p e1 mu1 e)
+    p e mu

@@ -6,7 +6,10 @@ open Freevars
 open Base
 
 (** Lift all existential quantifiers in the current bunch at the top of the
-    bunch. *)
+    bunch.
+
+    Uses [∃ x . (P(x) * Q) ⊣⊢ (∃ x . P(x)) * Q] if [x ∉ fv(Q)] (and similar for
+    ∧). *)
 let rec lift_exists_bunch (p : assertion) : assertion =
   let new_names, _, p = lift_exists_one (fv p) p in
   List.fold new_names ~init:p ~f:(fun p' (x, tau_x) ->

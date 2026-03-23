@@ -25,6 +25,9 @@
   - [x] bugfix for *-conjuncts (idk exactly the problem but there is some)
   - [ ] less eager existential lifting
     - this allows more conditionals to be instantiated
+    - but if I don't lift existentials around conditionings the frame is not precise
+  - [ ] conditional instantiation but carry existential unifications across cases
+    - [ ] make sure the unification doesn't depend on the condition variable
   - [ ] eager conditioning to solve `?` guards?
     - this is probably equivalent to adding (separate) ownership of the conditioned variable, which is very strong
   - [ ] incorporate frame inference
@@ -62,8 +65,8 @@
 - [x] [otp-unary](test-inputs/otp-unary): basic
 - [x] [otp-unary-scale-out](test-inputs/otp-unary-scale-out): basic (performance: conditionals instantiation)
 - [x] [otp-unary-scale-up](test-inputs/otp-unary-scale-up): basic (performance: conditionals instantiation)
-- [ ] [ot-unif](test-inputs/ot-unif): timeout (frame inference should help)
-- [ ] [pir-indep](test-inputs/pir-indep): matching existential otp
+- [x] [ot-unif](test-inputs/ot-unif): either frame inference or match_uniform_transform
+- [ ] [pir-indep](test-inputs/pir-indep): matching existential otp through marginals
 - [x] [pir-unif](test-inputs/pir-unif): split ∧ and solve precise
 - [x] [von-neumann-extractor](test-inputs/von-neumann-extractor): matching existential
 - [ ] [von-neumann-extractor-obiwan](test-inputs/von-neumann-extractor-obiwan): MUCH smarter distribution matching/unification
