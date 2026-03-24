@@ -1,0 +1,3 @@
+(library
+ (name smt_utils)
+ (libraries base config z3))

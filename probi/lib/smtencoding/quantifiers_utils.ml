@@ -2,9 +2,9 @@
 
 open Ir.Types
 open Ir.Distribution
-open Encode_expr
-open Program_states
-open Symbolic_probabilities
+open Smt_utils
+open Encode_program_states
+open Encode_distributions
 open Z3
 open Base
 
@@ -51,7 +51,7 @@ let universal_distribution_to_vars (ctx : context) (mu_name : identifier)
     in vars.
 
     ASSUMPTION: the accessors used in [expr] were produced by
-    [Program_states.make_vars_accessors]. *)
+    [Encode_program_states.make_vars_accessors]. *)
 let wrap_in_universal_vars (ctx : context) (vars : variables_environment)
     (expr : Expr.expr) : Expr.expr =
   let u_vars, u_constrs =
@@ -73,7 +73,7 @@ let wrap_in_universal_vars (ctx : context) (vars : variables_environment)
     vars.
 
     ASSUMPTION: the accessors used in [expr] were produced by
-    [Program_states.make_vars_accessors] with the same [prefix]. *)
+    [Encode_program_states.make_vars_accessors] with the same [prefix]. *)
 let wrap_in_exists_state ~(prefix : string) (ctx : context)
     (vars : variables_environment) (expr : Expr.expr) : Expr.expr =
   let prog_vars =

@@ -3,8 +3,8 @@
 open Atoms
 open Prob_space_t
 open Smtencoding
-open Smtencoding.Program_states
-open Smtencoding.Symbolic_probabilities
+open Smtencoding.Smt_utils
+open Smtencoding.Encode_program_states
 open Base
 
 (*
@@ -89,7 +89,7 @@ let mk_smt_inclusion_map (ctx : Z3.context) (accessors : accessors_association)
   let prob_null_or_one_ind (_, (inds_at2, mu2at)) : Z3.Expr.expr =
     let inds_at2 = List.map ~f:snd inds_at2 in
     let mu2at_null = mk_null ctx mu2at in
-    Z3.Boolean.mk_or ctx [ mu2at_null; Utils.mk_exactly_one ctx inds_at2 ]
+    Z3.Boolean.mk_or ctx [ mu2at_null; mk_exactly_one ctx inds_at2 ]
   in
   {
     encoding =
@@ -139,7 +139,7 @@ let mk_le_inner (ctx : Z3.context) (accessors : accessors_association)
   let le_expr =
     Z3.Boolean.mk_implies ctx has_model_p2 model_p1_inclusion_prob
   in
-  le_expr |> Encode_expr.z3_simplify_bexpr_expr ctx
+  le_expr |> z3_simplify_bexpr_expr ctx
 
 (** <= between probability spaces: checks [p1 <= p2]. *)
 let le (ctx : Z3.context) (solver : Z3.Solver.solver)
@@ -153,7 +153,7 @@ let le (ctx : Z3.context) (solver : Z3.Solver.solver)
   let le_expr =
     mk_le_inner ctx accessors st_vars p1 p2
     |> Quantifiers_utils.wrap_in_universal_vars ctx vars
-    |> Encode_expr.z3_simplify_bexpr_expr ctx
+    |> z3_simplify_bexpr_expr ctx
   in
   (* Stdlib.print_endline "######## Sending to SMT solver..."; *)
   Z3.Solver.add solver [ le_expr ];

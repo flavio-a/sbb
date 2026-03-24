@@ -5,8 +5,10 @@
 
 open Ir.Distribution
 open Ir.Expr
+open Smtencoding.Smt_utils
 open Smtencoding.Encode_expr
-open Smtencoding.Symbolic_probabilities
+open Smtencoding.Encode_program_states
+open Smtencoding.Encode_distributions
 open Smtencoding.Quantifiers_utils
 open Precise_assertion
 open Atoms
@@ -27,11 +29,7 @@ let make_state_in_atom_dist (ctx : Z3.context) (e : typed_expr)
   | FSInteger _ | FSPair _ ->
       let size = size_support supp in
       match_atom_finite size (fun i ->
-          let v_rhs =
-            nth_support supp i
-            |> Smtencoding.Program_states.encode_program_value ctx
-            |> fst
-          in
+          let v_rhs = nth_support supp i |> encode_program_value ctx |> fst in
           Z3.Boolean.mk_eq ctx e v_rhs)
 
 (* Note: currently doesn't work for boolean support, work in progress *)
@@ -51,7 +49,7 @@ let has_model_constraint_dist (ctx : Z3.context) (e : typed_expr)
   all_supp
   |> List.map ~f:(fun v ->
       let e = encode_typed_expr_accessors ctx accessors e in
-      let v_rhs, _ = Smtencoding.Program_states.encode_program_value ctx v in
+      let v_rhs = encode_program_value ctx v |> fst in
       let prob_null = mk_null ctx (probability_of_outcome ctx mu v) in
       let atom_nonempty = Z3.Boolean.mk_eq ctx e v_rhs in
       Z3.Boolean.mk_or ctx [ prob_null; atom_nonempty ]

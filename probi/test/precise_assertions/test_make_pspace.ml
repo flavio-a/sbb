@@ -1,5 +1,6 @@
 (** Tests for computation of probability spaces of precise assertions *)
 
+open Smtencoding.Encode_program_states
 open Precise_assertions.Atoms
 open Precise_assertions.Prob_space_t
 open Test_utils
@@ -8,9 +9,7 @@ open Base
 
 let print_pspace (pspace : prob_space) : unit =
   let solver = Z3.Solver.mk_solver ctx None in
-  let accessors, _ =
-    Smtencoding.Program_states.make_vars_accessors ~prefix:"_u_st_" ctx vars
-  in
+  let accessors, _ = make_vars_accessors ~prefix:"_u_st_" ctx vars in
   match Z3.Solver.check solver [ pspace.has_model_constraint accessors ] with
   | UNKNOWN -> Stdio.print_endline "SMT solver failure"
   | UNSATISFIABLE -> Stdio.print_endline "invalid resource"

@@ -1,5 +1,6 @@
 (* Description and utilities of SMT-solver states. *)
 
+open Smt_utils
 open Ir.Types
 open Ir.Program_states
 open Base
@@ -58,7 +59,7 @@ let rec encode_program_value (ctx : Z3.context) (v : value) :
   | IntegerV n ->
       ( Z3.Arithmetic.Integer.mk_numeral_i ctx n,
         Z3.Arithmetic.Integer.mk_sort ctx )
-  | RealV x -> (Utils.mk_real_of_float ctx x, Z3.Arithmetic.Real.mk_sort ctx)
+  | RealV x -> (mk_real_of_float ctx x, Z3.Arithmetic.Real.mk_sort ctx)
   | PairV (v1, v2) ->
       let es1 = encode_program_value ctx v1 in
       let es2 = encode_program_value ctx v2 in
@@ -77,7 +78,7 @@ let make_vars_accessors ~(prefix : string) (ctx : Z3.context)
     (vars : variables_environment) : accessors_association * Z3.Expr.expr list =
   let vars_with_sort =
     List.filter_map vars ~f:(fun (v, t) ->
-        Ir.Types.get_basic_type t.var_type
+        get_basic_type t.var_type
         |> Option.map ~f:(fun tau_out ->
             let is_program_var = is_program_variable_type t in
             let var_sort = mk_basic_sort ctx tau_out in

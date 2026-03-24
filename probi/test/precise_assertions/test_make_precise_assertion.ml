@@ -28,8 +28,8 @@ let p_eq : assertion =
       expr =
         Binop
           ( Equal,
-            { expr = ValR 1.0; tau = TReal },
-            { expr = Id p_var; tau = TReal } );
+            { expr = Id p_var; tau = TReal },
+            { expr = ValR 1.0; tau = TReal } );
       tau = TBoolean;
     }
   |> aoat
@@ -40,8 +40,8 @@ let v_eq : assertion =
       expr =
         Binop
           ( Equal,
-            { expr = ValB false; tau = TBoolean },
-            { expr = Id v_var; tau = TBoolean } );
+            { expr = Id v_var; tau = TBoolean },
+            { expr = ValB false; tau = TBoolean } );
       tau = TBoolean;
     }
   |> aoat
@@ -58,7 +58,7 @@ let%expect_test _ =
   [%expect
     {|
     { conds = [(Ber(p), "v")];
-      ps = [(PrecisePure { expr = 1.00 = p; tau = Bool })] }
+      ps = [(PrecisePure { expr = p = 1.00; tau = Bool })] }
     |}]
 
 let%expect_test _ =
@@ -79,8 +79,8 @@ let%expect_test _ =
     {|
     { conds = [(Ber(p), "v@0"); (Ber(p), "p@0")];
       ps =
-      [(PrecisePure { expr = 1.00 = p; tau = Bool });
-        (PrecisePure { expr = 1.00 = p@0; tau = Bool })]
+      [(PrecisePure { expr = p = 1.00; tau = Bool });
+        (PrecisePure { expr = p@0 = 1.00; tau = Bool })]
       }
     |}]
 
@@ -102,7 +102,7 @@ let%expect_test _ =
     {|
     { conds = [(Ber(p), "v@0"); (Ber(p), "v@1")];
       ps =
-      [(PrecisePure { expr = false = v@0; tau = Bool });
-        (PrecisePure { expr = false = v@1; tau = Bool })]
+      [(PrecisePure { expr = v@0 = false; tau = Bool });
+        (PrecisePure { expr = v@1 = false; tau = Bool })]
       }
     |}]

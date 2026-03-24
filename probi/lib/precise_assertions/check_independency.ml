@@ -1,6 +1,6 @@
 (** Checks if a list of probability spaces are independent *)
 
-open Smtencoding.Symbolic_probabilities
+open Smtencoding.Smt_utils
 open Smtencoding.Quantifiers_utils
 open Atoms
 open Prob_space_t

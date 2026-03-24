@@ -2,8 +2,8 @@
 
 open Ir.Types
 open Ir.Expr
-open Program_states
-open Symbolic_probabilities
+open Encode_program_states
+open Encode_distributions
 open Base
 
 let encode_comma (ctx : Z3.context) tau1 (e1 : Z3.Expr.expr) tau2
@@ -92,10 +92,3 @@ let encode_typed_expr_accessors (ctx : Z3.context)
     (accessors : accessors_association) (a : typed_expr) : Z3.Expr.expr =
   let resolver x = Base.Hashtbl.find_exn accessors x.id in
   encode_typed_expr ctx resolver a |> fst
-
-(** Simplifies a boolean expression *)
-let z3_simplify_bexpr_expr ctx (e : Z3.Expr.expr) : Z3.Expr.expr =
-  let params = Z3.Params.mk_params ctx in
-  Z3.Params.add_bool params (Z3.Symbol.mk_string ctx "elim_ite") false;
-  Z3.Params.add_bool params (Z3.Symbol.mk_string ctx "blast_distinct") true;
-  Z3.Expr.simplify e (Some params)

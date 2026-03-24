@@ -1,6 +1,6 @@
 (** Type for probability spaces of precise assertions *)
 
-open Smtencoding.Program_states
+open Smtencoding.Encode_program_states
 open Atoms
 
 type prob_measure = atom -> Z3.Expr.expr

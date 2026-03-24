@@ -10,7 +10,8 @@
     μ) is a candidate frame, so we check [P \ (E ~ μ) |- Q]. *)
 
 open Ir.Types
-open Smtencoding.Program_states
+open Smtencoding.Smt_utils
+open Smtencoding.Encode_program_states
 open Smtencoding.Quantifiers_utils
 open Atoms
 open Precise_assertion
@@ -137,10 +138,7 @@ let le_random_universals (ctx : Z3.context) (vars : variables_environment)
   in
   (* Checks if the assignemnt validates has_model_p1 *)
   Z3.Solver.add solver
-    [
-      p1.has_model_constraint accessors
-      |> Smtencoding.Encode_expr.z3_simplify_bexpr_expr ctx;
-    ];
+    [ p1.has_model_constraint accessors |> z3_simplify_bexpr_expr ctx ];
   Z3.Params.add_int solver_params
     (Z3.Symbol.mk_string ctx "timeout")
     (Config.get ()).frame_inference_timeout;
@@ -166,14 +164,13 @@ let le_random_universals (ctx : Z3.context) (vars : variables_environment)
   in
   let indicators_eqs =
     List.concat_map indicators ~f:(fun (_, is) ->
-        List.map is ~f:(fun (_, (_, e)) ->
-            Smtencoding.Encode_expr.z3_simplify_bexpr_expr ctx e))
+        List.map is ~f:(fun (_, (_, e)) -> z3_simplify_bexpr_expr ctx e))
   in
   let probabilities_match = mk_probabilities_match ctx inclusion_map in
   Z3.Solver.add solver indicators_eqs;
   Z3.Solver.add solver
     ([ inclusion_map.encoding; probabilities_match ]
-    |> List.map ~f:(Smtencoding.Encode_expr.z3_simplify_bexpr_expr ctx));
+    |> List.map ~f:(z3_simplify_bexpr_expr ctx));
   let solver_res = Z3.Solver.check solver [] in
   match solver_res with
   | Z3.Solver.UNSATISFIABLE -> Result.fail NotEntails

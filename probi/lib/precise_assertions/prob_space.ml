@@ -11,14 +11,14 @@
 open Ir.Types
 open Ir.Distribution
 open Ir.Program_states
+open Smtencoding.Smt_utils
+open Smtencoding.Encode_program_states
+open Smtencoding.Encode_distributions
+open Smtencoding.Quantifiers_utils
 open Atoms
 open Prob_space_t
 open Precise_assertion
 open Leaf_prob_space
-open Smtencoding.Symbolic_probabilities
-open Smtencoding.Encode_expr
-open Smtencoding.Program_states
-open Smtencoding.Quantifiers_utils
 open Base
 
 let mu_null_wrapper (ctx : Z3.context) (mu : prob_measure) (at : atom) :

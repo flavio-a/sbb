@@ -2,9 +2,9 @@
 
 open Ir.Types
 open Ir.Expr
-open Program_states
-open Quantifiers_utils
+open Encode_program_states
 open Encode_expr
+open Quantifiers_utils
 open Base
 
 (** Given [(vq@2 + r1{1}) % 32] and [r1 : Bool] produces the expression
