@@ -35,6 +35,9 @@ val assertion_of_assertion_tree :
 
 val aoat : ?and_star_simplified:bool -> assertion_tree -> assertion
 
+val pure_true : assertion
+(** [[true]] assertion *)
+
 (* Deconstructors *)
 val is_star : assertion -> assertion list option
 val is_and : assertion -> assertion list option

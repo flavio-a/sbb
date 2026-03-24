@@ -6,6 +6,8 @@ open Solve_step_monad
 open Normalizing_steps
 open Solve_goal_precise
 open Solve_steps
+open Mtime
+open Mtime_clock
 open Base
 
 let myprint s =
@@ -34,23 +36,29 @@ let solver_search (ctx : Z3.context) (solver : Z3.Solver.solver)
         myprint ">>> make_step_q found something, recursion";
         go new_state
     | Unsolvable _ -> (
-        myprint ">>> Not solved, trying instantiation";
+        myprint ">>> Not solved with make_step_q, trying instantiation";
         (* Instantiate conditionings, commit to it *)
-        match instantiate_conditioning_max_size 32 state with
+        match instantiate_conditioning_max_size state with
         | Solved -> Solved (* This should actually never happen *)
         | Progress new_states -> go_list new_states
         | Unsolvable _ -> (
+            myprint ">>> Not solved with instantiation, failure";
             (* SMT is the last *)
-            myprint ">>> Not solved, trying SMT";
             match solve_goal_precise ctx solver vars state with
-            | Unsolvable reason ->
-                myprint ">>> Not solved, failing";
-                fail reason
+            | Unsolvable reason -> fail reason
             | Solved | Progress () ->
-                myprint ">>> Solved";
+                myprint ">>> Not solved with instantiation, solved with SMT";
                 Solved))
   and go_list (states : goal list) : unit step_output =
     (* Solvable iff all are solvable *)
     List.map states ~f:go |> all_solved
   in
   go state
+
+(* Timed version of the solver search. Returns the result and the time. *)
+let solver_search_timed (ctx : Z3.context) (solver : Z3.Solver.solver)
+    (vars : variables_environment) (state : goal) : unit step_output * span =
+  let clock = counter () in
+  let output = solver_search ctx solver vars state in
+  let duration = count clock in
+  (output, duration)

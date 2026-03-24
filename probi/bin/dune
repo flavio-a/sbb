@@ -1,14 +1,14 @@
 (executable
  (public_name main)
  (name main)
- (libraries base my_parser solver z3 cmdliner config))
+ (libraries base mtime z3 my_parser solver cmdliner config))
 
 (executable
  (public_name solve_precise)
  (name solve_precise)
- (libraries base my_parser solver precise_assertions z3))
+ (libraries base z3 my_parser solver precise_assertions))
 
 (executable
  (public_name test)
  (name test)
- (libraries base my_parser solver precise_assertions z3))
+ (libraries base z3 my_parser solver precise_assertions))

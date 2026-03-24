@@ -1,7 +1,16 @@
 open Solver
 open Solver.State_t
 open Cmdliner
+open Mtime
 open Base
+
+let print_duration (duration : span) : string =
+  let duration_ns = Span.to_uint64_ns duration in
+  let seconds = Int64.( /% ) duration_ns 1_000_000_000L |> Int64.to_string in
+  let ms =
+    (Int64.( % ) duration_ns 1_000_000_000L |> Int64.to_int_trunc) / 1_000_000
+  in
+  Printf.sprintf "%s.%03d" seconds ms
 
 let run filename =
   Z3.set_global_param "parallel.enable" "true";
@@ -18,15 +27,20 @@ let run filename =
   let goal = { lambda = []; gamma = []; p = p'; q = parsed_file.q } in
   let ctx =
     Z3.mk_context
-      [ ("timeout", Int.to_string (Config.get ()).z3_global_timeout) ]
+      [ ("timeout", Int.to_string (Config.get ()).precise_solver_timeout) ]
   in
   let solver = Z3.Solver.mk_simple_solver ctx in
-  Solver_search.solver_search ctx solver parsed_file.variables_types goal
-  |> show_unit_step_output |> Stdlib.print_endline
+  let result, duration =
+    Solver_search.solver_search_timed ctx solver parsed_file.variables_types
+      goal
+  in
+  show_unit_step_output result |> Stdlib.print_endline;
+  if (Config.get ()).time_solver then
+    Printf.sprintf "Time taken by the solver: %ss" (print_duration duration)
+    |> Stdlib.print_endline
 
 let cmd =
-  Cmd.v
-    (Cmd.info "Bluebell solver")
+  Cmd.v (Cmd.info "mysolver")
     Term.(
       const (fun (filename, cfg) ->
           Config.init cfg;

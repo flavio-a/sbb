@@ -19,6 +19,7 @@ depends: [
   "sexplib"
   "ppx_let"
   "cmdliner"
+  "mtime"
   "odoc" {with-doc}
 ]
 build: [

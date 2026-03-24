@@ -1,13 +1,12 @@
 type t = {
-  z3_global_timeout : int;
+  precise_solver_timeout : int;
   frame_inference_timeout : int;
   invert_functions_timeout : int;
   print_steps : bool;
   time_solver : bool;
+  instantiation_max_size : int;
 }
 
-(* val defaults : t
-val global : t ref *)
 val init : t -> unit
 val get : unit -> t
 val term : (string * t) Cmdliner.Term.t

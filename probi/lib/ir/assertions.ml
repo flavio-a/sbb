@@ -40,6 +40,9 @@ let assertion_of_assertion_tree ?(and_star_simplified : bool = false)
 
 let aoat = assertion_of_assertion_tree
 
+let pure_true =
+  Pure { expr = ValB true; tau = TBoolean } |> aoat ~and_star_simplified:true
+
 (* Deconstructors *)
 let is_star (p : assertion) : assertion list option =
   match p.p with Star ps -> Some ps | _ -> None
@@ -89,8 +92,7 @@ let rec fv (p : assertion) : var_set =
 let rec rename_variable (oldx : identifier) (newx : annotated_identifier)
     (p : assertion) : assertion =
   let r = rename_variable oldx newx in
-  assertion_of_assertion_tree
-    (match p.p with
+  (match p.p with
     | Pure b -> Pure (rename_var_expr oldx newx b)
     | And ps -> And (List.map ~f:r ps)
     | Star ps -> Star (List.map ~f:r ps)
@@ -110,6 +112,7 @@ let rec rename_variable (oldx : identifier) (newx : annotated_identifier)
               exprs = List.map ~f:(rename_var_expr oldx newx) exprs;
             }
     | Relational ib -> Relational (rename_var_expr oldx newx ib))
+  |> aoat
 
 (* Instantiate a variable in assertion p with a value. *)
 let replace_var (x : annotated_identifier) (v : value) (p : assertion) :

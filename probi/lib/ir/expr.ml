@@ -295,8 +295,8 @@ let value_of_typed_expr (e : typed_expr) : value option =
   | ValR x -> Some (RealV x)
   | Id _ | Unop _ | Binop _ | TernaryOp _ | MarginalEq _ | ProbOf _ -> None
 
-let rename_var_expr (oldx : identifier) (newx : annotated_identifier) :
-    typed_expr -> typed_expr =
+let rename_var_expr (oldx : identifier) (newx : annotated_identifier)
+    (a : typed_expr) : typed_expr =
   let rec go a =
     match a.expr with
     | Id x ->
@@ -322,7 +322,7 @@ let rename_var_expr (oldx : identifier) (newx : annotated_identifier) :
           tau = a.tau;
         }
   in
-  go
+  go a |> simplify_expr
 
 let replace_var_expr (x : annotated_identifier) (v : value) (a : typed_expr) :
     typed_expr Or_error.t =
@@ -437,8 +437,8 @@ let subst_var_expr (x : annotated_identifier) (subst : typed_expr)
   in
   go a >>| simplify_expr
 
-let replace_distr_expr (x : annotated_identifier) (eta : distribution) :
-    typed_expr -> typed_expr Or_error.t =
+let replace_distr_expr (x : annotated_identifier) (eta : distribution)
+    (a : typed_expr) : typed_expr Or_error.t =
   let rec go (a : typed_expr) =
     let warp_a_type expr = return { expr; tau = a.tau } in
     match a.expr with
@@ -463,7 +463,7 @@ let replace_distr_expr (x : annotated_identifier) (eta : distribution) :
         let%bind mu = replace_distr_distribution x eta mu in
         ProbOf (mu, v) |> warp_a_type
   in
-  go
+  go a >>| simplify_expr
 
 (* Subexpressions *)
 let replace_subexpression (e_in : typed_expr) (x : annotated_identifier)

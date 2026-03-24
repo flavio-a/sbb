@@ -29,7 +29,8 @@
   ppx_deriving
   sexplib
   ppx_let
-  cmdliner)
+  cmdliner
+  mtime)
  (tags
   ("add topics" "to describe" your project)))
 
