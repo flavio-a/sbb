@@ -4,10 +4,11 @@ z{1} ~ Ber(0.50) * x1{1} ~ U(10) * y1{1} ~ U(10) * x2{1} ~ U(20) * y2{1} ~ U(20)
  |-
 C Ber(0.50) -> b . (|(z{1} = b)| * ∃ mux : Distr(Int) . (x{1} ~ mux) * ∃ muy : Distr(Int) . (y{1} ~ muy))
 Solved
+Time taken by the solver: 0.018s
 
-real	0m0.375s
-user	0m0.280s
-sys	0m0.123s
+real	0m0.134s
+user	0m0.091s
+sys	0m0.042s
 
 ======================== test-inputs/ot-indep ============================
 
@@ -15,10 +16,11 @@ m0{1} ~ mu0 * m1{1} ~ mu1 * c{1} ~ muc * d{1} ~ Ber(0.50) * r0{1} ~ U(32) * r1{1
  |-
 (c{1} ~ muc * ∃ mu_own@0 : Distr(Int) . (r1{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (r0{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Bool) . (e{1} ~ mu_own@0) ∧ C muc -> vc . (|(c{1} = vc)| * ∃ mu_own@0 : Distr(Int) . (c{1} ? m0{1} : m1{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Bool) . (d{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (rd{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (f0{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (f1{1} ~ mu_own@0)))
 Unsolvable: EVar
+Time taken by the solver: 3.280s
 
-real	0m3.801s
-user	0m3.747s
-sys	0m0.040s
+real	0m3.395s
+user	0m3.329s
+sys	0m0.052s
 
 ======================== test-inputs/otp-binary ============================
 
@@ -26,10 +28,11 @@ sys	0m0.040s
  |-
 ∃ mu : Distr(Bool) . ((c{1} ~ mu ∧ c2{1} ~ mu))
 Unsolvable: EVar
+Time taken by the solver: 0.000s
 
-real	0m0.091s
-user	0m0.063s
-sys	0m0.028s
+real	0m0.098s
+user	0m0.077s
+sys	0m0.021s
 
 ======================== test-inputs/otp-unary ============================
 
@@ -37,10 +40,11 @@ k{1} ~ Ber(0.50) * m{1} ~ Ber(p) * |(c{1} = (k{1} ⊕ m{1}))| * [((p ≤ 1.00) �
  |-
 m{1} ~ Ber(p) * c{1} ~ Ber(0.50)
 Solved
+Time taken by the solver: 0.002s
 
-real	0m0.123s
-user	0m0.093s
-sys	0m0.030s
+real	0m0.100s
+user	0m0.071s
+sys	0m0.029s
 
 ======================== test-inputs/otp-unary-scale-out ============================
 
@@ -48,10 +52,11 @@ k1{1} ~ Ber(0.50) * m1{1} ~ Ber(p) * |(c1{1} = (k1{1} ⊕ m1{1}))| * k2{1} ~ Ber
  |-
 m1{1} ~ Ber(p) * c1{1} ~ Ber(0.50) * m2{1} ~ Ber(p) * c2{1} ~ Ber(0.50) * m3{1} ~ Ber(p) * c3{1} ~ Ber(0.50) * m4{1} ~ Ber(p) * c4{1} ~ Ber(0.50) * m5{1} ~ Ber(p) * c5{1} ~ Ber(0.50)
 Solved
+Time taken by the solver: 0.011s
 
-real	0m0.116s
-user	0m0.081s
-sys	0m0.035s
+real	0m0.120s
+user	0m0.090s
+sys	0m0.029s
 
 ======================== test-inputs/otp-unary-scale-up ============================
 
@@ -59,10 +64,11 @@ m{1} ~ U(32) * k{1} ~ U(32) * |(c{1} = ((k{1} + m{1}) % 32))|
  |-
 m{1} ~ U(32) * c{1} ~ U(32)
 Solved
+Time taken by the solver: 0.683s
 
-real	0m0.966s
-user	0m0.930s
-sys	0m0.053s
+real	0m0.784s
+user	0m0.753s
+sys	0m0.028s
 
 ======================== test-inputs/ot-unif ============================
 
@@ -70,10 +76,11 @@ m0{1} ~ mu0 * m1{1} ~ mu1 * c{1} ~ muc * d{1} ~ Ber(0.50) * r0{1} ~ U(4) * r1{1}
  |-
 (e{1} ~ Ber(0.50) * r0{1} ~ U(4) * r1{1} ~ U(4) ∧ d{1} ~ Ber(0.50) * rd{1} ~ U(4) * f1c{1} ~ U(4))
 Solved
+Time taken by the solver: 2.219s
 
-real	0m2.325s
-user	0m2.266s
-sys	0m0.051s
+real	0m2.321s
+user	0m2.275s
+sys	0m0.038s
 
 ======================== test-inputs/pir-indep ============================
 
@@ -81,10 +88,11 @@ sys	0m0.051s
  |-
 ((i0{1} ~ mu0 ∧ i1{1} ~ mu1) * (∃ mu0q : Distr(Bool) . (q00{1} ~ mu0q) ∧ ∃ mu1q : Distr(Bool) . (q01{1} ~ mu1q)) ∧ (i0{1} ~ mu0 ∧ i1{1} ~ mu1) * (∃ mu0q : Distr(Bool) . (q10{1} ~ mu0q) ∧ ∃ mu1q : Distr(Bool) . (q11{1} ~ mu1q)))
 Unsolvable: EVar
+Time taken by the solver: 0.001s
 
-real	0m0.104s
-user	0m0.077s
-sys	0m0.027s
+real	0m0.103s
+user	0m0.071s
+sys	0m0.032s
 
 ======================== test-inputs/pir-unif ============================
 
@@ -92,10 +100,11 @@ sys	0m0.027s
  |-
 (q00{1} ~ Ber(0.50) * q01{1} ~ Ber(0.50) ∧ q10{1} ~ Ber(0.50) * q11{1} ~ Ber(0.50))
 Solved
+Time taken by the solver: 0.013s
 
-real	0m0.112s
-user	0m0.089s
-sys	0m0.022s
+real	0m0.106s
+user	0m0.087s
+sys	0m0.020s
 
 ======================== test-inputs/von-neumann-extractor ============================
 
@@ -103,10 +112,11 @@ sys	0m0.022s
  |-
 ∃ mu1 : Distr(Int) . (C mu1 -> l1 . (|(len{1} = l1)| * |(l1 ≤ i{1})| * coin1{1} ~ Ber(0.50)))
 Solved
+Time taken by the solver: 0.004s
 
 real	0m0.106s
-user	0m0.079s
-sys	0m0.026s
+user	0m0.080s
+sys	0m0.027s
 
 ======================== test-inputs/von-neumann-extractor-obiwan ============================
 
@@ -114,7 +124,8 @@ sys	0m0.026s
  |-
 ∃ mu1 : Distr(Int) . (C mu1 -> l1 . (|((len{1} + 1) = l1)| * |(l1 ≤ (i{1} + 1))| * coin1{1} ~ Ber(0.50)))
 Unsolvable: NotPrecise
+Time taken by the solver: 0.000s
 
-real	0m0.098s
-user	0m0.071s
-sys	0m0.026s
+real	0m0.101s
+user	0m0.078s
+sys	0m0.022s

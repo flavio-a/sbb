@@ -8,7 +8,7 @@
   - [x] top-level ∧ on the rhs becomes two goals (rule)
   - [x] remove existential quantifiers in the premise
     - [x] move universal constraints to the premise
-  - [ ] simplify expressions (using SMT?)
+  - [x] simplify expressions
   - [ ] split *-conjuncts on (program) variables
   - [ ] remove more variables (eg. universal that are equal to something?)
   - [ ] TODO encode `eta(v) != 0` => `P(v) |- Q(v)` (currently proves for all `v` period, including null-prob ones)

@@ -73,7 +73,7 @@ type expr =
           fprintf fmt "%s(%s)" (show_distribution mu) (show_value v)]
 [@@deriving eq, show { with_path = false }]
 
-and typed_expr = { expr : expr; tau : basic_var_type }
+and typed_expr = { expr : expr; tau : basic_var_type [@equal is_same_type] }
 [@@deriving eq, show { with_path = false }]
 
 let is_id (e : typed_expr) : annotated_identifier option =
@@ -81,6 +81,9 @@ let is_id (e : typed_expr) : annotated_identifier option =
 
 let is_valb (e : typed_expr) : bool option =
   match e.expr with ValB b -> Some b | _ -> None
+
+let is_vali (e : typed_expr) : int option =
+  match e.expr with ValI n -> Some n | _ -> None
 
 let is_equality (e : typed_expr) : (typed_expr * typed_expr) option =
   match e.expr with Binop (Equal, e1, e2) -> Some (e1, e2) | _ -> None
@@ -203,53 +206,136 @@ let rec recompute_types (e : typed_expr) : typed_expr =
       { expr = TernaryOp (eg, e1, e2); tau }
   | MarginalEq _ | ProbOf _ -> e
 
+(* Evaluates a unop if the operand is known enough *)
+let eval_unop (op : expr_un_op) (e' : typed_expr) : expr =
+  let e = Unop (op, e') in
+  match op with
+  | Not -> (
+      match e'.expr with
+      | ValB b -> ValB (not b)
+      | Unop (Not, e'') -> e''.expr
+      | _ -> e)
+  | First | Second -> e
+
+(* Evaluates a binop if the operands are know enough *)
+let eval_binop (op : expr_bin_op) (e1 : typed_expr) (e2 : typed_expr) : expr =
+  let e = Binop (op, e1, e2) in
+  let option_eq ~eq v o = Option.equal eq (Some v) o in
+  let first_or_e vals =
+    List.find_map ~f:Fn.id vals |> Option.value ~default:e
+  in
+  let eval_int_op op =
+    match (is_vali e1, is_vali e2) with
+    | Some n1, Some n2 -> Some (ValI (op n1 n2))
+    | _ -> None
+  in
+  let neutral_int_op neutral =
+    if option_eq ~eq:( = ) neutral (is_vali e1) then Some e2.expr
+    else if option_eq ~eq:( = ) neutral (is_vali e2) then Some e1.expr
+    else None
+  in
+  let absorb_int_op absorb =
+    if option_eq ~eq:( = ) absorb (is_vali e1) then Some (ValI absorb)
+    else if option_eq ~eq:( = ) absorb (is_vali e2) then Some (ValI absorb)
+    else None
+  in
+  let eval_bool_op op =
+    match (is_valb e1, is_valb e2) with
+    | Some b1, Some b2 -> Some (ValB (op b1 b2))
+    | _ -> None
+  in
+  let neutral_bool_op neutral =
+    if option_eq ~eq:Bool.( = ) neutral (is_valb e1) then Some e2.expr
+    else if option_eq ~eq:Bool.( = ) neutral (is_valb e2) then Some e1.expr
+    else None
+  in
+  let absorb_bool_op absorb =
+    if option_eq ~eq:Bool.( = ) absorb (is_valb e1) then Some (ValB absorb)
+    else if option_eq ~eq:Bool.( = ) absorb (is_valb e2) then Some (ValB absorb)
+    else None
+  in
+  let eval_xor () =
+    match (is_valb e1, is_valb e2) with
+    | Some b1, Some b2 -> ValB (Bool.( <> ) b1 b2)
+    | Some b1, _ -> if b1 then Unop (Not, e2) else e2.expr
+    | _, Some b2 -> if b2 then Unop (Not, e1) else e1.expr
+    | None, None -> e
+  in
+  let eval_int_comp_op op_f =
+    match (is_vali e1, is_vali e2) with
+    | Some n1, Some n2 -> ValB (op_f n1 n2)
+    | _ -> e
+  in
+  let eval_equal op_f =
+    if equal_typed_expr e1 e2 then ValB (op_f true)
+    else
+      match (e1.expr, e2.expr) with
+      | ValB b1, ValB b2 -> ValB (op_f (Bool.equal b1 b2))
+      | ValI n1, ValI n2 -> ValB (op_f (Int.equal n1 n2))
+      | ValR x1, ValR x2 -> ValB (op_f (Float.equal x1 x2))
+      | _ -> e
+  in
+  match op with
+  | Plus -> first_or_e [ eval_int_op ( + ); neutral_int_op 0 ]
+  | Minus ->
+      first_or_e
+        [
+          (if option_eq ~eq:( = ) 0 (is_vali e2) then Some e1.expr else None);
+          eval_int_op ( - );
+        ]
+  | Times -> first_or_e [ eval_int_op ( * ); absorb_int_op 0; neutral_int_op 1 ]
+  | Mod -> first_or_e [ eval_int_op Int.rem ]
+  | And ->
+      first_or_e
+        [ eval_bool_op ( && ); neutral_bool_op true; absorb_bool_op false ]
+  | Or ->
+      first_or_e
+        [ eval_bool_op ( || ); neutral_bool_op false; absorb_bool_op true ]
+  | Xor -> eval_xor ()
+  | Equal -> eval_equal Fn.id
+  | NotEqual -> eval_equal not
+  | LessOrEqual -> eval_int_comp_op ( <= )
+  | LessThan -> eval_int_comp_op ( < )
+  | GreaterOrEqual -> eval_int_comp_op ( >= )
+  | GreaterThan -> eval_int_comp_op ( > )
+  | Comma -> e
+
 (** Simplify expressions in various ways.
 
     - Equality normalization. See [normalize_equalities].
     - Equality evaluation. Replace an equality with true if the terms are equal
       in OCaml.
-    - Boolean computation. Evaluates boolean operations if their operands are
-      know.
-    - [b ? e : e] becomes [e]
-    - [0 + x] = [x + 0] = [x] *)
-let rec simplify_expr (e : typed_expr) : typed_expr =
-  let wrap_in_tau e' = { expr = e'; tau = e.tau } in
-  (match e.expr with
+    - Boolean and arithmetic computation. Evaluates boolean and arithemtic
+      operations if their operands are know enough. This includes stuff as
+      identity or absorbing elements.
+    - [b ? e : e] becomes [e] *)
+let simplify_expr (e : typed_expr) : typed_expr =
+  let rec go e =
+    let wrap_in_tau e1 = { expr = e1; tau = e.tau } in
+    match e.expr with
     | Id _ | ValI _ | ValB _ | ValR _ -> e
     | Unop (Not, { expr = ValB b; tau = TBoolean }) ->
         ValB (not b) |> wrap_in_tau
-    | Unop (op, e1) -> Unop (op, simplify_expr e1) |> wrap_in_tau
+    | Unop (op, e1) ->
+        let e1 = go e1 in
+        eval_unop op e1 |> wrap_in_tau
     | Binop (op, e1, e2) ->
-        let e1 = simplify_expr e1 in
-        let e2 = simplify_expr e2 in
-        (match op with
-          | Equal ->
-              if equal_typed_expr e1 e2 then ValB true else Binop (Equal, e1, e2)
-          | Plus ->
-              let zero_expr = typed_expr_of_value (IntegerV 0) in
-              if equal_typed_expr zero_expr e1 then e2.expr
-              else if equal_typed_expr zero_expr e2 then e1.expr
-              else Binop (op, e1, e2)
-          | Xor -> (
-              match (e1, e2) with
-              | ( { expr = ValB b1; tau = TBoolean },
-                  { expr = ValB b2; tau = TBoolean } ) ->
-                  ValB (Bool.( <> ) b1 b2)
-              | _, _ -> Binop (op, e1, e2))
-          | _ -> Binop (op, e1, e2))
-        |> wrap_in_tau
+        let e1 = go e1 in
+        let e2 = go e2 in
+        eval_binop op e1 e2 |> wrap_in_tau
     | TernaryOp (eg, e1, e2) -> (
-        let eg = simplify_expr eg in
-        let e1 = simplify_expr e1 in
-        let e2 = simplify_expr e2 in
+        let eg = go eg in
+        let e1 = go e1 in
+        let e2 = go e2 in
         match is_valb eg with
         | None ->
             if equal_typed_expr e1 e2 then e1
             else TernaryOp (eg, e1, e2) |> wrap_in_tau
         | Some false -> e2
         | Some true -> e1)
-    | MarginalEq (_, _, _) | ProbOf (_, _) -> e)
-  |> normalize_equalities
+    | MarginalEq (_, _, _) | ProbOf (_, _) -> e
+  in
+  go e |> normalize_equalities
 
 (** The set of variables in an expression. *)
 let rec fv_expr (a : typed_expr) : var_set =

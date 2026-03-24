@@ -131,7 +131,7 @@ let%expect_test _ =
               [
                 sure_eq (Id "q00") (Id "v0");
                 sure_xor "q10" "v0" "i0";
-                sure_eq (Id "a00") (Binop (Or, Id "v0", Id "d0"));
+                sure_eq (Id "a00") (Binop (And, Id "v0", Id "d0"));
               ] );
         Conditioning
           ( flip,
@@ -140,7 +140,7 @@ let%expect_test _ =
               [
                 sure_eq (Id "q01") (Id "v1");
                 sure_xor "q11" "v1" "i1";
-                sure_eq (Id "a01") (Binop (Or, Id "v1", Id "d1"));
+                sure_eq (Id "a01") (Binop (And, Id "v1", Id "d1"));
               ] );
       ]
   in
