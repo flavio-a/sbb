@@ -23,11 +23,12 @@
 - solver
   - [x] something
   - [x] bugfix for *-conjuncts (idk exactly the problem but there is some)
-  - [ ] less eager existential lifting
+  - [x] less eager existential lifting
     - this allows more conditionals to be instantiated
     - but if I don't lift existentials around conditionings the frame is not precise
-  - [ ] conditional instantiation but carry existential unifications across cases
-    - [ ] make sure the unification doesn't depend on the condition variable
+  - [x] conditional instantiation but carry existential unifications across cases
+    - [x] make sure the unification doesn't depend on the condition variable
+      - the unification can't contain the condition variable because it's been erased
   - [ ] eager conditioning to solve `?` guards?
     - this is probably equivalent to adding (separate) ownership of the conditioned variable, which is very strong
   - [ ] incorporate frame inference
@@ -39,13 +40,15 @@
   - [x] search for irrelevant *-disjuncts in P
 
 # TODO list
-- [ ] existential through conditioning: allow to instantiate a conditioning through an existential, but enforce the same unification across all instantiations
+- [x] existential through conditioning: allow to instantiate a conditioning through an existential, but enforce the same unification across all instantiations
 - [ ] better existential matching through marginals constraints
 
 - [ ] refactor of `make_step_q`
   - [x] `make_step_q` should scan through the *-conjuncts until it finds one `make_step_q_inner` can work on
   - [ ] always assume `q` is a Star conjunct, possibly of a single assertion
   - [ ] merge `make_step_q_inner` and `make_step_q`
+
+- [ ] use unique global counter to make sure fresh names are fresh even comparing to stuff that existed previously/will exist in the future
 
 - [ ] conditioning syntax (allow `P` to depend on `v`)
 - [x] `precise_assertions.make_precise_assertion`: TODO rename bound variables on conds to avoid captures
@@ -63,7 +66,9 @@
 
 # Test inputs
 - [x] [conditional-indep](test-inputs/conditional-indep): conditionals instantiation
-- [ ] [ot-indep](test-inputs/ot-indep): matching existential otp (also scaled up). This is very hard
+- [x] [ot-indep](test-inputs/ot-indep): invalid
+- [x] [ot-indep-inspired](test-inputs/ot-indep-inspired): match otp + instantiation through existentials
+- [ ] [ot-indep-fixed](test-inputs/ot-indep-fixed): match otp + complex distribution unification
 - [ ] [otp-binary](test-inputs/otp-binary): complex distribution unification (marginals, reordering, delayed existentials)
 - [x] [otp-unary](test-inputs/otp-unary): basic
 - [x] [otp-unary-scale-out](test-inputs/otp-unary-scale-out): basic (performance: conditionals instantiation)

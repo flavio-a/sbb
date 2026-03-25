@@ -1,7 +1,6 @@
 (** Description of the internal representation of the solver's state *)
 
 open Ir.Types
-open Ir.Program_states
 open Ir.Expr
 open Ir.Distribution
 open Ir.Assertions
@@ -44,10 +43,3 @@ type failure_reason =
   | InstantiationNotPossible
   | Debug of Error.t
 [@@deriving eq, show { with_path = false }]
-
-(** A description of how to unify an existential variable *)
-type unifier =
-  | UEDistr of annotated_identifier * distribution
-  | UEBasicV of annotated_identifier * value
-  | UEBasicI of annotated_identifier * annotated_identifier
-[@@deriving eq]

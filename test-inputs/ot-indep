@@ -1,4 +1,4 @@
-// oblivious transfer   independency
+// oblivious transfer   independency   wrong version this is actually not satisfiable
 m0 : Int
 m1 : Int
 c : Bool
@@ -21,6 +21,7 @@ unifn := U(32)
 %
 
 %
+// here in the post the rd is not independent to f0 or f1 depending on c
 
   (m0{1} ~ mu0) * (m1{1} ~ mu1) * (c{1} ~ muc) * (d{1} ~ flip)
 * (r0{1} ~ unifn) * (r1{1} ~ unifn)

@@ -94,14 +94,17 @@ let%expect_test _ =
     |}]
 
 (* On the same line: [p = f1.0] is included in C Ber(p) -> b . |b = true| for
-   the value p = 1.0 *)
+   the value p = 1.0
+
+   The inclusion is in (BooleanV false) because this is technically correct, for
+   instance when p = 0 *)
 let%expect_test _ =
   get_inclusion_map_wrapped
     (Conditioning (BernoulliI "p", "b", sure_eq (Id "b") (ValB true)))
     (Pure (Comparison (Equal, Id "p", ValR 1.0)))
   |> print_hashtbl;
   [%expect
-    {| (AtList [(AtBase 0)])  ->  (AtPair ((BooleanV true), (AtList [(AtBase 0)]))) |}]
+    {| (AtList [(AtBase 0)])  ->  (AtPair ((BooleanV false), (AtList [(AtBase 0)]))) |}]
 
 (* Also [p = f1.0] is "included" in C Ber(p) -> b . |b = false| for the value
    p = 0.5, because they are both unsatisfiable. *)

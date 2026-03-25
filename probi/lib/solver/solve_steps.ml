@@ -6,6 +6,7 @@ open Ir.Expr
 open Ir.Assertions
 open Ir.Freevars
 open Ir.Transformations
+open Unifiers
 open State_t
 open Properties
 open Match_distributions
@@ -83,7 +84,8 @@ let make_step_q_inner (ctx : Z3.context) (_vars : variables_environment)
           (* Not found: goes on *)
           return (SIContinue (false, params))
       | Some (_p_match, _ps', unifiers) ->
-          (* Found: unifies. *)
+          (* Found: store unifiers in state and unifies. *)
+          let%bind () = modify_unifiers (fun us -> unifiers @ us) in
           (* applies the unifiers to Q and gamma *)
           let q'' = apply_unifiers unifiers q' in
           let qs' = List.map qs ~f:(apply_unifiers unifiers) in
@@ -117,6 +119,8 @@ let make_step_q_inner (ctx : Z3.context) (_vars : variables_environment)
           (* Not found: goes on *)
           return (SIContinue (false, params))
       | Some (_p_match, _ps', unifiers) ->
+          (* Found: store unifiers in state and unifies. *)
+          let%bind () = modify_unifiers (fun us -> unifiers @ us) in
           (* applies the unifiers to Q and gamma *)
           let q'' = apply_unifiers unifiers q' in
           let qs' = List.map qs ~f:(apply_unifiers unifiers) in
@@ -176,8 +180,10 @@ let make_step_q (ctx : Z3.context) (vars : variables_environment) (state : goal)
   | Dist (e, mu) -> (
       (* Tries to find a matching distribution: if found, the goal is solved *)
       match find_matching_distr ctx lambda gamma p e mu with
-      (* If found, the goal is solved *)
-      | Some (_, _, _) -> solved
+      | Some (_, _, unifiers) ->
+          (* If found, the goal is solved, but store unifiers in the state *)
+          let%bind () = modify_unifiers (fun us -> unifiers @ us) in
+          solved
       | None -> fail QNotStep)
   | Relational _ -> fail RelationalNotImplemented
   | And _ ->
@@ -195,6 +201,8 @@ let make_step_q (ctx : Z3.context) (vars : variables_environment) (state : goal)
             find_matching_distr ctx lambda gamma p e eta)
       with
       | Some (p_match, ps', unifiers) ->
+          (* Found: store unifiers in state and unifies. *)
+          let%bind () = modify_unifiers (fun us -> unifiers @ us) in
           (* applies the unifiers to Q and gamma *)
           let q' = apply_unifiers unifiers q in
           let gamma' = List.map gamma ~f:(apply_unifiers_expr unifiers) in
@@ -225,3 +233,130 @@ let make_step_q (ctx : Z3.context) (vars : variables_environment) (state : goal)
       (* Fallback to SMT *)
       | None -> fail QNotStep)
   | Star qs -> make_all_steps_q_inner ctx vars { lambda; gamma; p; qs; idx = 0 }
+
+(* ========================================================================== *)
+
+(* Split the list on the first element that satisfies the predicate. That element is the head of the second list *)
+let split_first ~(p : 'a -> bool) (xs : 'a list) : 'a list * 'a list =
+  let pre, post =
+    List.map xs ~f:(fun x -> (x, p x))
+    |> List.split_while ~f:(fun (_, px) -> not px)
+  in
+  (List.map ~f:fst pre, List.map ~f:fst post)
+
+(** Instantiate a conditioning variable in Λ, transforming the goal in a list of
+    goals, then solve them all using the provided strategy.
+
+    To make this sound in the presence of existential variables, every
+    unification of existential variables that appeared above x is forced to all
+    subsequent goals in the instantiation. If all goals solve with the same
+    unifications for evars, then the unifications can be lifted above the
+    instantiation and everything is sound. *)
+let instantiate_conditioning_var ~(strategy : goal -> unit step_stmonad)
+    (x : identifier) (mu : distribution) (state : goal) : unit step_stmonad =
+  (* Splits lambda on conditioned variable x *)
+  let above_x, below_x =
+    split_first state.lambda ~p:(fun qi ->
+        match qi with
+        | QIConditioning (y, _) -> equal_identifier x y
+        | _ -> false)
+  in
+  (* Removes x from lambda (if there is no x, fails) *)
+  let%bind below_x =
+    List.tl below_x |> of_option ~error:InstantiationNotPossible
+  in
+  (* Get the domain of x (if it can't, fails) *)
+  let%bind x_domain =
+    support_of_finite_distribution mu
+    |> of_or_error
+    |> map_unsolvable ~f:(Fn.const InstantiationNotPossible)
+  in
+  (* annotated_identifier for x *)
+  let x_annotated : annotated_identifier =
+    {
+      id = x;
+      idx = None;
+      tau =
+        {
+          var_type = TBasic (output_type_of_distribution mu);
+          qualifier = VarConditioning;
+        };
+    }
+  in
+  (* Gets the initial info (the initial unifiers) *)
+  let%bind info0 = get in
+  (* Hide other unifiers (they are not relevant for current instantiation) *)
+  let%bind () = put_unifiers [] in
+  (* Goes through the goals 1 by 1, keeping a list of "active" unifiers. Active
+     unifiers are the unifiers that were found during this conditioning.
+     Initially there is no active unifier. Before solving a goal, the active
+     unifiers are applied. Every time the resolution of a goal produces some
+     new unifiers, they are added to the list of active unifiers. In the end,
+     restore the list of initial unifiers info0 together with all the active
+     unifiers (by definition, they are the unifiers that were found during the
+     resolution of the goal through instantiation). *)
+  let replace_goal unifiers v : goal =
+    let lambda = above_x @ below_x in
+    let p =
+      replace_var x_annotated v state.p
+      |> Or_error.ok_exn |> apply_unifiers unifiers
+    in
+    let q =
+      replace_var x_annotated v state.q
+      |> Or_error.ok_exn |> apply_unifiers unifiers
+    in
+    let gamma =
+      (* Adds the constraint that mu(v) != 0 *)
+      {
+        expr =
+          Binop
+            ( NotEqual,
+              { expr = ValR 0.; tau = TReal },
+              { expr = ProbOf (mu, v); tau = TReal } );
+        tau = TBoolean;
+      }
+      :: List.map state.gamma ~f:(fun e ->
+          replace_var_expr x_annotated v e
+          |> Or_error.ok_exn
+          |> apply_unifiers_expr unifiers)
+    in
+    { lambda; gamma; p; q }
+  in
+  (* Goals are obtained by replacing x with a value from the domain *)
+  let%bind active_unifiers =
+    fold_step_output (all_support x_domain) ~init:[]
+      ~f:(fun active_unifiers v ->
+        let state' = replace_goal active_unifiers v in
+        let%bind () = strategy state' in
+        (* Checks for any new unifier to add to active unifiers *)
+        let%bind new_unifiers = get in
+        (* Only keep unifiers for variables above x, variables below x can be
+           unified differently in different cases *)
+        let new_active_u =
+          List.filter new_unifiers.unifiers ~f:(fun u ->
+              let u_id = evar_of_unifier u in
+              List.find above_x ~f:(fun qi ->
+                  equal_identifier u_id (to_identifier qi))
+              |> Option.is_some)
+        in
+        return (new_active_u @ active_unifiers))
+  in
+  let new_info = { unifiers = info0.unifiers @ active_unifiers } in
+  put new_info
+
+(** Instantiate the first conditioning on a domain of a given max size. *)
+let instantiate_conditioning_max_size ~(strategy : goal -> unit step_stmonad)
+    (state : goal) : unit step_stmonad =
+  let size = (Local_config.get ()).instantiation_max_size in
+  let%bind x, mu =
+    List.find_map state.lambda ~f:(fun qi ->
+        match qi with
+        | QIConditioning (x, mu) ->
+            support_of_finite_distribution mu
+            |> Result.ok
+            |> Option.bind ~f:(fun supp ->
+                if size_support supp <= size then Some (x, mu) else None)
+        | _ -> None)
+    |> of_option ~error:InstantiationNotPossible
+  in
+  instantiate_conditioning_var ~strategy x mu state

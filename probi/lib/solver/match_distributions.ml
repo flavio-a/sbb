@@ -6,6 +6,7 @@ open Ir.Expr
 open Ir.Assertions
 open Ir.Transformations
 open Smtencoding.Invert_functions
+open Unifiers
 open State_t
 open Base
 open Base.Option.Let_syntax
@@ -80,25 +81,6 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
             | BernoulliF _ | BernoulliI _ | IndepProd _ | Uniform _ -> None)
     in
     go mu1 mu2
-
-let apply_unifier (q : assertion) (unifier : unifier) : assertion =
-  match unifier with
-  | UEDistr (x, mu) -> replace_distr x mu q |> Or_error.ok_exn
-  | UEBasicV (x, v) -> replace_var x v q |> Or_error.ok_exn
-  | UEBasicI (x, y) -> rename_variable x.id y q
-
-let apply_unifiers (unifiers : unifier list) (q : assertion) : assertion =
-  List.fold unifiers ~init:q ~f:apply_unifier
-
-let apply_unifier_expr (e : typed_expr) (unifier : unifier) : typed_expr =
-  match unifier with
-  | UEDistr (x, mu) -> replace_distr_expr x mu e |> Or_error.ok_exn
-  | UEBasicV (x, v) -> replace_var_expr x v e |> Or_error.ok_exn
-  | UEBasicI (x, y) -> rename_var_expr x.id y e
-
-let apply_unifiers_expr (unifiers : unifier list) (e : typed_expr) : typed_expr
-    =
-  List.fold unifiers ~init:e ~f:apply_unifier_expr
 
 (* ========================================================================== *)
 (* find_match_distr, parametric on the matching of expressions *)

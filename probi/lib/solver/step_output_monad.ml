@@ -1,5 +1,6 @@
 (** Output of a step, and its monad *)
 
+open Unifiers
 open State_t
 open Base
 
@@ -77,9 +78,8 @@ let all_solved (outputs : unit step_stmonad list) (info : step_info) :
 
 (** Short-circuiting version of fold. If something is unsolvable stops. If
     something is solved, ignores it and goes on *)
-let fold_step_output ~(init : 'acc)
-    ~(f : 'acc -> 'a -> step_info -> 'acc step_output) (xs : 'a list)
-    (info : step_info) : 'acc step_output =
+let fold_step_output ~(init : 'acc) ~(f : 'acc -> 'a -> 'acc step_stmonad)
+    (xs : 'a list) (info : step_info) : 'acc step_output =
   List.fold_until xs ~init:(init, info)
     ~f:(fun (acc, info) x ->
       let res = f acc x info in
@@ -95,3 +95,9 @@ let get (info : step_info) : step_info step_output = return info info
 (** State monad put *)
 let put (new_info : step_info) (_old_info : step_info) : unit step_output =
   return () new_info
+
+let put_unifiers (unifiers : unifier list) : unit step_stmonad =
+  put { unifiers }
+
+let modify_unifiers (f : unifier list -> unifier list) : unit step_stmonad =
+  bind get ~f:(fun { unifiers } -> put { unifiers = f unifiers })
