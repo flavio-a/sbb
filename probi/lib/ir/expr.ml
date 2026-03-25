@@ -412,27 +412,32 @@ let rename_var_expr (oldx : identifier) (newx : annotated_identifier)
 
 let replace_var_expr (x : annotated_identifier) (v : value) (a : typed_expr) :
     typed_expr Or_error.t =
+  (* Makes an expression of value v and checks it has the same type as x *)
+  let v_expr = typed_expr_of_value v in
+  let%bind () =
+    match x.tau with
+    | { var_type = TDistribution _; _ } ->
+        Or_error.error_string "Can't replace a distribution variable"
+    | { var_type = TBasic tau_x; qualifier = _ } -> (
+        match (tau_x, v) with
+        | TIntegerBounded max, IntegerV n ->
+            if Int.between ~low:0 ~high:(max - 1) n then return ()
+            else
+              Or_error.errorf
+                "Error in replacement: %d is out of bounds for type %s" n
+                (show_basic_var_type tau_x)
+        | _ ->
+            Result.ok_if_true
+              (is_same_type tau_x v_expr.tau)
+              ~error:
+                (Error.createf "Type mismatch in replacement: %s -> %s"
+                   (show_basic_var_type tau_x)
+                   (show_value v)))
+  in
   let rec go (a : typed_expr) =
     let warp_a_type expr = { expr; tau = a.tau } in
     match a.expr with
-    | Id y ->
-        if equal_annotated_identifier x y then
-          match y.tau with
-          | { var_type = TDistribution _; _ } ->
-              Or_error.error_string "Can't replace a distribution variable"
-          | { var_type = TBasic tau_y; qualifier = _ } -> (
-              match (tau_y, v) with
-              | TBoolean, BooleanV _ | TInteger, IntegerV _ | TReal, RealV _ ->
-                  return (typed_expr_of_value v)
-              | TIntegerBounded max, IntegerV n ->
-                  if Int.between ~low:0 ~high:(max - 1) n then
-                    return (typed_expr_of_value v)
-                  else
-                    Or_error.errorf
-                      "Error in replacement: %d is out of bounds for type %s" n
-                      (show_basic_var_type tau_y)
-              | _ -> Or_error.error_string "Type mismatch in replacement")
-        else return a
+    | Id y -> if equal_annotated_identifier x y then return v_expr else return a
     | ValI _ | ValB _ | ValR _ -> return a
     | Unop (op, a1) ->
         let%map a1' = go a1 in

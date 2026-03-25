@@ -9,8 +9,8 @@ open Ir.Transformations
 open State_t
 open Properties
 open Match_distributions
-open Solve_step_monad
-open Solve_step_monad.S.Let_syntax
+open Step_output_monad
+open Step_output_monad.S.Let_syntax
 open Base
 
 let c_unit_r (e : typed_expr) (mu : distribution) (v : identifier) :
@@ -58,7 +58,7 @@ type step_inner_output =
 
 (** Makes a step on the selected element of a *-conjunct. *)
 let make_step_q_inner (ctx : Z3.context) (_vars : variables_environment)
-    (params : step_inner_param) : step_inner_output step_output =
+    (params : step_inner_param) : step_inner_output step_stmonad =
   let { lambda; gamma; p; qs; idx } = params in
   let q' = List.nth_exn qs idx in
   let rest_precise = List.for_alli qs ~f:(fun i q -> i = idx || is_precise q) in
@@ -146,10 +146,10 @@ let make_step_q_inner (ctx : Z3.context) (_vars : variables_environment)
 (** Output is either a new goal (some progress was made), None (goal solved), or
     a reason for the failure of the goal resolution. *)
 let make_all_steps_q_inner (ctx : Z3.context) (vars : variables_environment)
-    (params : step_inner_param) : goal step_output =
+    (params : step_inner_param) : goal step_stmonad =
   let n = List.length params.qs in
   let rec go (progress : bool) (params : step_inner_param) :
-      (bool * goal) step_output =
+      (bool * goal) step_stmonad =
     match%bind make_step_q_inner ctx vars params with
     | SIStop state -> return (true, state)
     | SIContinue (made_progress, { lambda; gamma; p; qs; idx }) ->
@@ -166,7 +166,7 @@ let make_all_steps_q_inner (ctx : Z3.context) (vars : variables_environment)
     Output is either a new goal (some progress was made), None (goal solved), or
     a reason for the failure of the goal resolution. *)
 let make_step_q (ctx : Z3.context) (vars : variables_environment) (state : goal)
-    : goal step_output =
+    : goal step_stmonad =
   let lambda = state.lambda in
   let gamma = state.gamma in
   let p = simplify_and_star state.p in
@@ -177,7 +177,7 @@ let make_step_q (ctx : Z3.context) (vars : variables_environment) (state : goal)
       (* Tries to find a matching distribution: if found, the goal is solved *)
       match find_matching_distr ctx lambda gamma p e mu with
       (* If found, the goal is solved *)
-      | Some (_, _, _) -> Solved
+      | Some (_, _, _) -> solved
       | None -> fail QNotStep)
   | Relational _ -> fail RelationalNotImplemented
   | And _ ->
@@ -225,84 +225,3 @@ let make_step_q (ctx : Z3.context) (vars : variables_environment) (state : goal)
       (* Fallback to SMT *)
       | None -> fail QNotStep)
   | Star qs -> make_all_steps_q_inner ctx vars { lambda; gamma; p; qs; idx = 0 }
-
-(* Filters out the first element that satisfies predicate [remove], or fails if
-   some element before satisfies the [bad] predicate *)
-let filter_first_or_fail ~(remove : 'a -> bool) ~(bad : 'a -> bool) :
-    'a list -> ('a list * 'a option) option =
-  let rec go (xs : 'a list) : ('a list * 'a option) option =
-    match xs with
-    | [] -> Some ([], None)
-    | x :: xs ->
-        if remove x then Some (xs, Some x)
-        else if bad x then None
-        else go xs |> Option.bind ~f:(fun (xs', x') -> Some (x :: xs', x'))
-  in
-  go
-
-(** Instantiate a conditioning variable in Λ, transforming the goal in a list of
-    goals. *)
-let instantiate_conditioning_var (x : identifier) (mu : distribution)
-    (state : goal) : goal list step_output =
-  (* Removes x from lambda and checks that there are no existentials above x. *)
-  let%bind new_lambda, _ =
-    filter_first_or_fail state.lambda
-      ~remove:(fun qi ->
-        match qi with
-        | QIConditioning (y, _) -> equal_identifier x y
-        | _ -> false)
-      ~bad:(fun qi -> match qi with QIExistential (_, _) -> true | _ -> false)
-    |> of_option ~error:InstantiationNotPossible
-  in
-  let%bind x_domain =
-    support_of_finite_distribution mu
-    |> of_or_error
-    |> map_unsolvable ~f:(Fn.const InstantiationNotPossible)
-  in
-  let x_annotated : annotated_identifier =
-    {
-      id = x;
-      idx = None;
-      tau =
-        {
-          var_type = TBasic (output_type_of_distribution mu);
-          qualifier = VarConditioning;
-        };
-    }
-  in
-  let replace_goal v : goal =
-    {
-      lambda = new_lambda;
-      gamma =
-        (* Adds the constraint that mu(v) != 0 *)
-        {
-          expr =
-            Binop
-              ( NotEqual,
-                { expr = ValR 0.; tau = TReal },
-                { expr = ProbOf (mu, v); tau = TReal } );
-          tau = TBoolean;
-        }
-        :: List.map state.gamma ~f:(fun e ->
-            replace_var_expr x_annotated v e |> Or_error.ok_exn);
-      p = replace_var x_annotated v state.p |> Or_error.ok_exn;
-      q = replace_var x_annotated v state.q |> Or_error.ok_exn;
-    }
-  in
-  List.map (all_support x_domain) ~f:replace_goal |> return
-
-(** Instantiate the first conditioning on a domain of a given max size. *)
-let instantiate_conditioning_max_size (state : goal) : goal list step_output =
-  let size = (Local_config.get ()).instantiation_max_size in
-  let%bind x, mu =
-    List.find_map state.lambda ~f:(fun qi ->
-        match qi with
-        | QIConditioning (x, mu) ->
-            support_of_finite_distribution mu
-            |> Result.ok
-            |> Option.bind ~f:(fun supp ->
-                if size_support supp <= size then Some (x, mu) else None)
-        | _ -> None)
-    |> of_option ~error:InstantiationNotPossible
-  in
-  instantiate_conditioning_var x mu state

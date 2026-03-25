@@ -1,5 +1,6 @@
 open Solver
 open Solver.State_t
+open Solver.Step_output_monad
 open Cmdliner
 open Mtime
 open Base

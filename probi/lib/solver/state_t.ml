@@ -1,6 +1,7 @@
 (** Description of the internal representation of the solver's state *)
 
 open Ir.Types
+open Ir.Program_states
 open Ir.Expr
 open Ir.Distribution
 open Ir.Assertions
@@ -44,10 +45,9 @@ type failure_reason =
   | Debug of Error.t
 [@@deriving eq, show { with_path = false }]
 
-type 'a step_output = Unsolvable of failure_reason | Solved | Progress of 'a
-[@@deriving eq, show { with_path = false }]
-
-let show_unit_step_output (o : unit step_output) : string =
-  match o with
-  | Solved | Progress () -> "Solved"
-  | Unsolvable reason -> "Unsolvable: " ^ show_failure_reason reason
+(** A description of how to unify an existential variable *)
+type unifier =
+  | UEDistr of annotated_identifier * distribution
+  | UEBasicV of annotated_identifier * value
+  | UEBasicI of annotated_identifier * annotated_identifier
+[@@deriving eq]

@@ -22,11 +22,6 @@ let rec get_distr_evars (mu : distribution) : annotated_identifier list =
       if is_existential_variable id.tau then [ id ] else []
   | IndepProd (mu1, mu2) -> get_distr_evars mu1 @ get_distr_evars mu2
 
-type unifier =
-  | UEDistr of annotated_identifier * distribution
-  | UEBasicV of annotated_identifier * value
-  | UEBasicI of annotated_identifier * annotated_identifier
-
 (** Unify two distributions, under the assumption that mu1 has no evars.
 
     Return a list of unifiers. A unifier is a substitution for an evar.

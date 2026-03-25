@@ -10,15 +10,15 @@ open Precise_assertions.Prob_space
 open Precise_assertions.Pspace_ordering
 open Precise_assertions.Search_frame
 open State_t
-open Solve_step_monad
-open Solve_step_monad.S.Let_syntax
+open Step_output_monad
+open Step_output_monad.S.Let_syntax
 open Properties
 open Base
 
 (** Converts a goal into a pair of assertions and a variables_environment. *)
 let assertion_of_goal (vars : variables_environment)
     ({ lambda; gamma; p; q } : goal) :
-    (variables_environment * assertion * assertion) step_output =
+    (variables_environment * assertion * assertion) step_stmonad =
   let make_id x var_type = (x, { var_type; qualifier = VarUniversal }) in
   let%bind vars, constrs =
     fold_step_output lambda ~init:(vars, []) ~f:(fun (vars, constrs) qid ->
@@ -67,7 +67,7 @@ let solve_goal_frame_inference (ctx : Z3.context) (solver : Z3.Solver.solver)
     [frame_inference] decides whether to try frame inference to speed-up the
     solver. *)
 let solve_goal_precise (ctx : Z3.context) (solver : Z3.Solver.solver)
-    (vars : variables_environment) (state : goal) : unit step_output =
+    (vars : variables_environment) (state : goal) : unit step_stmonad =
   let%bind () = progress_if_true (is_precise state.p) ~error:NotPrecise in
   let%bind () = progress_if_true (is_precise state.q) ~error:NotPrecise in
   let%bind vars', p, q = assertion_of_goal vars state in
@@ -85,4 +85,4 @@ let solve_goal_precise (ctx : Z3.context) (solver : Z3.Solver.solver)
     match solve_entailment_precise ctx solver vars' p_prec q_prec with
     | Z3.Solver.UNSATISFIABLE -> fail SMTNotValid
     | Z3.Solver.UNKNOWN -> fail SMTFailure
-    | Z3.Solver.SATISFIABLE -> Solved
+    | Z3.Solver.SATISFIABLE -> solved
