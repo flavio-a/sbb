@@ -136,7 +136,7 @@ let is_invertible (ctx : Z3.context) (e : typed_expr)
   let solver_params = Z3.Params.mk_params ctx in
   Z3.Params.add_int solver_params
     (Z3.Symbol.mk_string ctx "timeout")
-    (Config.get ()).invert_functions_timeout;
+    (Local_config.get ()).invert_functions_timeout;
   Z3.Solver.set_parameters solver solver_params;
   let f_inv, is_inv = mk_f_inv ctx e y_vec x in
   Z3.Solver.add solver [ is_inv ];

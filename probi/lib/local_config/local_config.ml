@@ -1,8 +1,8 @@
 (** Global solver configuration.
 
     Defaults are hardcoded in [defaults]. After CLI parsing, call
-    [Config.init cfg] once in [main.ml] to set the global. Everywhere else, just
-    read [Config.get ()].
+    [Local_config.init cfg] once in [main.ml] to set the global. Everywhere
+    else, just read [Local_config.get ()].
 
     Generated with Claude Sonnet 4.6 *)
 

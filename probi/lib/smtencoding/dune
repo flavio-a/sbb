@@ -1,3 +1,3 @@
 (library
  (name smtencoding)
- (libraries base z3 config ir))
+ (libraries base z3 local_config ir))

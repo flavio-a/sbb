@@ -39,6 +39,9 @@
   - [x] search for irrelevant *-disjuncts in P
 
 # TODO list
+- [ ] existential through conditioning: allow to instantiate a conditioning through an existential, but enforce the same unification across all instantiations
+- [ ] better existential matching through marginals constraints
+
 - [ ] refactor of `make_step_q`
   - [x] `make_step_q` should scan through the *-conjuncts until it finds one `make_step_q_inner` can work on
   - [ ] always assume `q` is a Star conjunct, possibly of a single assertion
@@ -48,10 +51,10 @@
 - [x] `precise_assertions.make_precise_assertion`: TODO rename bound variables on conds to avoid captures
 - [ ] split pair equalities (?)
 
-- [ ] extend types: bounded integers
+- [x] extend types: bounded integers
   - [x] support in ast and parser
-  - [ ] support in SMT and make leaf prob_space (is there anything to do?)
-  - [ ] typecheck of expr in assertions (after support in ast)
+  - [x] support in SMT and make leaf prob_space (is there anything to do?)
+  - [x] typecheck of expr in assertions (after support in ast)
 
 - [ ] complex distributions
   - [ ] more primitive distributions

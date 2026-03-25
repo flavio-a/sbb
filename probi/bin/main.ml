@@ -27,7 +27,9 @@ let run filename =
   let goal = { lambda = []; gamma = []; p = p'; q = parsed_file.q } in
   let ctx =
     Z3.mk_context
-      [ ("timeout", Int.to_string (Config.get ()).precise_solver_timeout) ]
+      [
+        ("timeout", Int.to_string (Local_config.get ()).precise_solver_timeout);
+      ]
   in
   let solver = Z3.Solver.mk_simple_solver ctx in
   let result, duration =
@@ -35,7 +37,7 @@ let run filename =
       goal
   in
   show_unit_step_output result |> Stdlib.print_endline;
-  if (Config.get ()).time_solver then
+  if (Local_config.get ()).time_solver then
     Printf.sprintf "Time taken by the solver: %ss" (print_duration duration)
     |> Stdlib.print_endline
 
@@ -43,8 +45,8 @@ let cmd =
   Cmd.v (Cmd.info "mysolver")
     Term.(
       const (fun (filename, cfg) ->
-          Config.init cfg;
+          Local_config.init cfg;
           run filename)
-      $ Config.term)
+      $ Local_config.term)
 
 let () = Stdlib.exit (Cmd.eval cmd)

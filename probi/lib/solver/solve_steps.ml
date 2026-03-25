@@ -293,7 +293,7 @@ let instantiate_conditioning_var (x : identifier) (mu : distribution)
 
 (** Instantiate the first conditioning on a domain of a given max size. *)
 let instantiate_conditioning_max_size (state : goal) : goal list step_output =
-  let size = (Config.get ()).instantiation_max_size in
+  let size = (Local_config.get ()).instantiation_max_size in
   let%bind x, mu =
     List.find_map state.lambda ~f:(fun qi ->
         match qi with

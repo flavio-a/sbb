@@ -75,7 +75,7 @@ let solve_goal_precise (ctx : Z3.context) (solver : Z3.Solver.solver)
   let%bind q_prec = precise_assertion_of_assertion q |> of_or_error in
   (* Tries to solve with heuristic frame inference *)
   let solved_frame_inference =
-    if (Config.get ()).frame_inference_timeout > 0 then
+    if (Local_config.get ()).frame_inference_timeout > 0 then
       solve_goal_frame_inference ctx solver vars' p_prec q_prec
     else false
   in

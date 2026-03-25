@@ -11,7 +11,7 @@ open Mtime_clock
 open Base
 
 let myprint s =
-  if (Config.get ()).print_steps then Stdlib.print_endline s else ()
+  if (Local_config.get ()).print_steps then Stdlib.print_endline s else ()
 
 (* Note that the search is currently not short-circuiting on lists, which makes
    no sense in terms of performances but it's nice for development of heuristics. *)
