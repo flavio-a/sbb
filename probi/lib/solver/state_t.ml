@@ -10,8 +10,14 @@ open Base
     are ordered, since newer ones can depend on older ones *)
 type quantified_identifier =
   | QIUniversal of identifier * var_type
+      [@printer
+        fun fmt (id, tau) -> fprintf fmt "∀ %s : %s" id (show_var_type tau)]
   | QIExistential of identifier * var_type
+      [@printer
+        fun fmt (id, tau) -> fprintf fmt "∃ %s : %s" id (show_var_type tau)]
   | QIConditioning of identifier * distribution
+      [@printer
+        fun fmt (id, eta) -> fprintf fmt "C %s <- %s" id (show_distribution eta)]
 [@@deriving eq, show { with_path = false }]
 
 let is_existential_qi (qi : quantified_identifier) : bool =

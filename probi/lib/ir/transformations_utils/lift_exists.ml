@@ -5,11 +5,12 @@ open Assertions
 open Freevars
 open Base
 
-(** Lift all existential quantifiers in the current bunch at the top of the
-    bunch.
+(** Lift all existential quantifiers in the current *-conjunct at the top.
 
-    Uses [∃ x . (P(x) * Q) ⊣⊢ (∃ x . P(x)) * Q] if [x ∉ fv(Q)] (and similar for
-    ∧). *)
+    Uses [∃ x . (P(x) * Q) ⊣⊢ (∃ x . P(x)) * Q] if [x ∉ fv(Q)].
+
+    It doesn't lift existentials above ∧ because the biggest advantage of
+    lifting them is to make stuff precise. *)
 let rec lift_exists_bunch (p : assertion) : assertion =
   let new_names, _, p = lift_exists_one (fv p) p in
   List.fold_right new_names ~init:p ~f:(fun (x, tau_x) p' ->
@@ -21,12 +22,13 @@ let rec lift_exists_bunch (p : assertion) : assertion =
 and lift_exists_one (vars_set : var_set) (p : assertion) :
     var_type definitions * var_set * assertion =
   match p.p with
-  | Pure _ | Sure _ | Dist _ | Relational _ | Conditioning _ -> ([], vars_set, p)
-  | And ps ->
+  | Pure _ | Sure _ | Dist _ | Relational _ | Conditioning _ | And _ ->
+      ([], vars_set, p)
+  (* | And ps ->
       let new_names, vars_set', ps' =
         List.fold_right ps ~init:([], vars_set, []) ~f:lift_list_folder
       in
-      (new_names, vars_set', And ps' |> aoat)
+      (new_names, vars_set', And ps' |> aoat) *)
   | Star ps ->
       let new_names, vars_set', ps' =
         List.fold_right ps ~init:([], vars_set, []) ~f:lift_list_folder

@@ -12,7 +12,7 @@ m0{1} ~ mu0 * m1{1} ~ mu1 * c{1} ~ muc * d{1} ~ Ber(0.50) * r0{1} ~ U(32) * r1{1
  |-
 (c{1} ~ muc * ∃ mu_own@0 : Distr(Int) . (r1{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (r0{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Bool) . (e{1} ~ mu_own@0) ∧ C muc -> vc . (|(c{1} = vc)| * ∃ mu_own@0 : Distr(Int) . (c{1} ? m0{1} : m1{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Bool) . (d{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (rd{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (f0{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (f1{1} ~ mu_own@0)))
 Unsolvable: EVar
-Time taken by the solver: 0.659s
+Time taken by the solver: 0.656s
 
 ======================== test-inputs/ot-indep-fixed ============================
 
@@ -68,7 +68,7 @@ m0{1} ~ mu0 * m1{1} ~ mu1 * c{1} ~ muc * d{1} ~ Ber(0.50) * r0{1} ~ U(4) * r1{1}
  |-
 (e{1} ~ Ber(0.50) * r0{1} ~ U(4) * r1{1} ~ U(4) ∧ d{1} ~ Ber(0.50) * rd{1} ~ U(4) * f1c{1} ~ U(4))
 Solved
-Time taken by the solver: 0.589s
+Time taken by the solver: 0.576s
 
 ======================== test-inputs/pir-indep ============================
 
