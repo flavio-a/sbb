@@ -33,3 +33,14 @@ let apply_unifier_expr (e : typed_expr) (unifier : unifier) : typed_expr =
 let apply_unifiers_expr (unifiers : unifier list) (e : typed_expr) : typed_expr
     =
   List.fold unifiers ~init:e ~f:apply_unifier_expr
+
+let apply_unifier_distr (eta : distribution) (unifier : unifier) : distribution
+    =
+  match unifier with
+  | UEDistr (x, mu) -> replace_distr_distribution x mu eta |> Or_error.ok_exn
+  | UEBasicV (x, v) -> replace_var_distribution x v eta |> Or_error.ok_exn
+  | UEBasicI (x, y) -> rename_var_distribution x.id y eta
+
+let apply_unifiers_distr (unifiers : unifier list) (eta : distribution) :
+    distribution =
+  List.fold unifiers ~init:eta ~f:apply_unifier_distr

@@ -57,13 +57,56 @@ type step_inner_output =
   | SIContinue of bool * step_inner_param  (** bool = made progress *)
   | SIStop of goal
 
+(* C-UNIT-R and C-FRAME-L in P, then C-CONS *)
+let conditioning_helper_p lambda gamma' q' (v : string) p_match ps' :
+    goal step_stmonad =
+  (* mu in P and eta in Q should be equal after unifiers *)
+  (* C-UNIT-R if p_match is Dist *)
+  let p_cond =
+    match p_match with
+    | DMDist (e, mu) ->
+        let v' =
+          fresh_name ~prefix:v
+            (union (fv q') (of_list (List.map ~f:to_identifier lambda)))
+        in
+        c_unit_r e mu v'
+    | DMConditioning cond -> cond
+  in
+  (* C-FRAME-L *)
+  let p' = c_frame p_cond ps' in
+  (* C-CONS *)
+  let new_state =
+    Steps_spec.C_cons.c_cons_inner ~only_invertible:false
+      { lambda; gamma = gamma'; p = p'; q = q' }
+    |> Option.value_exn
+  in
+  return new_state
+
+(* Applies unifiers, C-UNIT-R in Q, C-FRAME in Q (if possible), C-UNIT-R in P
+   and C-FRAME-L in P and finally C-CONS. *)
+let conditioning_helper_inner_q lambda gamma qs q'_cond idx p p_match ps'
+    unifiers : step_inner_output step_stmonad =
+  let rest_precise = List.for_alli qs ~f:(fun i q -> i = idx || is_precise q) in
+  (* applies the unifiers to Q and gamma *)
+  let qs' = List.map qs ~f:(apply_unifiers unifiers) in
+  let gamma' = List.map gamma ~f:(apply_unifiers_expr unifiers) in
+  (* If the rest is precise, C-UNIT-R + C-FRAME + top-level is conditioning *)
+  if rest_precise then
+    let qs_others = List.filteri qs' ~f:(fun i _ -> i <> idx) in
+    let q'_framed = c_frame q'_cond qs_others in
+    (* This state will match the conditioning case of make_step_q *)
+    (* C-UNIT-R and C-FRAME-L in P, then C-CONS *)
+    conditioning_helper_p lambda gamma' q'_framed q'_cond.v p_match ps'
+    >>| fun goal -> SIStop goal
+  else (* If rest is not precise, cry and go on *)
+    return (SIContinue (true, { lambda; gamma = gamma'; p; qs = qs'; idx }))
+
 (** Makes a step on the selected element of a *-conjunct. *)
 let make_step_q_inner (ctx : Z3.context) (_vars : variables_environment)
     (params : step_inner_param) : step_inner_output step_stmonad =
   let { lambda; gamma; p; qs; idx } = params in
   let q' = List.nth_exn qs idx in
-  let rest_precise = List.for_alli qs ~f:(fun i q -> i = idx || is_precise q) in
-  (* Helper: replace element at idx in qs with q_new (or remove it if None) *)
+  (* Helper: replace element at idx in qs with q_new *)
   let replace_at qs q_new =
     List.mapi qs ~f:(fun i q -> if i = idx then q_new else q)
   in
@@ -83,32 +126,21 @@ let make_step_q_inner (ctx : Z3.context) (_vars : variables_environment)
       | None ->
           (* Not found: goes on *)
           return (SIContinue (false, params))
-      | Some (_p_match, _ps', unifiers) ->
+      | Some (p_match, ps', unifiers) ->
           (* Found: store unifiers in state and unifies. *)
           let%bind () = modify_unifiers (fun us -> unifiers @ us) in
           (* applies the unifiers to Q and gamma *)
-          let q'' = apply_unifiers unifiers q' in
-          let qs' = List.map qs ~f:(apply_unifiers unifiers) in
-          let gamma' = List.map gamma ~f:(apply_unifiers_expr unifiers) in
-          (* If the rest is precise, C-UNIT-R + C-FRAME + top-level is conditioning *)
-          if rest_precise then
-            let v' =
-              fresh_name ~prefix:"vq"
-                (Set.union (fv q')
-                   (Set.of_list
-                      (module String)
-                      (List.map ~f:to_identifier lambda)))
-            in
-            let q'_cond = c_unit_r e mu v' in
-            let qs_others = List.filteri qs' ~f:(fun i _ -> i <> idx) in
-            let q'_framed = c_frame q'_cond qs_others in
-            return (SIStop { lambda; gamma = gamma'; p; q = q'_framed })
-          else (* If rest is not precise, cry and go on *)
-            return
-              (SIContinue
-                 ( true,
-                   { lambda; gamma = gamma'; p; qs = replace_at qs' q''; idx }
-                 )))
+          let mu' = apply_unifiers_distr unifiers mu in
+          let v' =
+            fresh_name ~prefix:"vq"
+              (Set.union (fv q')
+                 (Set.of_list
+                    (module String)
+                    (List.map ~f:to_identifier lambda)))
+          in
+          let q'_cond = c_unit_r e mu' v' in
+          conditioning_helper_inner_q lambda gamma qs q'_cond idx p p_match ps'
+            unifiers)
   | Conditioning { eta; v = _; exprs; p = _ } -> (
       (* Q' is a conditioning: looks for a matching distribution in P *)
       match
@@ -118,26 +150,14 @@ let make_step_q_inner (ctx : Z3.context) (_vars : variables_environment)
       | None ->
           (* Not found: goes on *)
           return (SIContinue (false, params))
-      | Some (_p_match, _ps', unifiers) ->
+      | Some (p_match, ps', unifiers) ->
           (* Found: store unifiers in state and unifies. *)
           let%bind () = modify_unifiers (fun us -> unifiers @ us) in
           (* applies the unifiers to Q and gamma *)
           let q'' = apply_unifiers unifiers q' in
-          let qs' = List.map qs ~f:(apply_unifiers unifiers) in
-          let gamma' = List.map gamma ~f:(apply_unifiers_expr unifiers) in
-          (* If the rest is precise, C-FRAME + top-level is conditioning *)
-          if rest_precise then
-            let q'_cond = q'' |> is_conditioning |> Option.value_exn in
-            let qs'_others = List.filteri qs' ~f:(fun i _ -> i <> idx) in
-            let q'_framed = c_frame q'_cond qs'_others in
-            return (SIStop { lambda; gamma = gamma'; p; q = q'_framed })
-          else
-            (* If rest is not precise, cry and go on *)
-            return
-              (SIContinue
-                 ( true,
-                   { lambda; gamma = gamma'; p; qs = replace_at qs' q''; idx }
-                 )))
+          let q'_cond = q'' |> is_conditioning |> Option.value_exn in
+          conditioning_helper_inner_q lambda gamma qs q'_cond idx p p_match ps'
+            unifiers)
   | Exist _ ->
       failwith
         "this shouldn't happen, make_step_q_inner should never be called on an \
@@ -206,30 +226,8 @@ let make_step_q (ctx : Z3.context) (vars : variables_environment) (state : goal)
           (* applies the unifiers to Q and gamma *)
           let q' = apply_unifiers unifiers q in
           let gamma' = List.map gamma ~f:(apply_unifiers_expr unifiers) in
-          (* now eta in Q should be equal to mu *)
-          (* C-UNIT-R if p_match is Dist *)
-          let p_cond =
-            match p_match with
-            | DMDist (e, mu) ->
-                let v' =
-                  fresh_name ~prefix:v
-                    (Set.union (fv q')
-                       (Set.of_list
-                          (module String)
-                          (List.map ~f:to_identifier lambda)))
-                in
-                c_unit_r e mu v'
-            | DMConditioning cond -> cond
-          in
-          (* C-FRAME-L *)
-          let p' = c_frame p_cond ps' in
-          (* C-CONS *)
-          let new_state =
-            Steps_spec.C_cons.c_cons_inner ~only_invertible:false
-              { lambda; gamma = gamma'; p = p'; q = q' }
-            |> Option.value_exn
-          in
-          return new_state
+          (* C-UNIT-R and C-FRAME-L in P, then C-CONS *)
+          conditioning_helper_p lambda gamma' q' v p_match ps'
       (* Fallback to SMT *)
       | None -> fail QNotStep)
   | Star qs -> make_all_steps_q_inner ctx vars { lambda; gamma; p; qs; idx = 0 }

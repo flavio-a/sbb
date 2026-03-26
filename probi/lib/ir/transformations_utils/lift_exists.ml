@@ -12,7 +12,7 @@ open Base
     ∧). *)
 let rec lift_exists_bunch (p : assertion) : assertion =
   let new_names, _, p = lift_exists_one (fv p) p in
-  List.fold new_names ~init:p ~f:(fun p' (x, tau_x) ->
+  List.fold_right new_names ~init:p ~f:(fun (x, tau_x) p' ->
       Exist (x, tau_x, p') |> aoat)
 
 (* The var_set is set of names already in use. Returns the new variables found,
@@ -24,12 +24,12 @@ and lift_exists_one (vars_set : var_set) (p : assertion) :
   | Pure _ | Sure _ | Dist _ | Relational _ | Conditioning _ -> ([], vars_set, p)
   | And ps ->
       let new_names, vars_set', ps' =
-        List.fold ps ~init:([], vars_set, []) ~f:lift_list_folder
+        List.fold_right ps ~init:([], vars_set, []) ~f:lift_list_folder
       in
       (new_names, vars_set', And ps' |> aoat)
   | Star ps ->
       let new_names, vars_set', ps' =
-        List.fold ps ~init:([], vars_set, []) ~f:lift_list_folder
+        List.fold_right ps ~init:([], vars_set, []) ~f:lift_list_folder
       in
       (new_names, vars_set', Star ps' |> aoat)
   | Exist (x, tau, p') ->
@@ -52,6 +52,6 @@ and lift_exists_one (vars_set : var_set) (p : assertion) :
           else ((x, tau_x) :: names, Set.add vars_set x, p'))
 
 (* Utility functions for lift_exists_one *)
-and lift_list_folder (names, vars, ps) (p : assertion) =
+and lift_list_folder (p : assertion) (names, vars, ps) =
   let new_names, vars', p' = lift_exists_one vars p in
   (new_names @ names, vars', p' :: ps)

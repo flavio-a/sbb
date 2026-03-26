@@ -7,6 +7,7 @@ type var_set = Set.M(String).t
 
 let empty : var_set = Set.empty (module String)
 let singleton : identifier -> var_set = Set.singleton (module String)
+let of_list : string list -> var_set = Set.of_list (module String)
 let mem : var_set -> identifier -> bool = Set.mem
 let add : var_set -> identifier -> var_set = Set.add
 let union : var_set -> var_set -> var_set = Set.union
