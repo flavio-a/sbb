@@ -12,7 +12,7 @@ m0{1} ~ mu0 * m1{1} ~ mu1 * c{1} ~ muc * d{1} ~ Ber(0.50) * r0{1} ~ U(32) * r1{1
  |-
 (c{1} ~ muc * ∃ mu_own@0 : Distr(Int) . (r1{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (r0{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Bool) . (e{1} ~ mu_own@0) ∧ C muc -> vc . (|(c{1} = vc)| * ∃ mu_own@0 : Distr(Int) . (c{1} ? m0{1} : m1{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Bool) . (d{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (rd{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (f0{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (f1{1} ~ mu_own@0)))
 Unsolvable: EVar
-Time taken by the solver: 0.656s
+Time taken by the solver: 0.665s
 
 ======================== test-inputs/ot-indep-fixed ============================
 
@@ -28,14 +28,22 @@ m0{1} ~ mu0 * m1{1} ~ mu1 * c{1} ~ muc * d{1} ~ Ber(0.50) * r0{1} ~ U(32) * r1{1
  |-
 (c{1} ~ muc * ∃ mu_own@0 : Distr(Int) . (r1{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (r0{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Bool) . (e{1} ~ mu_own@0) ∧ C muc -> vc . (|(c{1} = vc)| * ∃ mu_own@0 : Distr(Int) . (mc{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Bool) . (d{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (f0{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (f1{1} ~ mu_own@0)))
 Solved
-Time taken by the solver: 2.674s
+Time taken by the solver: 1.772s
 
 ======================== test-inputs/otp-binary ============================
 
 (k{1} ~ Ber(0.50) * m{1} ~ Ber(p) * |(c{1} = (k{1} ⊕ m{1}))| ∧ c2{1} ~ Ber(0.50)) * [((p ≤ 1.00) ∧ (0.00 ≤ p))]
  |-
-∃ mu : Distr(Bool) . ((c{1} ~ mu ∧ c2{1} ~ mu))
-Unsolvable: EVar
+∃ mu : Distr((Bool, Bool)) . (C mu -> v . (|(c{1} = fst(v))| * |(c2{1} = snd(v))| * [(fst(v) = snd(v))]))
+Unsolvable: NotPrecise
+Time taken by the solver: 0.000s
+
+======================== test-inputs/otp-binary-simpl ============================
+
+(k{1} ~ Ber(0.50) * m{1} ~ Ber(p) * |(c{1} = (k{1} ⊕ m{1}))| ∧ c2{1} ~ Ber(0.50)) * [((p ≤ 1.00) ∧ (0.00 ≤ p))]
+ |-
+∃ mu : Distr(Bool) . (C mu -> v . (|(c{1} = v)| * |(c2{1} = v)|))
+Unsolvable: NotPrecise
 Time taken by the solver: 0.000s
 
 ======================== test-inputs/otp-unary ============================
@@ -60,7 +68,7 @@ m{1} ~ U(32) * k{1} ~ U(32) * |(c{1} = ((k{1} + m{1}) % 32))|
  |-
 m{1} ~ U(32) * c{1} ~ U(32)
 Solved
-Time taken by the solver: 0.018s
+Time taken by the solver: 0.017s
 
 ======================== test-inputs/ot-unif ============================
 
@@ -68,7 +76,7 @@ m0{1} ~ mu0 * m1{1} ~ mu1 * c{1} ~ muc * d{1} ~ Ber(0.50) * r0{1} ~ U(4) * r1{1}
  |-
 (e{1} ~ Ber(0.50) * r0{1} ~ U(4) * r1{1} ~ U(4) ∧ d{1} ~ Ber(0.50) * rd{1} ~ U(4) * f1c{1} ~ U(4))
 Solved
-Time taken by the solver: 0.576s
+Time taken by the solver: 0.555s
 
 ======================== test-inputs/pir-indep ============================
 

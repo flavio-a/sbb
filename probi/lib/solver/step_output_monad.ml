@@ -12,7 +12,6 @@ let default_step_info = { unifiers = [] }
 
 type 'a step_output =
   | Unsolvable of failure_reason
-  | Solved of step_info
   | Progress of 'a * step_info
 [@@deriving eq]
 
@@ -23,7 +22,6 @@ let bind (v : step_info -> 'a step_output)
     =
   match v info with
   | Unsolvable reason -> Unsolvable reason
-  | Solved info' -> Solved info'
   | Progress (x, info') -> f x info'
 
 let return v info = Progress (v, info)
@@ -37,14 +35,13 @@ module S = Monad.Make (struct
 end)
 
 let fail reason _ = Unsolvable reason
-let solved info = Solved info
 
 let run_step_state (st : 'a step_stmonad) : 'a step_output =
   st default_step_info
 
 let show_unit_step_output (o : unit step_output) : string =
   match o with
-  | Solved _ | Progress ((), _) -> "Solved"
+  | Progress ((), _) -> "Solved"
   | Unsolvable reason -> "Unsolvable: " ^ show_failure_reason reason
 
 let progress_if_true (b : bool) ~(error : failure_reason) (info : step_info) :
@@ -61,9 +58,7 @@ let of_or_error (v : 'a Or_error.t) (info : step_info) : 'a step_output =
 let map_unsolvable ~(f : failure_reason -> failure_reason) (v : 'a step_stmonad)
     (info : step_info) : 'a step_output =
   let v = v info in
-  match v with
-  | Unsolvable reason -> Unsolvable (f reason)
-  | Solved _ | Progress _ -> v
+  match v with Unsolvable reason -> Unsolvable (f reason) | Progress _ -> v
 
 (** Checks if all goals are Solved or unit, or if some failed *)
 let all_solved (outputs : unit step_stmonad list) (info : step_info) :
@@ -73,7 +68,7 @@ let all_solved (outputs : unit step_stmonad list) (info : step_info) :
       let o' = o info in
       match o' with
       | Unsolvable _ -> Stop o'
-      | Solved info' | Progress ((), info') -> Continue info')
+      | Progress ((), info') -> Continue info')
     ~finish:(fun info -> return () info)
 
 (** Short-circuiting version of fold. If something is unsolvable stops. If
@@ -85,7 +80,6 @@ let fold_step_output ~(init : 'acc) ~(f : 'acc -> 'a -> 'acc step_stmonad)
       let res = f acc x info in
       match res with
       | Unsolvable _ -> Stop res
-      | Solved info' -> Continue (acc, info')
       | Progress (acc', info') -> Continue (acc', info'))
     ~finish:(fun (o, info) -> return o info)
 

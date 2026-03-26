@@ -18,7 +18,6 @@
     - [x] as-rewrite
     - [ ] magic for product distributions and marginals
     - [x] change of variable for uniform distributions (match `z ~ U(n)` to `x ~ U(n)` with the side condition `|z = (x + y) % n| * own(y)`)
-    - [ ] consider `match_unif_transform` separately from the "normal" match? (this sort of fits in the refactor of `make_step_q`)
   - [x] unification
 - solver
   - [x] something
@@ -42,11 +41,6 @@
 # TODO list
 - [x] existential through conditioning: allow to instantiate a conditioning through an existential, but enforce the same unification across all instantiations
 - [ ] better existential matching through marginals constraints
-
-- [ ] refactor of `make_step_q`
-  - [x] `make_step_q` should scan through the *-conjuncts until it finds one `make_step_q_inner` can work on
-  - [ ] always assume `q` is a Star conjunct, possibly of a single assertion
-  - [ ] merge `make_step_q_inner` and `make_step_q`
 
 - [ ] use unique global counter to make sure fresh names are fresh even comparing to stuff that existed previously/will exist in the future
 

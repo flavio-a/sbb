@@ -203,7 +203,7 @@ let make_step_q (ctx : Z3.context) (vars : variables_environment) (state : goal)
       | Some (_, _, unifiers) ->
           (* If found, the goal is solved, but store unifiers in the state *)
           let%bind () = modify_unifiers (fun us -> unifiers @ us) in
-          solved
+          return { lambda; gamma; p; q = pure_true }
       | None -> fail QNotStep)
   | Relational _ -> fail RelationalNotImplemented
   | And _ ->

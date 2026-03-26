@@ -1,6 +1,7 @@
 (** Applies a (probably) non-invertible step depending on the top-level of Q. *)
 
 open Ir.Types
+open Ir.Assertions
 open State_t
 open Step_output_monad
 open Normalizing_steps
@@ -24,31 +25,30 @@ let solver_search (ctx : Z3.context) (solver : Z3.Solver.solver)
     apply_normalizing_steps state |> List.map ~f:go_normalized |> all_solved
   and go_normalized (state : goal) (info : step_info) : unit step_output =
     (* Step q, commit to it *)
-    myprint ">>> Trying to solve with make_step_q";
+    myprint ">>>>>>>>>";
     myprint (Printer.string_of_goal state);
+    myprint ">>> Trying to solve with make_step_q";
     match make_step_q ctx vars state info with
-    | Solved info' ->
-        myprint ">>> Solved with make_step_q";
-        Solved info'
     | Progress (new_state, info') ->
-        myprint ">>> make_step_q found something, recursion";
+        if equal_assertion pure_true new_state.q then
+          myprint ">>> Solved with make_step_q"
+        else myprint ">>> make_step_q found something, recursion";
         go new_state info'
     | Unsolvable _ -> (
         myprint ">>> Not solved with make_step_q, trying instantiation";
         (* Instantiate conditionings, commit to it *)
         match instantiate_conditioning_max_size ~strategy:go state info with
-        | Solved info' | Progress ((), info') ->
-            (* This should actually never happen *)
+        | Progress ((), info') ->
             myprint ">>> Solved with instantiation";
-            Solved info'
+            Progress ((), info')
         | Unsolvable _ -> (
             myprint ">>> Not solved with instantiation, failure";
             (* SMT is the last *)
             match solve_goal_precise ctx solver vars state info with
             | Unsolvable reason -> fail reason info
-            | Solved info' | Progress ((), info') ->
+            | Progress ((), info') ->
                 myprint ">>> Not solved with instantiation, solved with SMT";
-                Solved info'))
+                Progress ((), info')))
   in
   go state
 
