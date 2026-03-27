@@ -4,7 +4,7 @@ z{1} ~ Ber(0.50) * x1{1} ~ U(10) * y1{1} ~ U(10) * x2{1} ~ U(20) * y2{1} ~ U(20)
  |-
 C Ber(0.50) -> b . (|(z{1} = b)| * ∃ mux : Distr(Int) . (x{1} ~ mux) * ∃ muy : Distr(Int) . (y{1} ~ muy))
 Solved
-Time taken by the solver: 0.009s
+Time taken by the solver: 0.018s
 
 ======================== test-inputs/ot-indep ============================
 
@@ -12,7 +12,7 @@ m0{1} ~ mu0 * m1{1} ~ mu1 * c{1} ~ muc * d{1} ~ Ber(0.50) * r0{1} ~ U(32) * r1{1
  |-
 (c{1} ~ muc * ∃ mu_own@0 : Distr(Int) . (r1{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (r0{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Bool) . (e{1} ~ mu_own@0) ∧ C muc -> vc . (|(c{1} = vc)| * ∃ mu_own@0 : Distr(Int) . (c{1} ? m0{1} : m1{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Bool) . (d{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (rd{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (f0{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (f1{1} ~ mu_own@0)))
 Unsolvable: EVar
-Time taken by the solver: 0.665s
+Time taken by the solver: 0.102s
 
 ======================== test-inputs/ot-indep-fixed ============================
 
@@ -28,7 +28,7 @@ m0{1} ~ mu0 * m1{1} ~ mu1 * c{1} ~ muc * d{1} ~ Ber(0.50) * r0{1} ~ U(32) * r1{1
  |-
 (c{1} ~ muc * ∃ mu_own@0 : Distr(Int) . (r1{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (r0{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Bool) . (e{1} ~ mu_own@0) ∧ C muc -> vc . (|(c{1} = vc)| * ∃ mu_own@0 : Distr(Int) . (mc{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Bool) . (d{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (f0{1} ~ mu_own@0) * ∃ mu_own@0 : Distr(Int) . (f1{1} ~ mu_own@0)))
 Solved
-Time taken by the solver: 1.772s
+Time taken by the solver: 0.318s
 
 ======================== test-inputs/otp-binary ============================
 
@@ -68,7 +68,7 @@ m{1} ~ U(32) * k{1} ~ U(32) * |(c{1} = ((k{1} + m{1}) % 32))|
  |-
 m{1} ~ U(32) * c{1} ~ U(32)
 Solved
-Time taken by the solver: 0.017s
+Time taken by the solver: 0.002s
 
 ======================== test-inputs/ot-unif ============================
 
@@ -76,7 +76,7 @@ m0{1} ~ mu0 * m1{1} ~ mu1 * c{1} ~ muc * d{1} ~ Ber(0.50) * r0{1} ~ U(4) * r1{1}
  |-
 (e{1} ~ Ber(0.50) * r0{1} ~ U(4) * r1{1} ~ U(4) ∧ d{1} ~ Ber(0.50) * rd{1} ~ U(4) * f1c{1} ~ U(4))
 Solved
-Time taken by the solver: 0.555s
+Time taken by the solver: 0.270s
 
 ======================== test-inputs/pir-indep ============================
 
@@ -84,7 +84,7 @@ Time taken by the solver: 0.555s
  |-
 ((i0{1} ~ mu0 ∧ i1{1} ~ mu1) * (∃ mu0q : Distr(Bool) . (q00{1} ~ mu0q) ∧ ∃ mu1q : Distr(Bool) . (q01{1} ~ mu1q)) ∧ (i0{1} ~ mu0 ∧ i1{1} ~ mu1) * (∃ mu0q : Distr(Bool) . (q10{1} ~ mu0q) ∧ ∃ mu1q : Distr(Bool) . (q11{1} ~ mu1q)))
 Unsolvable: EVar
-Time taken by the solver: 0.000s
+Time taken by the solver: 0.001s
 
 ======================== test-inputs/pir-unif ============================
 
