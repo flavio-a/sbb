@@ -27,7 +27,7 @@ let exists_premise_once ({ lambda; gamma; p; q } : goal) : goal * bool =
           idx = None;
         }
       in
-      let new_lambda = QIUniversal (new_x, tau_x) :: lambda in
+      let new_lambda = lambda @ [ QIUniversal (new_x, tau_x) ] in
       let new_p = rename_variable x annotated_new_x p' in
       ({ lambda = new_lambda; gamma; p = new_p; q }, true)
 

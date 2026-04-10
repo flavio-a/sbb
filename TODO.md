@@ -11,7 +11,7 @@
   - [x] simplify expressions
   - [ ] split *-conjuncts on (program) variables
   - [ ] remove more variables (eg. universal that are equal to something?)
-  - [ ] TODO encode `eta(v) != 0` => `P(v) |- Q(v)` (currently proves for all `v` period, including null-prob ones)
+  - [ ] TODO encode `eta(v) != 0` => `P(v) ⊢ Q(v)` (currently proves for all `v` period, including null-prob ones)
 - [ ] evars
   - [x] matching
     - [ ] improve `Solver.Assertions_utils.are_expr_equal`
@@ -34,6 +34,9 @@
     - [x] can definitely use it before sending to SMT-solver with no consequence
     - [ ] can I use it during the search when `Q` is a *-disjunct?
       - unlikely because syntactic frame inference is too weak
+  - [ ] prove pure/sure facts in `Q` independently and add them in `P` for the rest
+    - basically code `P ⊢ |E<i>| * Q` iff `P ⊢ |E<i>|` and `P * |E<i>| ⊢ Q`
+    - how does this interact with existentials? I think I have to force a unique resolution (which is bad because one side may not have enough information to resolve the existential)
 - [x] frame inference
   - [x] le with randomized universal variables
   - [x] search for irrelevant *-disjuncts in P

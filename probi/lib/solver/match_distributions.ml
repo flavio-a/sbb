@@ -82,6 +82,27 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
     in
     go mu1 mu2
 
+(** Check that a unifier doesn't depend on variables defined below the
+    existential variable it's unifying. *)
+let checks_unifier_deps (lambda : quantified_identifier list) (u : unifier) :
+    bool =
+  let u_id, u_deps =
+    match u with
+    | UEDistr (id, mu) -> (id.id, fv_distribution mu)
+    | UEBasicV (id, _) -> (id.id, empty)
+    | UEBasicI (id, id') -> (id.id, singleton id'.id)
+  in
+  lambda |> List.map ~f:to_identifier
+  (* Variables defined below u_id in lambda *)
+  |> List.drop_while ~f:(Fn.non (equal_identifier u_id))
+  (* None them is in the dependencies of u *)
+  |> List.for_all ~f:(Fn.non (mem u_deps))
+
+let checks_all_unifiers_deps (lambda : quantified_identifier list)
+    (v : 'a * 'b * unifier list) : ('a * 'b * unifier list) option =
+  let _, _, unifiers = v in
+  Option.some_if (List.for_all unifiers ~f:(checks_unifier_deps lambda)) v
+
 (* ========================================================================== *)
 (* find_match_distr, parametric on the matching of expressions *)
 
@@ -119,7 +140,7 @@ type matches_function = typed_expr -> distribution -> bool
 
     Note that, in the case of E = f(E1), the matching assertion is [E ~ µ] even
     though it doesn't appear in P. This is implicitly adding a "change of
-    variable" in P between E and E1 *)
+    variable" in P between E and E1. *)
 let find_matching_distr_equality ~(matches : matches_function) (p0 : assertion)
     (e : typed_expr) (mu : distribution) :
     (distr_match * assertion list * unifier list) option =
@@ -178,8 +199,7 @@ let match_unif_transform_check_own (lambda : quantified_identifier list)
   let match_own_in_p (x : annotated_identifier) : bool =
     let tau_x = get_basic_type x.tau.var_type |> Option.value_exn in
     let mux_name =
-      fresh_name ~prefix:"!mux"
-        (union (Set.of_list (module String) lambda_vars) (fv p))
+      fresh_name ~prefix:"!mux" (union (of_list lambda_vars) (fv p))
     in
     let mux : distribution =
       Id
@@ -262,3 +282,4 @@ let find_matching_distr (ctx : Z3.context) (lambda : quantified_identifier list)
     ~matches:(fun e1 mu1 ->
       are_expr_equal e1 e || match_unif_transform ctx lambda gamma p e1 mu1 e)
     p e mu
+  >>= checks_all_unifiers_deps lambda

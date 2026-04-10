@@ -7,7 +7,7 @@
     [i_{at1,at2}] in actual SMT variables. After the solution, it looks in the
     model whether for some *-conjunct (E ~ μ) in P the association [i_{at1,at2}]
     is invariant over changing the atom from (E ~ μ). If that is the case, (E ~
-    μ) is a candidate frame, so we check [P \ (E ~ μ) |- Q]. *)
+    μ) is a candidate frame, so we check [P \ (E ~ μ) ⊢ Q]. *)
 
 open Ir.Types
 open Smtencoding.Smt_utils
@@ -274,7 +274,7 @@ let compute_frame_inner2 (ctx : Z3.context) (vars : variables_environment)
   in
   ({ conds = []; ps = leaves_p }, leaves_unused)
 
-(** Checks which resources can be framed in P |- Q.
+(** Checks which resources can be framed in P ⊢ Q.
 
     If P is not a *-disjunct top-level, doesn't do anything. If P = P1 * P2 *
     ... * Pn is a *-disjunct, looks for which resources Pi are unused. Returns P

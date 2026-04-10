@@ -133,10 +133,7 @@ let make_step_q_inner (ctx : Z3.context) (_vars : variables_environment)
           let mu' = apply_unifiers_distr unifiers mu in
           let v' =
             fresh_name ~prefix:"vq"
-              (Set.union (fv q')
-                 (Set.of_list
-                    (module String)
-                    (List.map ~f:to_identifier lambda)))
+              (union (fv q') (of_list (List.map ~f:to_identifier lambda)))
           in
           let q'_cond = c_unit_r e mu' v' in
           conditioning_helper_inner_q lambda gamma qs q'_cond idx p p_match ps'
@@ -167,8 +164,8 @@ let make_step_q_inner (ctx : Z3.context) (_vars : variables_environment)
         "this shouldn't happen, make_step_q_inner should never be called on a \
          star (normalize the assertion first)"
 
-(** Output is either a new goal (some progress was made), None (goal solved), or
-    a reason for the failure of the goal resolution. *)
+(** Output is either a new goal (some progress was made) or a reason for the
+    failure of the goal resolution. *)
 let make_all_steps_q_inner (ctx : Z3.context) (vars : variables_environment)
     (params : step_inner_param) : goal step_stmonad =
   let n = List.length params.qs in
@@ -187,8 +184,8 @@ let make_all_steps_q_inner (ctx : Z3.context) (vars : variables_environment)
 
 (** Expects state to be normalized.
 
-    Output is either a new goal (some progress was made), None (goal solved), or
-    a reason for the failure of the goal resolution. *)
+    Output is either a new goal (some progress was made) or a reason for the
+    failure of the goal resolution. *)
 let make_step_q (ctx : Z3.context) (vars : variables_environment) (state : goal)
     : goal step_stmonad =
   let lambda = state.lambda in
@@ -212,8 +209,27 @@ let make_step_q (ctx : Z3.context) (vars : variables_environment) (state : goal)
       if is_and new_q |> Option.is_some then fail AndUnsolvable
       else return { lambda; gamma; p; q = new_q }
   | Exist (x, tau_x, q') ->
+      (* Rename x to be fresh *)
+      let fvs =
+        union
+          (of_list (List.map vars ~f:fst))
+          (of_list (List.map lambda ~f:to_identifier))
+      in
+      let x', q' =
+        if mem fvs x then
+          let x' = fresh_name ~prefix:x fvs in
+          let annotated_x' =
+            {
+              id = x';
+              idx = None;
+              tau = { var_type = tau_x; qualifier = VarExistential };
+            }
+          in
+          (x', rename_variable x annotated_x' q')
+        else (x, q')
+      in
       return
-        { lambda = lambda @ [ QIExistential (x, tau_x) ]; gamma; p; q = q' }
+        { lambda = lambda @ [ QIExistential (x', tau_x) ]; gamma; p; q = q' }
   | Conditioning { eta; v; exprs; p = _q' } -> (
       (* Q is a conditioning: looks for a matching distribution in P and applies C-CONS *)
       match

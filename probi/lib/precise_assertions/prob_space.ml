@@ -5,7 +5,7 @@
 
     There are two main catches here. First, we can compute directly the minimal
     probability space of precise assertions. Second, for precise assertions we
-    can check entailment by comparing the minimal models only (P |- Q iff F_Q <=
+    can check entailment by comparing the minimal models only (P ⊢ Q iff F_Q <=
     F_P, where F_P/F_Q are the minimal models of P/Q respectively). *)
 
 open Ir.Types
@@ -51,14 +51,11 @@ let probspace_of_star (ctx : Z3.context) (vars : variables_environment)
     (* Overwrite accessors in are_indep_constraint for program variables only *)
     let accessors' = update_st_vars_accessors vars accessors accessors_e_vars in
     Z3.Boolean.mk_and ctx
-      [
-        Check_independency.are_indep_constraint ctx accessors' e_prog_vars
-          pspaces;
-        List.map pspaces ~f:(fun pspace ->
-            pspace.has_model_constraint accessors'
-            |> mk_exists_expr ctx e_prog_vars)
-        |> Z3.Boolean.mk_and ctx;
-      ]
+      (Check_independency.are_indep_constraint ctx accessors' e_prog_vars
+         pspaces
+      :: List.map pspaces ~f:(fun pspace ->
+          pspace.has_model_constraint accessors'
+          |> mk_exists_expr ctx e_prog_vars))
     |> z3_simplify_bexpr_expr ctx
   in
   { atoms; mk_state_in_atom; mu; has_model_constraint }

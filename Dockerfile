@@ -37,7 +37,7 @@ RUN --mount=type=cache,id=/var/cache/apt#debian-13;amd64,target=/var/cache/apt,s
 # The cache is locked, so multiple container builds will wait here
 # To minimize the time the lock is held the actual package installations are done as a separate step
 RUN --mount=type=cache,target=/home/opam/.opam/download-cache,sharing=locked,uid=1000,gid=1000 \
-    opam-2.5 install --locked --with-test . --download-only
+    opam-2.5 install --locked . --download-only
 
 # Install (cached) downloaded opam dependencies
 # The download cache is mounted readonly and shared, multiple container builds can proceed in parallel.
@@ -46,13 +46,13 @@ RUN --mount=type=cache,target=/home/opam/.opam/download-cache,sharing=locked,uid
 # A cache id is used, so that different distros would have different cache folders (it is unlikely that dune caches would be sharable across distros)
 RUN --mount=type=cache,target=/home/opam/.opam/download-cache,readonly,sharing=shared,uid=1000,gid=1000 \
     --mount=type=cache,target=/home/opam/.cache/dune,sharing=shared,uid=1000,gid=1000 \
-    opam-2.5 install --locked --with-test . --deps-only
+    opam-2.5 install --locked . --deps-only
 
 # Copy actual application source code
 COPY --chown=opam [ ".", "." ]
 
 # Build and install application code, using dune cache.
 RUN --mount=type=cache,target=/home/opam/.cache/dune,sharing=shared,uid=1000,gid=1000 \
-    opam-2.5 install --locked --with-test .
+    opam-2.5 install --locked .
 
 ENV DUNE_CACHE="disabled"
