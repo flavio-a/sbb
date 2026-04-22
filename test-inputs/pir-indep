@@ -26,7 +26,5 @@ flip := Ber(f0.5)
 
 |-
 
-   (((i0{1} ~ mu0) /\ (i1{1} ~ mu1))
-   * ((E mu0q : Distr(Bool) . (q00{1} ~ mu0q)) /\ (E mu1q : Distr(Bool) . (q01{1} ~ mu1q))))
-/\ (((i0{1} ~ mu0) /\ (i1{1} ~ mu1))
-   * ((E mu0q : Distr(Bool) . (q10{1} ~ mu0q)) /\ (E mu1q : Distr(Bool) . (q11{1} ~ mu1q))))
+   (((i0{1} ~ mu0) /\ (i1{1} ~ mu1)) * (own(q00{1}) /\ own(q01{1})))
+/\ (((i0{1} ~ mu0) /\ (i1{1} ~ mu1)) * (own(q10{1}) /\ own(q11{1})))

@@ -38,6 +38,13 @@ let mk_exactly_one (ctx : context) (bool_exprs : Expr.expr list) : Expr.expr =
   let bool2int e = Boolean.mk_ite ctx e i1 i0 in
   Boolean.mk_eq ctx i1 (Arithmetic.mk_add ctx (List.map bool_exprs ~f:bool2int))
 
+(** Simplifies an expression defining the inverse of a function *)
+let z3_simplify_finv_expr ctx (e : Z3.Expr.expr) : Z3.Expr.expr =
+  let params = Z3.Params.mk_params ctx in
+  Z3.Params.add_bool params (Z3.Symbol.mk_string ctx "local_ctx") true;
+  Z3.Params.add_bool params (Z3.Symbol.mk_string ctx "push_ite_arith") true;
+  Z3.Expr.simplify e None
+
 (** Simplifies a boolean expression *)
 let z3_simplify_bexpr_expr ctx (e : Z3.Expr.expr) : Z3.Expr.expr =
   let params = Z3.Params.mk_params ctx in

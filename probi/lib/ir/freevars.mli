@@ -1,0 +1,14 @@
+type var_set = Base.Set.M(Base.String).t
+(** Sets of variables *)
+
+val empty : var_set
+val singleton : string -> var_set
+val of_list : string list -> var_set
+val mem : var_set -> string -> bool
+val add : var_set -> string -> var_set
+val union : var_set -> var_set -> var_set
+val union_list : var_set list -> var_set
+val remove : var_set -> string -> var_set
+
+val fresh_name : ?prefix:string -> var_set -> string
+(** Get a name fresh wrt to the given set of identifiers. *)

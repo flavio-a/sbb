@@ -4,6 +4,7 @@ open Ir.Types
 open Ir.Expr
 open Encode_program_states
 open Encode_expr
+open Smt_utils
 open Quantifiers_utils
 open Base
 
@@ -44,40 +45,49 @@ let mk_constraint_of_type (ctx : Z3.context) (x : annotated_identifier) :
   | TPair _ -> failwith "Pair types in invertible matches not supported"
 
 (** Declares a function f that is equal to a linear function for each assignment
-    of boolean parameters. Coefficients depend on the boolean parameters. *)
-let define_f_linear (ctx : Z3.context) (p : int option)
-    (actual_params : Z3.Expr.expr list) : Z3.Expr.expr =
-  (* Split parameters in boolean and integer *)
+    of boolean parameters. Coefficients are created once from [params] and
+    captured in the returned closure, so repeated calls to the closure share the
+    same coefficients. *)
+let define_f_linear ?(p : int option = None) (ctx : Z3.context)
+    (params : annotated_identifier list) (x : annotated_identifier) :
+    Z3.Expr.expr list -> Z3.Expr.expr =
+  (* Split params by type to determine the shape of the coefficient functions. *)
   let params_bool, params_int =
-    List.partition_tf actual_params ~f:(fun e ->
-        Z3enums.int_of_sort_kind (Z3.Sort.get_sort_kind (Z3.Expr.get_sort e))
-        = Z3enums.int_of_sort_kind Z3enums.BOOL_SORT)
+    List.partition_tf (x :: params) ~f:(fun y ->
+        get_basic_type y.tau.var_type
+        |> Option.value_exn
+        |> equal_basic_var_type TBoolean)
   in
-  let apply_to_bool f = Z3.FuncDecl.apply f params_bool in
   let bool_sort = Z3.Boolean.mk_sort ctx in
-  let params_bool_sorts =
-    List.init (List.length params_bool) ~f:(Fn.const bool_sort)
-  in
+  let params_bool_sorts = List.map params_bool ~f:(Fn.const bool_sort) in
   let int_sort = Z3.Arithmetic.Integer.mk_sort ctx in
+  (* Coefficients are created once here, at declaration time. *)
   let mk_coefficient prefix =
     Z3.FuncDecl.mk_fresh_func_decl ctx prefix params_bool_sorts int_sort
-    |> apply_to_bool
   in
-  let b = mk_coefficient "b" in
-  let a_time_x_s =
-    List.map params_int ~f:(fun x ->
-        let a = mk_coefficient "a" in
-        Z3.Arithmetic.mk_mul ctx [ a; x ])
-  in
-  let f_linear = Z3.Arithmetic.mk_add ctx (b :: a_time_x_s) in
-  let f_linear =
+  let b_decl = mk_coefficient "b" in
+  let a_decls = List.map params_int ~f:(fun _ -> mk_coefficient "a") in
+  (* The closure captures the fixed coefficient declarations and applies them
+     to the actual Z3 expressions supplied at call time. *)
+  fun (actual_params : Z3.Expr.expr list) ->
+    let actual_params_bool, actual_params_int =
+      List.partition_tf actual_params ~f:(fun e ->
+          Z3enums.int_of_sort_kind (Z3.Sort.get_sort_kind (Z3.Expr.get_sort e))
+          = Z3enums.int_of_sort_kind Z3enums.BOOL_SORT)
+    in
+    let apply_to_bool f = Z3.FuncDecl.apply f actual_params_bool in
+    let b = apply_to_bool b_decl in
+    let a_time_x_s =
+      List.map2_exn a_decls actual_params_int ~f:(fun a_decl x ->
+          let a = apply_to_bool a_decl in
+          Z3.Arithmetic.mk_mul ctx [ a; x ])
+    in
+    let f_linear = Z3.Arithmetic.mk_add ctx (b :: a_time_x_s) in
     match p with
     | None -> f_linear
     | Some n ->
         Z3.Arithmetic.Integer.mk_mod ctx f_linear
           (Z3.Arithmetic.Integer.mk_numeral_i ctx n)
-  in
-  f_linear
 
 let declare_f_inv (ctx : Z3.context) (params : annotated_identifier list)
     (x : annotated_identifier) : Z3.Expr.expr list -> Z3.Expr.expr =
@@ -93,8 +103,8 @@ let declare_f_inv (ctx : Z3.context) (params : annotated_identifier list)
           sort_x
       in
       Z3.FuncDecl.apply f_inv
-  | TIntegerBounded n -> define_f_linear ctx (Some n)
-  | TInteger -> define_f_linear ctx None
+  | TIntegerBounded n -> define_f_linear ~p:(Some n) ctx params x
+  | TInteger -> define_f_linear ~p:None ctx params x
 
 (** Given [(vq@2 + r1{1}) % 32] and [r1 : Bool], declares a function [f-inv] and
     gives a constraint such that [f-inv] is the inverse in x of [f].*)
@@ -122,13 +132,14 @@ let mk_f_inv_constr (ctx : Z3.context) (e : typed_expr)
     Z3.Boolean.mk_implies ctx
       (Z3.Boolean.mk_and ctx (List.map all_vars_constrs ~f:snd))
       (Z3.Boolean.mk_and ctx [ f_f_inv; f_inv_f ])
+    |> z3_simplify_finv_expr ctx
   in
   (f_inv, mk_forall_expr ctx (List.map all_vars_constrs ~f:fst) impl)
 
 (** Performs the invertibility check. y_vec are the free variables of e *)
 let is_invertible (ctx : Z3.context) (e : typed_expr)
     (y_vec : annotated_identifier list) (x : annotated_identifier) : bool =
-  let solver = Z3.Solver.mk_simple_solver ctx in
+  let solver = Z3.Solver.mk_solver ctx None in
   let solver_params = Z3.Params.mk_params ctx in
   Z3.Params.add_int solver_params
     (Z3.Symbol.mk_string ctx "timeout")

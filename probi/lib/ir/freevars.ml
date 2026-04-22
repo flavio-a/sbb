@@ -14,16 +14,22 @@ let union : var_set -> var_set -> var_set = Set.union
 let union_list : var_set list -> var_set = Set.union_list (module String)
 let remove : var_set -> identifier -> var_set = Set.remove
 
+(* Global counter for fresh names *)
+let fresh_global_counter : int ref = ref 0
+let is_digit (c : char) = match c with '0' .. '9' -> true | _ -> false
+
 (** Get a name fresh wrt to the given set of identifiers. *)
 let fresh_name ?(prefix : string = "fresh") (varset : var_set) : identifier =
-  let prefix, n =
+  let prefix =
     match String.rsplit2 prefix ~on:'@' with
-    | None -> (prefix, 0)
-    | Some (start, finish) -> (
-        try (start, Int.of_string finish + 1) with _ -> (prefix, 0))
+    | None -> prefix
+    | Some (start, finish) ->
+        if String.for_all ~f:is_digit finish then start else prefix
   in
-  let rec get_new (n : int) : string =
+  let rec get_new (() : unit) : string =
+    let n = !fresh_global_counter in
+    fresh_global_counter := n + 1;
     let fresh = prefix ^ "@" ^ Int.to_string n in
-    if Set.mem varset fresh then get_new (n + 1) else fresh
+    if Set.mem varset fresh then get_new () else fresh
   in
-  get_new n
+  get_new ()

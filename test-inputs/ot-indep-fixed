@@ -33,4 +33,4 @@ unifn := U(32)
 |-
 
 ((c{1} ~ muc) * (own(r1{1}) /\ own(r0{1}) /\ own(e{1})))
-/\ (own(c{1}) * (own(m1c{1}) /\ own(d{1}) /\ own(rd{1}) /\ own(f0{1}) /\ own(f1{1})))
+/\ (own((c ? m0 : m1){1}) * (own(d{1}) /\ own(rd{1}) /\ own(f0{1}) /\ own(f1{1})))

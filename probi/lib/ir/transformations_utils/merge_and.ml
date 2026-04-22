@@ -69,7 +69,7 @@ let merge_distr_star (p : assertion) : assertion =
   | _ -> p
 
 let combine_names (mu_list : distribution list) : identifier =
-  "#evar#" ^ (List.map mu_list ~f:show_distribution |> String.concat ~sep:"-")
+  "#mu#" ^ (List.map mu_list ~f:show_distribution |> String.concat ~sep:"-")
 
 (* The constraint is an ∧ of all the marginals. *)
 let make_marginals_constraints

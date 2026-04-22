@@ -34,6 +34,7 @@
     - [x] can definitely use it before sending to SMT-solver with no consequence
     - [ ] can I use it during the search when `Q` is a *-disjunct?
       - unlikely because syntactic frame inference is too weak
+      - however, if `Q = Q_1 * Q_2` and `Q_2` is not precise, solving first `P ⊢ Q_1` and then using frame inference to get to `Q_2` may work
   - [ ] prove pure/sure facts in `Q` independently and add them in `P` for the rest
     - basically code `P ⊢ |E<i>| * Q` iff `P ⊢ |E<i>|` and `P * |E<i>| ⊢ Q`
     - how does this interact with existentials? I think I have to force a unique resolution (which is bad because one side may not have enough information to resolve the existential)
@@ -43,11 +44,10 @@
 
 # TODO list
 - [x] existential through conditioning: allow to instantiate a conditioning through an existential, but enforce the same unification across all instantiations
+- [ ] implement `marginal(mu)[i] = mu'` as a kind of distribution itself and not as something special in `expr`
+- [ ] remove variables starting from `Q` and constructing the set of "reachable" variables from there
 - [ ] better existential matching through marginals constraints
-
-- [ ] use unique global counter to make sure fresh names are fresh even comparing to stuff that existed previously/will exist in the future
-
-- [ ] conditioning syntax (allow `P` to depend on `v`)
+- [x] use unique global counter to make sure fresh names are fresh even comparing to stuff that existed previously/will exist in the future
 - [x] `precise_assertions.make_precise_assertion`: TODO rename bound variables on conds to avoid captures
 - [ ] split pair equalities (?)
 
@@ -61,12 +61,14 @@
   - [ ] define the language
   - [ ] typechecking
 
+- [ ] conditioning syntax (allow `P` to depend on `v`)
+
 # Test inputs
 - [x] [conditional-indep](test-inputs/conditional-indep): conditionals instantiation
 - [x] [ot-indep](test-inputs/ot-indep): invalid
 - [x] [ot-indep-inspired](test-inputs/ot-indep-inspired): match otp + instantiation through existentials
 - [ ] [ot-indep-fixed](test-inputs/ot-indep-fixed): match otp + complex distribution unification
-- [ ] [otp-binary](test-inputs/otp-binary): complex distribution unification (marginals, reordering, delayed existentials)
+- [ ] [otp-binary](test-inputs/otp-binary): invalid and idk if it can be fixed
 - [x] [otp-unary](test-inputs/otp-unary): basic
 - [x] [otp-unary-scale-out](test-inputs/otp-unary-scale-out): basic (performance: conditionals instantiation)
 - [x] [otp-unary-scale-up](test-inputs/otp-unary-scale-up): basic (performance: conditionals instantiation)

@@ -269,6 +269,7 @@ let match_unif_transform (ctx : Z3.context)
    let%bind () = match_unif_transform_check_own lambda gamma p y_vec in
    (* e2' defines a function invertible in e1_name, for every value of y_vec *)
    let%bind () = match_unif_transform_check_f_inv ctx e2' y_vec e1_var in
+   (* Printf.sprintf "matched!" |> Stdlib.print_endline; *)
    return ())
   |> Option.is_some
 
