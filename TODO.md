@@ -45,7 +45,7 @@
 # TODO list
 - [x] existential through conditioning: allow to instantiate a conditioning through an existential, but enforce the same unification across all instantiations
 - [ ] implement `marginal(mu)[i] = mu'` as a kind of distribution itself and not as something special in `expr`
-- [ ] remove variables starting from `Q` and constructing the set of "reachable" variables from there
+- [x] remove variables starting from `Q` and constructing the set of "reachable" variables from there
 - [ ] better existential matching through marginals constraints
 - [x] use unique global counter to make sure fresh names are fresh even comparing to stuff that existed previously/will exist in the future
 - [x] `precise_assertions.make_precise_assertion`: TODO rename bound variables on conds to avoid captures

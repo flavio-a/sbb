@@ -13,6 +13,8 @@ let add : var_set -> identifier -> var_set = Set.add
 let union : var_set -> var_set -> var_set = Set.union
 let union_list : var_set list -> var_set = Set.union_list (module String)
 let remove : var_set -> identifier -> var_set = Set.remove
+let inter : var_set -> var_set -> var_set = Set.inter
+let is_empty : var_set -> bool = Set.is_empty
 
 (* Global counter for fresh names *)
 let fresh_global_counter : int ref = ref 0

@@ -1,6 +1,7 @@
 (** Description of the internal representation of the solver's state *)
 
 open Ir.Types
+open Ir.Freevars
 open Ir.Expr
 open Ir.Distribution
 open Ir.Assertions
@@ -26,6 +27,12 @@ let is_existential_qi (qi : quantified_identifier) : bool =
 let to_identifier (qi : quantified_identifier) : identifier =
   match qi with
   | QIUniversal (id, _) | QIExistential (id, _) | QIConditioning (id, _) -> id
+
+let fv_qi (qi : quantified_identifier) : var_set =
+  match qi with
+  | QIUniversal (id, _) -> singleton id
+  | QIExistential (id, _) -> singleton id
+  | QIConditioning (id, mu) -> add (fv_distribution mu) id
 
 type goal = {
   lambda : quantified_identifier list;

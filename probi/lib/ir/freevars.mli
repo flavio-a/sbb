@@ -9,6 +9,8 @@ val add : var_set -> string -> var_set
 val union : var_set -> var_set -> var_set
 val union_list : var_set list -> var_set
 val remove : var_set -> string -> var_set
+val inter : var_set -> var_set -> var_set
+val is_empty : var_set -> bool
 
 val fresh_name : ?prefix:string -> var_set -> string
 (** Get a name fresh wrt to the given set of identifiers. *)

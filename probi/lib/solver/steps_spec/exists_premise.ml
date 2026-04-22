@@ -9,7 +9,7 @@ open Base
 (* (∃ x . P) ⊢ Q   iff    ∀ x. (P ⊢ Q)     under suitable α-conversion.  *)
 let exists_premise_once ({ lambda; gamma; p; q } : goal) : goal * bool =
   (* Lifts existentials in P to the top of the top-most bunch *)
-  let p = lift_exists_bunch p in
+  let p = lift_exists_bunch ~lift_above_and:true p in
   match is_existential p with
   | None -> ({ lambda; gamma; p; q }, false)
   | Some (x, tau_x, p') ->

@@ -250,7 +250,12 @@ let match_unif_transform (ctx : Z3.context)
    (* e1 and e2 must have the same type *)
    let%bind () = Option.some_if (is_same_type e1.tau e2.tau) () in
    (* e1 must appear as a subexpression of e2 *)
-   let e1_name = fresh_name ~prefix:"ut_var1" (fv_expr e2) in
+   let fv_e2 = fv_expr e2 in
+   let e1_prefix = "#x_inv" in
+   let e1_name =
+     if mem fv_e2 e1_prefix then e1_prefix
+     else fresh_name ~prefix:e1_prefix fv_e2
+   in
    let e1_var =
      {
        id = e1_name;
