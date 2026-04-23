@@ -270,7 +270,7 @@ let compute_frame_inner2 (ctx : Z3.context) (vars : variables_environment)
           |> Result.ok
           |> Option.value ~default:false
         in
-        if is_unused then Either.First p_leaf else Either.Second p_leaf)
+        if is_unused then First p_leaf else Second p_leaf)
   in
   ({ conds = []; ps = leaves_p }, leaves_unused)
 

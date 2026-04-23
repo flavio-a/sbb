@@ -21,8 +21,8 @@ let frame_persistent_inner (state : goal) : goal * bool =
       let pure_sures, rest =
         List.partition_map ps ~f:(fun p ->
             is_sure_pure p
-            |> Option.map ~f:(fun e -> Base__.Either.First e)
-            |> Option.value ~default:(Base__.Either.Second p))
+            |> Option.map ~f:(fun e -> Either.First e)
+            |> Option.value ~default:(Either.Second p))
       in
       let new_gamma =
         (List.concat_map pure_sures ~f:split_and

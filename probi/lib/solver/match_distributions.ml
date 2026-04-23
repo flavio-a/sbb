@@ -7,6 +7,7 @@ open Ir.Assertions
 open Ir.Transformations
 open Smtencoding.Invert_functions
 open Unifiers
+open Properties
 open State_t
 open Base
 open Base.Option.Let_syntax
@@ -192,10 +193,16 @@ let match_unif_transform_check_mu (mu : distribution) : basic_var_type option =
       return (TPair (tau_1, tau_2)) *)
   | Id _ -> None (* TODO approximation *)
 
-let match_unif_transform_check_own (lambda : quantified_identifier list)
+(** Check if P entails "determinization" of all variables in y_vex.
+
+    P entails determinization of variable [[y]] if
+    - [[y]] is already deterministic (ie. quantified)
+    - P is precise and entails ownership of [[y]] *)
+let match_unif_transform_check_determinism (lambda : quantified_identifier list)
     (_gamma : typed_expr list) (p : assertion)
     (y_vex : annotated_identifier list) : unit option =
   let lambda_vars = List.map lambda ~f:to_identifier in
+  let is_quantified x = List.mem ~equal:equal_identifier lambda_vars x.id in
   let match_own_in_p (x : annotated_identifier) : bool =
     let tau_x = get_basic_type x.tau.var_type |> Option.value_exn in
     let mux_name =
@@ -215,16 +222,11 @@ let match_unif_transform_check_own (lambda : quantified_identifier list)
       p x mux
     |> Option.is_some
   in
-  List.fold_result y_vex ~init:() ~f:(fun () x ->
-      let is_owned =
-        (* We own quantified variables *)
-        List.mem ~equal:equal_identifier lambda_vars x.id
-        (* We own any variable that can be matched in P (we use non-recursive
-           matches for this, so it must explicitly appear as x ~ µ) *)
-        || match_own_in_p x
-      in
-      Result.ok_if_true is_owned ~error:())
-  |> Result.ok
+  let is_deterministic =
+    if is_precise p then fun x -> is_quantified x || match_own_in_p x
+    else fun x -> is_quantified x
+  in
+  List.for_all y_vex ~f:is_deterministic |> Fn.flip Option.some_if ()
 
 (* Doesn't get y_vec because it also needs types of variables, so it extracts them directly from e1' *)
 let match_unif_transform_check_f_inv (ctx : Z3.context) (e1' : typed_expr)
@@ -271,7 +273,7 @@ let match_unif_transform (ctx : Z3.context)
      |> List.filter ~f:(fun y -> not (equal_identifier e1_name y.id))
    in
    (* P entails ownership of all variables in y_vec *)
-   let%bind () = match_unif_transform_check_own lambda gamma p y_vec in
+   let%bind () = match_unif_transform_check_determinism lambda gamma p y_vec in
    (* e2' defines a function invertible in e1_name, for every value of y_vec *)
    let%bind () = match_unif_transform_check_f_inv ctx e2' y_vec e1_var in
    (* Printf.sprintf "matched!" |> Stdlib.print_endline; *)

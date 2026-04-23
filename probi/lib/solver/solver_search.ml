@@ -7,8 +7,6 @@ open Step_output_monad
 open Normalizing_steps
 open Solve_goal_precise
 open Solve_steps
-open Mtime
-open Mtime_clock
 open Base
 
 let myprint s =
@@ -51,11 +49,3 @@ let solver_search (ctx : Z3.context) (solver : Z3.Solver.solver)
                 Progress ((), info')))
   in
   go state
-
-(* Timed version of the solver search. Returns the result and the time. *)
-let solver_search_timed (ctx : Z3.context) (solver : Z3.Solver.solver)
-    (vars : variables_environment) (state : goal) : unit step_output * span =
-  let clock = counter () in
-  let output = solver_search ctx solver vars state |> run_step_state in
-  let duration = count clock in
-  (output, duration)

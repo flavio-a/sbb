@@ -1,0 +1,32 @@
+// inspired by independency of oblivious transfer but made so it works with existentials
+m0 : Int
+m1 : Int
+c : Bool
+r0 : Int
+r1 : Int
+d : Bool
+rd : Int
+r1d : Int
+e : Bool
+f0 : Int
+f1 : Int
+mu0 : Distr(Int[32]) @universal
+mu1 : Distr(Int[32]) @universal
+muc : Distr(Bool) @universal
+%
+flip := Ber(f0.5)
+unifn := U(32)
+%
+
+%
+
+  (m0{1} ~ mu0) * (m1{1} ~ mu1) * (c{1} ~ muc) * (d{1} ~ flip)
+* (r0{1} ~ unifn) * (r1{1} ~ unifn)
+* |(rd = d ? r1 : r0){1}| * |(r1d = d ? r0 : r1){1}| * |(e = c ^ d){1}|
+* |(f0 = (m0 + (e ? r1 : r0)) % 32){1}| * |(f1 = (m1 + (e ? r0 : r1)) % 32){1}|
+
+|-
+
+((c{1} ~ muc) * own(r1{1}) * own(r0{1}) * own(e{1}))
+/\ (C muc -> vc . |(c = vc){1}| * own((c ? m0 : m1){1})
+                  * (own(d{1}) /\ (own(d{1}) * own(f0{1})) /\ (own(d{1}) * own(f1{1}))))

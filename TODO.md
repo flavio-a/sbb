@@ -43,6 +43,8 @@
   - [x] search for irrelevant *-disjuncts in P
 
 # TODO list
+- [x] move non-program variables from `parsed_file.variables_types` to `lambda` (so all remaining variables in `parsed_file.variables_types` are program variables)
+  - [ ] implement this change in the types
 - [x] existential through conditioning: allow to instantiate a conditioning through an existential, but enforce the same unification across all instantiations
 - [ ] implement `marginal(mu)[i] = mu'` as a kind of distribution itself and not as something special in `expr`
 - [x] remove variables starting from `Q` and constructing the set of "reachable" variables from there
@@ -50,6 +52,7 @@
 - [x] use unique global counter to make sure fresh names are fresh even comparing to stuff that existed previously/will exist in the future
 - [x] `precise_assertions.make_precise_assertion`: TODO rename bound variables on conds to avoid captures
 - [ ] split pair equalities (?)
+- [ ] better substitution: currently if `false = ¬d`, `¬d` doesn't get replaced by `false`. Ideally I should observe that `false = ¬d` can be rewritten as `d = true`
 
 - [x] extend types: bounded integers
   - [x] support in ast and parser
@@ -67,6 +70,7 @@
 - [x] [conditional-indep](test-inputs/conditional-indep): conditionals instantiation
 - [x] [ot-indep](test-inputs/ot-indep): invalid
 - [x] [ot-indep-inspired](test-inputs/ot-indep-inspired): match otp + instantiation through existentials
+- [ ] [ot-indep-inspired2](test-inputs/ot-indep-inspired2): delayed change of variable
 - [ ] [ot-indep-fixed](test-inputs/ot-indep-fixed): match otp + complex distribution unification
 - [ ] [otp-binary](test-inputs/otp-binary): invalid and idk if it can be fixed
 - [x] [otp-unary](test-inputs/otp-unary): basic

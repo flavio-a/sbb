@@ -2,8 +2,8 @@
 k : Int
 m : Int
 c : Int
+msgsampl : Distr(Int[32]) @universal
 %
-msgsampl := U(32)
 unif := U(32)
 %
 

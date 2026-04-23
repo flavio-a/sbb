@@ -43,7 +43,7 @@ let remove_variables_inner (state : goal) : goal * bool =
     { lambda_rest = lambda; gamma_rest = gamma; fv_set = union (fv p) (fv q) }
   in
   let { lambda_rest; gamma_rest; _ } = step_fixpoint start_st in
-  if List.is_empty lambda_rest then (state, false)
+  if List.is_empty gamma_rest && List.is_empty lambda_rest then (state, false)
   else
     let new_lambda =
       List.filter lambda ~f:(fun qi ->
