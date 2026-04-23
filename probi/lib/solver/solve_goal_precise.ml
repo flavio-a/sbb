@@ -16,12 +16,17 @@ open Properties
 open Base
 
 (** Converts a goal into a pair of assertions and a variables_environment. *)
-let assertion_of_goal (vars : variables_environment)
-    ({ lambda; gamma; p; q } : goal) :
+let assertion_of_goal ({ prog_vars; lambda; gamma; p; q } : goal) :
     (variables_environment * assertion * assertion) step_stmonad =
   let make_id x var_type = (x, { var_type; qualifier = VarUniversal }) in
+  let program_vars =
+    List.Assoc.map
+      ~f:(fun var_type -> { var_type; qualifier = VarProgram })
+      prog_vars
+  in
   let%bind vars, constrs =
-    fold_step_output lambda ~init:(vars, []) ~f:(fun (vars, constrs) qid ->
+    fold_step_output lambda ~init:(program_vars, [])
+      ~f:(fun (vars, constrs) qid ->
         match qid with
         | QIUniversal (id, tau) -> return (vars @ [ make_id id tau ], constrs)
         | QIExistential _ -> fail EVar
@@ -64,10 +69,10 @@ let solve_goal_frame_inference (ctx : Z3.context) (solver : Z3.Solver.solver)
 
 (** Tries to encode the goal as precise and solve it using the SMT-solver. *)
 let solve_goal_precise (ctx : Z3.context) (solver : Z3.Solver.solver)
-    (vars : variables_environment) (state : goal) : unit step_stmonad =
+    (state : goal) : unit step_stmonad =
   let%bind () = progress_if_true (is_precise state.p) ~error:NotPrecise in
   let%bind () = progress_if_true (is_precise state.q) ~error:NotPrecise in
-  let%bind vars', p, q = assertion_of_goal vars state in
+  let%bind vars', p, q = assertion_of_goal state in
   let%bind p_prec = precise_assertion_of_assertion p |> of_or_error in
   let%bind q_prec = precise_assertion_of_assertion q |> of_or_error in
   (* Tries to solve with heuristic frame inference *)

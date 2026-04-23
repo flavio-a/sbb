@@ -7,11 +7,12 @@ open Normalizing_steps_t
 open Base
 
 (* (∃ x . P) ⊢ Q   iff    ∀ x. (P ⊢ Q)     under suitable α-conversion.  *)
-let exists_premise_once ({ lambda; gamma; p; q } : goal) : goal * bool =
+let exists_premise_once ({ prog_vars; lambda; gamma; p; q } : goal) :
+    goal * bool =
   (* Lifts existentials in P to the top of the top-most bunch *)
   let p = lift_exists_bunch ~lift_above_and:true p in
   match is_existential p with
-  | None -> ({ lambda; gamma; p; q }, false)
+  | None -> ({ prog_vars; lambda; gamma; p; q }, false)
   | Some (x, tau_x, p') ->
       (* α-conversion if x appears in q *)
       let fv_q = fv q in
@@ -29,7 +30,7 @@ let exists_premise_once ({ lambda; gamma; p; q } : goal) : goal * bool =
       in
       let new_lambda = lambda @ [ QIUniversal (new_x, tau_x) ] in
       let new_p = rename_variable x annotated_new_x p' in
-      ({ lambda = new_lambda; gamma; p = new_p; q }, true)
+      ({ prog_vars; lambda = new_lambda; gamma; p = new_p; q }, true)
 
 let exists_premise =
   iterate_while_fired ~step:(fire_of_flag ~f:exists_premise_once)

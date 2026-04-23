@@ -45,6 +45,7 @@ let c_frame ({ eta; v; exprs; p } : decorated_conditioning)
   Conditioning { eta; v; exprs; p = Star (p :: ps) |> aoat } |> aoat
 
 type step_inner_param = {
+  prog_vars : var_type definitions;
   lambda : quantified_identifier list;
   gamma : typed_expr list;
   p : assertion;
@@ -58,7 +59,7 @@ type step_inner_output =
   | SIStop of goal
 
 (* C-UNIT-R and C-FRAME-L in P, then C-CONS *)
-let conditioning_helper_p lambda gamma' q' (v : string) p_match ps' :
+let conditioning_helper_p prog_vars lambda gamma' q' (v : string) p_match ps' :
     goal step_stmonad =
   (* mu in P and eta in Q should be equal after unifiers *)
   (* C-UNIT-R if p_match is Dist *)
@@ -77,15 +78,15 @@ let conditioning_helper_p lambda gamma' q' (v : string) p_match ps' :
   (* C-CONS *)
   let new_state =
     Steps_spec.C_cons.c_cons_inner ~only_invertible:false
-      { lambda; gamma = gamma'; p = p'; q = q' }
+      { prog_vars; lambda; gamma = gamma'; p = p'; q = q' }
     |> Option.value_exn
   in
   return new_state
 
 (* Applies unifiers, C-UNIT-R in Q, C-FRAME in Q (if possible), C-UNIT-R in P
    and C-FRAME-L in P and finally C-CONS. *)
-let conditioning_helper_inner_q lambda gamma qs q'_cond idx p p_match ps'
-    unifiers : step_inner_output step_stmonad =
+let conditioning_helper_inner_q prog_vars lambda gamma qs q'_cond idx p p_match
+    ps' unifiers : step_inner_output step_stmonad =
   let rest_precise = List.for_alli qs ~f:(fun i q -> i = idx || is_precise q) in
   (* applies the unifiers to Q and gamma *)
   let qs' = List.map qs ~f:(apply_unifiers unifiers) in
@@ -96,15 +97,17 @@ let conditioning_helper_inner_q lambda gamma qs q'_cond idx p p_match ps'
     let q'_framed = c_frame q'_cond qs_others in
     (* This state will match the conditioning case of make_step_q *)
     (* C-UNIT-R and C-FRAME-L in P, then C-CONS *)
-    conditioning_helper_p lambda gamma' q'_framed q'_cond.v p_match ps'
+    conditioning_helper_p prog_vars lambda gamma' q'_framed q'_cond.v p_match
+      ps'
     >>| fun goal -> SIStop goal
   else (* If rest is not precise, cry and go on *)
-    return (SIContinue (true, { lambda; gamma = gamma'; p; qs = qs'; idx }))
+    return
+      (SIContinue (true, { prog_vars; lambda; gamma = gamma'; p; qs = qs'; idx }))
 
 (** Makes a step on the selected element of a *-conjunct. *)
-let make_step_q_inner (ctx : Z3.context) (_vars : variables_environment)
-    (params : step_inner_param) : step_inner_output step_stmonad =
-  let { lambda; gamma; p; qs; idx } = params in
+let make_step_q_inner (ctx : Z3.context) (params : step_inner_param) :
+    step_inner_output step_stmonad =
+  let { prog_vars; lambda; gamma; p; qs; idx } = params in
   let q' = List.nth_exn qs idx in
   (* Helper: replace element at idx in qs with q_new *)
   let replace_at qs q_new =
@@ -119,7 +122,9 @@ let make_step_q_inner (ctx : Z3.context) (_vars : variables_environment)
       if is_and q_out |> Option.is_some then fail AndUnsolvable
       else
         return
-          (SIContinue (true, { lambda; gamma; p; qs = replace_at qs q_out; idx }))
+          (SIContinue
+             ( true,
+               { prog_vars; lambda; gamma; p; qs = replace_at qs q_out; idx } ))
   | Dist (e, mu) -> (
       (* Tries to find a matching distribution *)
       match find_matching_distr ctx lambda gamma p e mu with
@@ -136,8 +141,8 @@ let make_step_q_inner (ctx : Z3.context) (_vars : variables_environment)
               (union (fv q') (of_list (List.map ~f:to_identifier lambda)))
           in
           let q'_cond = c_unit_r e mu' v' in
-          conditioning_helper_inner_q lambda gamma qs q'_cond idx p p_match ps'
-            unifiers)
+          conditioning_helper_inner_q prog_vars lambda gamma qs q'_cond idx p
+            p_match ps' unifiers)
   | Conditioning { eta; v = _; exprs; p = _ } -> (
       (* Q' is a conditioning: looks for a matching distribution in P *)
       match
@@ -153,8 +158,8 @@ let make_step_q_inner (ctx : Z3.context) (_vars : variables_environment)
           (* applies the unifiers to Q and gamma *)
           let q'' = apply_unifiers unifiers q' in
           let q'_cond = q'' |> is_conditioning |> Option.value_exn in
-          conditioning_helper_inner_q lambda gamma qs q'_cond idx p p_match ps'
-            unifiers)
+          conditioning_helper_inner_q prog_vars lambda gamma qs q'_cond idx p
+            p_match ps' unifiers)
   | Exist _ ->
       failwith
         "this shouldn't happen, make_step_q_inner should never be called on an \
@@ -166,18 +171,19 @@ let make_step_q_inner (ctx : Z3.context) (_vars : variables_environment)
 
 (** Output is either a new goal (some progress was made) or a reason for the
     failure of the goal resolution. *)
-let make_all_steps_q_inner (ctx : Z3.context) (vars : variables_environment)
-    (params : step_inner_param) : goal step_stmonad =
+let make_all_steps_q_inner (ctx : Z3.context) (params : step_inner_param) :
+    goal step_stmonad =
   let n = List.length params.qs in
   let rec go (progress : bool) (params : step_inner_param) :
       (bool * goal) step_stmonad =
-    match%bind make_step_q_inner ctx vars params with
+    match%bind make_step_q_inner ctx params with
     | SIStop state -> return (true, state)
-    | SIContinue (made_progress, { lambda; gamma; p; qs; idx }) ->
+    | SIContinue (made_progress, { prog_vars; lambda; gamma; p; qs; idx }) ->
         let progress' = progress || made_progress in
         if idx + 1 >= n then
-          return (progress', { lambda; gamma; p; q = Star qs |> aoat })
-        else go progress' { lambda; gamma; p; qs; idx = idx + 1 }
+          return
+            (progress', { prog_vars; lambda; gamma; p; q = Star qs |> aoat })
+        else go progress' { prog_vars; lambda; gamma; p; qs; idx = idx + 1 }
   in
   let%bind progress, new_state = go false params in
   if progress then return new_state else fail QNotStep
@@ -186,12 +192,10 @@ let make_all_steps_q_inner (ctx : Z3.context) (vars : variables_environment)
 
     Output is either a new goal (some progress was made) or a reason for the
     failure of the goal resolution. *)
-let make_step_q (ctx : Z3.context) (vars : variables_environment) (state : goal)
-    : goal step_stmonad =
-  let lambda = state.lambda in
-  let gamma = state.gamma in
-  let p = simplify_and_star state.p in
-  let q = lift_exists_bunch (simplify_and_star state.q) in
+let make_step_q (ctx : Z3.context) (state : goal) : goal step_stmonad =
+  let { prog_vars; lambda; gamma; p; q } = state in
+  let p = simplify_and_star p in
+  let q = lift_exists_bunch (simplify_and_star q) in
   match q.p with
   | Pure _ | Sure _ -> fail QNotStep
   | Dist (e, mu) -> (
@@ -200,19 +204,19 @@ let make_step_q (ctx : Z3.context) (vars : variables_environment) (state : goal)
       | Some (_, _, unifiers) ->
           (* If found, the goal is solved, but store unifiers in the state *)
           let%bind () = modify_unifiers (fun us -> unifiers @ us) in
-          return { lambda; gamma; p; q = pure_true }
+          return { prog_vars; lambda; gamma; p; q = pure_true }
       | None -> fail QNotStep)
   | Relational _ -> fail RelationalNotImplemented
   | And _ ->
       (* Tries to merge ands of distributions *)
       let new_q = merge_and_dist q in
       if is_and new_q |> Option.is_some then fail AndUnsolvable
-      else return { lambda; gamma; p; q = new_q }
+      else return { prog_vars; lambda; gamma; p; q = new_q }
   | Exist (x, tau_x, q') ->
       (* Rename x to be fresh *)
       let fvs =
         union
-          (of_list (List.map vars ~f:fst))
+          (of_list (List.map prog_vars ~f:fst))
           (of_list (List.map lambda ~f:to_identifier))
       in
       let x', q' =
@@ -228,8 +232,8 @@ let make_step_q (ctx : Z3.context) (vars : variables_environment) (state : goal)
           (x', rename_variable x annotated_x' q')
         else (x, q')
       in
-      return
-        { lambda = lambda @ [ QIExistential (x', tau_x) ]; gamma; p; q = q' }
+      let new_lambda = lambda @ [ QIExistential (x', tau_x) ] in
+      return { prog_vars; lambda = new_lambda; gamma; p; q = q' }
   | Conditioning { eta; v; exprs; p = _q' } -> (
       (* Q is a conditioning: looks for a matching distribution in P and applies C-CONS *)
       match
@@ -243,10 +247,11 @@ let make_step_q (ctx : Z3.context) (vars : variables_environment) (state : goal)
           let q' = apply_unifiers unifiers q in
           let gamma' = List.map gamma ~f:(apply_unifiers_expr unifiers) in
           (* C-UNIT-R and C-FRAME-L in P, then C-CONS *)
-          conditioning_helper_p lambda gamma' q' v p_match ps'
+          conditioning_helper_p prog_vars lambda gamma' q' v p_match ps'
       (* Fallback to SMT *)
       | None -> fail QNotStep)
-  | Star qs -> make_all_steps_q_inner ctx vars { lambda; gamma; p; qs; idx = 0 }
+  | Star qs ->
+      make_all_steps_q_inner ctx { prog_vars; lambda; gamma; p; qs; idx = 0 }
 
 (* ========================================================================== *)
 
@@ -334,7 +339,7 @@ let instantiate_conditioning_var ~(strategy : goal -> unit step_stmonad)
           |> Or_error.ok_exn
           |> apply_unifiers_expr unifiers)
     in
-    { lambda; gamma; p; q }
+    { prog_vars = state.prog_vars; lambda; gamma; p; q }
   in
   (* Goals are obtained by replacing x with a value from the domain *)
   let%bind active_unifiers =

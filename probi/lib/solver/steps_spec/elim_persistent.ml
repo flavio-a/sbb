@@ -20,11 +20,12 @@ let elim_pure_sure (e : typed_expr) : assertion list -> assertion list =
 let elim_something (e : typed_expr) : assertion list -> bool =
   List.exists ~f:(match_pure_sure e)
 
-let elim_persistent ({ lambda; gamma; p; q } : goal) : step_output =
+let elim_persistent (state : goal) : step_output =
+  let { prog_vars; lambda; gamma; p; q } = state in
   (* Lifts sure (and pure) in Q to the top of bunches *)
   let q = sure_no_and q in
   match is_star q with
-  | None -> NotFired { lambda; gamma; p; q }
+  | None -> NotFired state
   | Some qs ->
       (* Splits up conjoined assertions, removes any assertion that is just [true] or |true| from qs *)
       let qs =
@@ -37,5 +38,5 @@ let elim_persistent ({ lambda; gamma; p; q } : goal) : step_output =
         List.fold gamma ~init:(qs, false) ~f:(fun (qs', fired) e ->
             (elim_pure_sure e qs', fired || elim_something e qs'))
       in
-      let new_goal = { lambda; gamma; p; q = Star qs' |> aoat } in
+      let new_goal = { prog_vars; lambda; gamma; p; q = Star qs' |> aoat } in
       if fired then Fired [ new_goal ] else NotFired new_goal

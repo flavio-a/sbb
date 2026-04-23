@@ -38,7 +38,7 @@ let rec step_fixpoint (st : iteration_state) : iteration_state =
 (* Removes variables from lambda and expressions from gamma if they don't share
    variables with P and Q. *)
 let remove_variables_inner (state : goal) : goal * bool =
-  let { lambda; gamma; p; q } = state in
+  let { prog_vars; lambda; gamma; p; q } = state in
   let start_st =
     { lambda_rest = lambda; gamma_rest = gamma; fv_set = union (fv p) (fv q) }
   in
@@ -53,6 +53,6 @@ let remove_variables_inner (state : goal) : goal * bool =
       List.filter gamma ~f:(fun e ->
           List.mem ~equal:equal_typed_expr gamma_rest e |> not)
     in
-    ({ lambda = new_lambda; gamma = new_gamma; p; q }, true)
+    ({ prog_vars; lambda = new_lambda; gamma = new_gamma; p; q }, true)
 
 let remove_variables = fire_of_flag ~f:remove_variables_inner

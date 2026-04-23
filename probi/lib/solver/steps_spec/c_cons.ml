@@ -13,8 +13,8 @@ let some_intersection ~(equal : 'a -> 'a -> bool) (xs : 'a list) (ys : 'a list)
 
 let expr_common = some_intersection ~equal:equal_typed_expr
 
-let c_cons_inner ~(only_invertible : bool) ({ lambda; gamma; p; q } : goal) :
-    goal option =
+let c_cons_inner ~(only_invertible : bool)
+    ({ prog_vars; lambda; gamma; p; q } : goal) : goal option =
   (* Check that both p and q are conditioning with the same eta at top level *)
   let%bind { eta; v; p = p'; exprs = exprsp } = is_conditioning p in
   let%bind { eta = etaq; v = vq; p = q'; exprs = exprsq } = is_conditioning q in
@@ -32,8 +32,8 @@ let c_cons_inner ~(only_invertible : bool) ({ lambda; gamma; p; q } : goal) :
     }
   in
   let q'' = rename_variable vq { id = v; tau = tau_v; idx = None } q' in
-  return
-    { lambda = lambda @ [ QIConditioning (v, eta) ]; gamma; p = p'; q = q'' }
+  let lambda' = lambda @ [ QIConditioning (v, eta) ] in
+  return { prog_vars; lambda = lambda'; gamma; p = p'; q = q'' }
 
 (** C-CONS.
 

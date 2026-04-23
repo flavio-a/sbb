@@ -30,8 +30,8 @@ let run filename : unit =
         ]
     in
     let solver = Z3.Solver.mk_simple_solver ctx in
-    let solver_vars, goal = goal_of_parsed_file parsed_file in
-    let result, duration = solver_search_timed ctx solver solver_vars goal in
+    let goal = goal_of_parsed_file parsed_file in
+    let result, duration = solver_search_timed ctx solver goal in
     show_unit_step_output result |> Stdlib.print_endline;
     if (Local_config.get ()).time_solver then
       Printf.sprintf "Time taken by the solver: %ss" (print_duration duration)

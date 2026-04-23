@@ -77,10 +77,10 @@ let%expect_test _ =
   |> show_precise_assertion |> Stdlib.print_endline;
   [%expect
     {|
-    { conds = [(Ber(p), "v@0"); (Ber(p), "p@0")];
+    { conds = [(Ber(p), "v@0"); (Ber(p), "p@1")];
       ps =
       [(PrecisePure { expr = p = 1.00; tau = Bool });
-        (PrecisePure { expr = p@0 = 1.00; tau = Bool })]
+        (PrecisePure { expr = p@1 = 1.00; tau = Bool })]
       }
     |}]
 
@@ -100,9 +100,9 @@ let%expect_test _ =
   |> show_precise_assertion |> Stdlib.print_endline;
   [%expect
     {|
-    { conds = [(Ber(p), "v@0"); (Ber(p), "v@1")];
+    { conds = [(Ber(p), "v@2"); (Ber(p), "v@3")];
       ps =
-      [(PrecisePure { expr = v@0 = false; tau = Bool });
-        (PrecisePure { expr = v@1 = false; tau = Bool })]
+      [(PrecisePure { expr = v@2 = false; tau = Bool });
+        (PrecisePure { expr = v@3 = false; tau = Bool })]
       }
     |}]

@@ -5,7 +5,7 @@ open State_t
 open Base
 open Base.Printf
 
-let string_of_goal ({ lambda; gamma; p; q } : goal) : string =
+let string_of_goal ({ prog_vars = _; lambda; gamma; p; q } : goal) : string =
   let lambda_string =
     List.map lambda ~f:show_quantified_identifier |> String.concat ~sep:"\n  "
   in

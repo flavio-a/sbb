@@ -73,7 +73,7 @@ let rewrite_first_def_eq ({ gamma_rewritten; gamma; p; q } : local_goal) :
   let gamma_rewritten' = (x, e_x) :: gamma_rewritten in
   return { gamma_rewritten = gamma_rewritten'; gamma = gamma'; p; q }
 
-let as_rewrite_inner ({ lambda; gamma; p; q } : goal) : goal * bool =
+let as_rewrite_inner ({ prog_vars; lambda; gamma; p; q } : goal) : goal * bool =
   (* Makes the initial local goal with empty gamma_rewritten *)
   let initial_state = { gamma_rewritten = []; gamma; p; q } in
   (* recursively applies rewrite_first_def_eq until it returns None. *)
@@ -84,6 +84,7 @@ let as_rewrite_inner ({ lambda; gamma; p; q } : goal) : goal * bool =
   in
   let { gamma_rewritten; gamma; p; q }, applied = go initial_state false in
   ( {
+      prog_vars;
       lambda;
       gamma = List.rev_map_append ~f:expr_of_def_equality gamma_rewritten gamma;
       p;

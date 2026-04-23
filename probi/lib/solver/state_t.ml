@@ -35,6 +35,7 @@ let fv_qi (qi : quantified_identifier) : var_set =
   | QIConditioning (id, mu) -> add (fv_distribution mu) id
 
 type goal = {
+  prog_vars : var_type definitions;
   lambda : quantified_identifier list;
   gamma : typed_expr list;
   p : assertion;
