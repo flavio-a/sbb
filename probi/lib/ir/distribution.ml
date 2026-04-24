@@ -44,6 +44,11 @@ let is_distribution_id (mu : distribution) : bool =
   | Id _ -> true
   | BernoulliF _ | BernoulliI _ | Uniform _ | IndepProd _ | Marginal _ -> false
 
+let is_distribution_id_new (mu : distribution) : annotated_identifier option =
+  match mu with
+  | Id x -> Some x
+  | BernoulliF _ | BernoulliI _ | Uniform _ | IndepProd _ | Marginal _ -> None
+
 let rec flatten_finite_distribution_support (supp : finite_distribution_support)
     : finite_distribution_support list =
   match supp with
@@ -170,6 +175,22 @@ let rec fv_distribution (mu : distribution) : var_set =
   | IndepProd (mu1, mu2) -> union (fv_distribution mu1) (fv_distribution mu2)
   | Marginal (mu, _) -> fv_distribution mu
   | Id x -> singleton x.id
+
+let rec fv_annotated_distribution (mu : distribution) :
+    annotated_identifier list =
+  match mu with
+  | BernoulliF _ -> []
+  | BernoulliI x -> [ x ]
+  | Uniform _ -> []
+  | IndepProd (mu1, mu2) ->
+      let var1 = fv_annotated_distribution mu1 in
+      let var2 = fv_annotated_distribution mu2 in
+      (* Assumes typechecking, so a var has always the same type *)
+      List.merge ~compare:(fun x1 x2 -> String.compare x1.id x2.id) var1 var2
+      |> List.remove_consecutive_duplicates ~equal:(fun x1 x2 ->
+          String.equal x1.id x2.id)
+  | Marginal (mu, _) -> fv_annotated_distribution mu
+  | Id x -> [ x ]
 
 (* Substitutions *)
 let rename_var_distribution (oldx : identifier) (newx : annotated_identifier) :

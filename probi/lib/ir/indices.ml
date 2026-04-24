@@ -19,5 +19,5 @@ let rec indices_typed_expr (e : typed_expr) : idx_set =
       union
         (union (indices_typed_expr a1) (indices_typed_expr a2))
         (indices_typed_expr a3)
-  | MarginalEq _ -> empty
+  | DistributionEq _ -> empty
   | ProbOf _ -> empty

@@ -29,6 +29,7 @@ type distribution_support =
 [@@deriving eq]
 
 val is_distribution_id : distribution -> bool
+val is_distribution_id_new : distribution -> annotated_identifier option
 
 val flatten_finite_distribution_support :
   finite_distribution_support -> finite_distribution_support list
@@ -65,6 +66,9 @@ val is_finite_support : distribution -> bool
 
 val fv_distribution : distribution -> var_set
 (** Free variables of a distribution *)
+
+val fv_annotated_distribution : distribution -> annotated_identifier list
+(** The set of variables in a distribution, annotated *)
 
 val rename_var_distribution :
   identifier -> annotated_identifier -> distribution -> distribution

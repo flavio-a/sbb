@@ -36,7 +36,7 @@ type expr =
   | Unop of expr_un_op * typed_expr
   | Binop of expr_bin_op * typed_expr * typed_expr
   | TernaryOp of typed_expr * typed_expr * typed_expr
-  | MarginalEq of distribution * int list * distribution
+  | DistributionEq of distribution * distribution
   | ProbOf of distribution * value
 [@@deriving eq, show]
 

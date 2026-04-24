@@ -84,7 +84,8 @@ let make_marginals_constraints
        ~f:(fun (idx, constrs) (_, mu_local, tau_out_local) ->
          let idxs_len = List.length (flatten_pair_types tau_out_local) in
          let idxs = List.init idxs_len ~f:(( + ) idx) in
-         let expr = MarginalEq (mu, idxs, mu_local) in
+         let mu_marginal = Marginal (mu, idxs) in
+         let expr = DistributionEq (mu_marginal, mu_local) in
          ( idx + idxs_len,
            {
              tau = TBoolean;

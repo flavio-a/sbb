@@ -61,12 +61,10 @@ type expr =
         fun fmt (ag, a1, a2) ->
           fprintf fmt "%s ? %s : %s" (show_expr ag.expr) (show_expr a1.expr)
             (show_expr a2.expr)]
-  | MarginalEq of distribution * int list * distribution
+  | DistributionEq of distribution * distribution
       [@printer
-        fun fmt (mu, idx_list, mu') ->
-          fprintf fmt "marginal(%s)[%s] = (%s)" (show_distribution mu)
-            (List.map idx_list ~f:Int.to_string |> String.concat ~sep:", ")
-            (show_distribution mu')]
+        fun fmt (mu1, mu2) ->
+          fprintf fmt "%s = %s" (show_distribution mu1) (show_distribution mu2)]
   | ProbOf of distribution * value
       [@printer
         fun fmt (mu, v) ->
@@ -129,8 +127,8 @@ let rec normalize_equalities (b : typed_expr) : typed_expr =
       let b2 = normalize_equalities b2 in
       (match (is_id b1, is_id b2) with
         | None, None -> (b1, b2)
-        | None, Some _ -> (b2, b1)
         | Some _, None -> (b1, b2)
+        | None, Some _ -> (b2, b1)
         | Some x1, Some x2 ->
             if le_identifiers_kind x1 x2 then (b1, b2) else (b2, b1))
       |> fun (b1, b2) -> Binop (Equal, b1, b2) |> wrap_in_b
@@ -144,7 +142,15 @@ let rec normalize_equalities (b : typed_expr) : typed_expr =
           normalize_equalities b1,
           normalize_equalities b2 )
       |> wrap_in_b
-  | MarginalEq (_, _, _) | ProbOf (_, _) -> b
+  | DistributionEq (mu1, mu2) ->
+      (match (is_distribution_id_new mu1, is_distribution_id_new mu2) with
+        | None, None -> (mu1, mu2)
+        | Some _, None -> (mu1, mu2)
+        | None, Some _ -> (mu2, mu1)
+        | Some x1, Some x2 ->
+            if le_identifiers_kind x1 x2 then (mu1, mu2) else (mu2, mu1))
+      |> fun (mu1, mu2) -> DistributionEq (mu1, mu2) |> wrap_in_b
+  | ProbOf (_, _) -> b
 
 (** Recompute types of compound expressions.
 
@@ -204,7 +210,7 @@ let rec recompute_types (e : typed_expr) : typed_expr =
         | _ -> failwith "typecheck failure"
       in
       { expr = TernaryOp (eg, e1, e2); tau }
-  | MarginalEq _ | ProbOf _ -> e
+  | DistributionEq _ | ProbOf _ -> e
 
 (* Evaluates a unop if the operand is known enough *)
 let eval_unop (op : expr_un_op) (e' : typed_expr) : expr =
@@ -333,7 +339,7 @@ let simplify_expr (e : typed_expr) : typed_expr =
             else TernaryOp (eg, e1, e2) |> wrap_in_tau
         | Some false -> e2
         | Some true -> e1)
-    | MarginalEq (_, _, _) | ProbOf (_, _) -> e
+    | DistributionEq _ | ProbOf _ -> e
   in
   go e |> normalize_equalities
 
@@ -346,7 +352,8 @@ let rec fv_expr (a : typed_expr) : var_set =
   | Binop (_, a1, a2) -> union (fv_expr a1) (fv_expr a2)
   | TernaryOp (ag, a1, a2) ->
       union (union (fv_expr ag) (fv_expr a1)) (fv_expr a2)
-  | MarginalEq (mu, _, mu') -> union (fv_distribution mu) (fv_distribution mu')
+  | DistributionEq (mu1, mu2) ->
+      union (fv_distribution mu1) (fv_distribution mu2)
   | ProbOf (mu, _) -> fv_distribution mu
 
 (** The set of variables in an expression, annotated *)
@@ -371,7 +378,14 @@ let rec fv_annotated_expr (a : typed_expr) : annotated_identifier list =
       |> List.merge ~compare:(fun x1 x2 -> String.compare x1.id x2.id) var2
       |> List.remove_consecutive_duplicates ~equal:(fun x1 x2 ->
           String.equal x1.id x2.id)
-  | MarginalEq (_, _, _) | ProbOf (_, _) -> failwith "not implemented"
+  | DistributionEq (mu1, mu2) ->
+      let var1 = fv_annotated_distribution mu1 in
+      let var2 = fv_annotated_distribution mu2 in
+      (* Assumes typechecking, so a var has always the same type *)
+      List.merge ~compare:(fun x1 x2 -> String.compare x1.id x2.id) var1 var2
+      |> List.remove_consecutive_duplicates ~equal:(fun x1 x2 ->
+          String.equal x1.id x2.id)
+  | ProbOf (mu, _) -> fv_annotated_distribution mu
 
 (* Substitutions *)
 let value_of_typed_expr (e : typed_expr) : value option =
@@ -379,7 +393,7 @@ let value_of_typed_expr (e : typed_expr) : value option =
   | ValI n -> Some (IntegerV n)
   | ValB b -> Some (BooleanV b)
   | ValR x -> Some (RealV x)
-  | Id _ | Unop _ | Binop _ | TernaryOp _ | MarginalEq _ | ProbOf _ -> None
+  | Id _ | Unop _ | Binop _ | TernaryOp _ | DistributionEq _ | ProbOf _ -> None
 
 let rename_var_expr (oldx : identifier) (newx : annotated_identifier)
     (a : typed_expr) : typed_expr =
@@ -393,13 +407,12 @@ let rename_var_expr (oldx : identifier) (newx : annotated_identifier)
     | Binop (op, a1, a2) -> { expr = Binop (op, go a1, go a2); tau = a.tau }
     | TernaryOp (ag, a1, a2) ->
         { expr = TernaryOp (go ag, go a1, go a2); tau = a.tau }
-    | MarginalEq (mu, idx_list, mu') ->
+    | DistributionEq (mu1, mu2) ->
         {
           expr =
-            MarginalEq
-              ( rename_var_distribution oldx newx mu,
-                idx_list,
-                rename_var_distribution oldx newx mu' );
+            DistributionEq
+              ( rename_var_distribution oldx newx mu1,
+                rename_var_distribution oldx newx mu2 );
           tau = a.tau;
         }
     | ProbOf (mu, va) ->
@@ -451,10 +464,10 @@ let replace_var_expr (x : annotated_identifier) (v : value) (a : typed_expr) :
         let%bind a1' = go a1 in
         let%bind a2' = go a2 in
         return (TernaryOp (ag', a1', a2') |> warp_a_type)
-    | MarginalEq (mu, idx_list, mu') ->
-        let%bind mu = replace_var_distribution x v mu in
-        let%bind mu' = replace_var_distribution x v mu' in
-        return (MarginalEq (mu, idx_list, mu') |> warp_a_type)
+    | DistributionEq (mu1, mu2) ->
+        let%bind mu1' = replace_var_distribution x v mu1 in
+        let%bind mu2' = replace_var_distribution x v mu2 in
+        return (DistributionEq (mu1', mu2') |> warp_a_type)
     | ProbOf (mu, va) ->
         let%bind mu = replace_var_distribution x v mu in
         return (ProbOf (mu, va) |> warp_a_type)
@@ -493,9 +506,9 @@ let subst_var_expr (x : annotated_identifier) (subst : typed_expr)
         let%bind a1' = go a1 in
         let%bind a2' = go a2 in
         return (TernaryOp (ag', a1', a2') |> warp_a_type)
-    | MarginalEq (mu, idx_list, mu') ->
+    | DistributionEq (mu1, mu2) ->
         (* The substitution fails if the variable is free in mu/mu' and subst is not a value *)
-        let fvs = union (fv_distribution mu) (fv_distribution mu') in
+        let fvs = union (fv_distribution mu1) (fv_distribution mu2) in
         if mem fvs x.id then
           let%bind v =
             value_of_typed_expr subst
@@ -506,9 +519,9 @@ let subst_var_expr (x : annotated_identifier) (subst : typed_expr)
                        appears in a distribution"
                       x.id)
           in
-          let%bind mu = replace_var_distribution x v mu in
-          let%bind mu' = replace_var_distribution x v mu' in
-          MarginalEq (mu, idx_list, mu') |> warp_a_type |> return
+          let%bind mu1' = replace_var_distribution x v mu1 in
+          let%bind mu2' = replace_var_distribution x v mu2 in
+          DistributionEq (mu1', mu2') |> warp_a_type |> return
         else return a
     | ProbOf (mu, va) ->
         let fvs = fv_distribution mu in
@@ -546,10 +559,10 @@ let replace_distr_expr (x : annotated_identifier) (eta : distribution)
         let%bind a1 = go a1 in
         let%bind a2 = go a2 in
         TernaryOp (ag, a1, a2) |> warp_a_type
-    | MarginalEq (mu, idxs, mu') ->
-        let%bind mu = replace_distr_distribution x eta mu in
-        let%bind mu' = replace_distr_distribution x eta mu' in
-        MarginalEq (mu, idxs, mu') |> warp_a_type
+    | DistributionEq (mu1, mu2) ->
+        let%bind mu1' = replace_distr_distribution x eta mu1 in
+        let%bind mu2' = replace_distr_distribution x eta mu2 in
+        DistributionEq (mu1', mu2') |> warp_a_type
     | ProbOf (mu, v) ->
         let%bind mu = replace_distr_distribution x eta mu in
         ProbOf (mu, v) |> warp_a_type
@@ -580,7 +593,7 @@ let replace_subexpression (e_in : typed_expr) (x : annotated_identifier)
           if foundg || found1 || found2 then
             (warp_a_type (TernaryOp (ag, a1, a2)), true)
           else (a, false)
-      | MarginalEq _ | ProbOf _ -> (a, false)
+      | DistributionEq _ | ProbOf _ -> (a, false)
   in
   if
     not

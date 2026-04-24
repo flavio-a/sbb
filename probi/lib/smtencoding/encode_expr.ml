@@ -79,8 +79,8 @@ let encode_typed_expr (ctx : Z3.context)
         let e2, _t2 = go a2 in
         (* By typechecking we can assume sorts matches *)
         (Z3.Boolean.mk_ite ctx eg e1 e2, t1)
-    | MarginalEq (mu, idx_list, mu') ->
-        (encode_marginals_eq ctx mu idx_list mu', bool_sort)
+    | DistributionEq (mu1, mu2) ->
+        (encode_distributions_eq ctx mu1 mu2, bool_sort)
     | ProbOf (mu, v) ->
         (probability_of_outcome ctx mu v, Z3.Arithmetic.Real.mk_sort ctx)
   in

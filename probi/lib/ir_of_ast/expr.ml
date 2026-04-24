@@ -267,7 +267,8 @@ let convert_bexpr ?(disallowed_qualifiers : var_qualifier list = [])
                 "List of indices must be the same length as the number of \
                  output types of rhs: %s"
                 (Ast.Syntax.show_bexpr b))
-        >>| fun () -> { expr = MarginalEq (mu, idx_list, mu'); tau = TBoolean }
+        >>| fun () ->
+        { expr = DistributionEq (Marginal (mu, idx_list), mu'); tau = TBoolean }
   in
   go
 
