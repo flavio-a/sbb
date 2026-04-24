@@ -100,6 +100,13 @@ let rec flatten_pair_types (tau : basic_var_type) : basic_var_type list =
   | TBoolean | TIntegerBounded _ | TInteger | TReal -> [ tau ]
   | TPair (tau1, tau2) -> flatten_pair_types tau1 @ flatten_pair_types tau2
 
+(* Packing of a list of types into a type using right-associated pairs. *)
+let rec pack_list_type (taus : basic_var_type list) : basic_var_type =
+  match taus with
+  | [] -> failwith "can't pack an empty list of types"
+  | [ x ] -> x
+  | x :: xs -> TPair (x, pack_list_type xs)
+
 let rec is_same_type (tau1 : basic_var_type) (tau2 : basic_var_type) : bool =
   match (tau1, tau2) with
   | TBoolean, TBoolean -> true
@@ -113,5 +120,6 @@ let rec is_same_type (tau1 : basic_var_type) (tau2 : basic_var_type) : bool =
   | TReal, TReal -> true
   | TReal, _ -> false
   | TPair (tau11, tau12), TPair (tau21, tau22) ->
+      (* TODO: ignore pairing structure *)
       is_same_type tau11 tau21 && is_same_type tau12 tau22
   | TPair _, _ -> false

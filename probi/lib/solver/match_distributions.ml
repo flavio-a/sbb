@@ -23,6 +23,7 @@ let rec get_distr_evars (mu : distribution) : annotated_identifier list =
   | BernoulliI id | Id id ->
       if is_existential_variable id.tau then [ id ] else []
   | IndepProd (mu1, mu2) -> get_distr_evars mu1 @ get_distr_evars mu2
+  | Marginal (mu, _) -> get_distr_evars mu
 
 (** Unify two distributions, under the assumption that mu1 has no evars.
 
@@ -44,25 +45,26 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
       | BernoulliF p2 -> (
           match mu1 with
           | BernoulliF p1 -> Option.some_if (Float.equal p1 p2) []
-          | BernoulliI _ | Uniform _ | IndepProd _ | Id _ -> None)
+          | BernoulliI _ | Uniform _ | IndepProd _ | Marginal _ | Id _ -> None)
       | BernoulliI x2 -> (
           if is_existential_variable x2.tau then
             (* If x2 is an existential variable, just instantiate it *)
             match mu1 with
             | BernoulliF p1 -> [ UEBasicV (x2, RealV p1) ] |> return
             | BernoulliI x1 -> [ UEBasicI (x2, x1) ] |> return
-            | Uniform _ | IndepProd _ -> None
+            | Uniform _ | IndepProd _ | Marginal _ -> None
             | Id _ -> None
           else
             (* Else it still matches itself *)
             match mu1 with
             | BernoulliI x1 ->
                 Option.some_if (equal_annotated_identifier x1 x2) []
-            | BernoulliF _ | IndepProd _ | Uniform _ | Id _ -> None)
+            | BernoulliF _ | Uniform _ | IndepProd _ | Marginal _ | Id _ -> None
+          )
       | Uniform n2 -> (
           match mu1 with
-          | BernoulliF _ | BernoulliI _ | IndepProd _ -> None
           | Uniform n1 -> Option.some_if (Int.equal n1 n2) []
+          | BernoulliF _ | BernoulliI _ | IndepProd _ | Marginal _ -> None
           | Id _ -> None)
       | IndepProd (mu21, mu22) -> (
           match mu1 with
@@ -71,6 +73,15 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
               let%bind u2 = go mu12 mu22 in
               return (List.unordered_append u1 u2)
           | _ -> None)
+      | Marginal (mu2', idx_list) -> (
+          match mu1 with
+          | Marginal (mu1', idx_list1) ->
+              let%bind () =
+                Option.some_if (List.equal equal_int idx_list idx_list1) ()
+              in
+              go mu1' mu2'
+          | Id _ -> None
+          | BernoulliF _ | BernoulliI _ | Uniform _ | IndepProd _ -> None)
       | Id x2 -> (
           if is_existential_variable x2.tau then
             (* If x2 is an existential variable, just instantiate it *)
@@ -79,7 +90,9 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
             (* Else it still matches itself *)
             match mu1 with
             | Id x1 -> Option.some_if (equal_annotated_identifier x1 x2) []
-            | BernoulliF _ | BernoulliI _ | IndepProd _ | Uniform _ -> None)
+            | BernoulliF _ | BernoulliI _ | IndepProd _ | Marginal _ | Uniform _
+              ->
+                None)
     in
     go mu1 mu2
 
@@ -179,18 +192,19 @@ let are_expr_equal (e1 : typed_expr) (e2 : typed_expr) : bool =
 (* ========================================================================== *)
 
 (* Checks that mu1 is uniform, returns the output type *)
-let match_unif_transform_check_mu (mu : distribution) : basic_var_type option =
+let rec match_unif_transform_check_mu (mu : distribution) :
+    basic_var_type option =
   match mu with
   | BernoulliF 0.5 -> return TBoolean
   | BernoulliF _ -> None
   | BernoulliI _ -> None (* TODO approximation *)
   | Uniform n -> return (TIntegerBounded n)
-  | IndepProd (_mu1, _mu2) ->
-      None
-      (* Not supported yet *)
-      (* let%bind tau_1 = match_unif_transform_check_mu mu1 in
+  | IndepProd (mu1, mu2) ->
+      (* The independent product is uniform iff both mu1 and mu2 are *)
+      let%bind tau_1 = match_unif_transform_check_mu mu1 in
       let%bind tau_2 = match_unif_transform_check_mu mu2 in
-      return (TPair (tau_1, tau_2)) *)
+      return (TPair (tau_1, tau_2))
+  | Marginal (_mu, _idx_list) -> None (* Not supported yet *)
   | Id _ -> None (* TODO approximation *)
 
 (** Check if P entails "determinization" of all variables in y_vex.

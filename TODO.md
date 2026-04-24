@@ -47,6 +47,9 @@
   - [x] implement this change in the types
 - [x] existential through conditioning: allow to instantiate a conditioning through an existential, but enforce the same unification across all instantiations
 - [ ] implement `marginal(mu)[i] = mu'` as a kind of distribution itself and not as something special in `expr`
+  - [x] add `marginal(mu)[i]` in `distribution`
+  - [ ] add an `EqualDistributions` kind of `expr`
+  - [ ] add rewriting for `EqualDistributions`
 - [x] remove variables starting from `Q` and constructing the set of "reachable" variables from there
 - [ ] better existential matching through marginals constraints
 - [x] use unique global counter to make sure fresh names are fresh even comparing to stuff that existed previously/will exist in the future

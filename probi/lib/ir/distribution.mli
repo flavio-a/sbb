@@ -10,6 +10,7 @@ type distribution =
   | BernoulliI of annotated_identifier
   | Uniform of int
   | IndepProd of distribution * distribution
+  | Marginal of distribution * int list
   | Id of annotated_identifier
 [@@deriving eq, show]
 
