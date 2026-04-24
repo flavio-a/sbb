@@ -45,6 +45,7 @@ and typed_expr = { expr : expr; tau : basic_var_type } [@@deriving eq, show]
 val is_id : typed_expr -> annotated_identifier option
 val is_valb : typed_expr -> bool option
 val is_equality : typed_expr -> (typed_expr * typed_expr) option
+val is_distribution_eq : typed_expr -> (distribution * distribution) option
 
 val split_and : typed_expr -> typed_expr list
 (** Splits an expresison b in a list of exprs that are conjoined in b. *)
@@ -95,3 +96,11 @@ val replace_subexpression :
 (** Replaces a subexpression with a variable in a main expression. It returns
     the new main expression, or none if the subexpression doesn't appear in the
     main expression. *)
+
+val subst_var_distribution :
+  annotated_identifier -> typed_expr -> distribution -> distribution Or_error.t
+(** Substitution of variable with an expression in distributions.
+
+    This fails is the variable appears in the distribution and the replacement
+    expression is not a value because distributions can't contain expressions.
+*)

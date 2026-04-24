@@ -39,12 +39,7 @@ type distribution_support =
 
 (* Utility functions *)
 
-let is_distribution_id (mu : distribution) : bool =
-  match mu with
-  | Id _ -> true
-  | BernoulliF _ | BernoulliI _ | Uniform _ | IndepProd _ | Marginal _ -> false
-
-let is_distribution_id_new (mu : distribution) : annotated_identifier option =
+let is_distribution_id (mu : distribution) : annotated_identifier option =
   match mu with
   | Id x -> Some x
   | BernoulliF _ | BernoulliI _ | Uniform _ | IndepProd _ | Marginal _ -> None
@@ -191,6 +186,16 @@ let rec fv_annotated_distribution (mu : distribution) :
           String.equal x1.id x2.id)
   | Marginal (mu, _) -> fv_annotated_distribution mu
   | Id x -> [ x ]
+
+(** Gets the list of existential variables in a distribution. *)
+let rec get_distr_evars (mu : distribution) : annotated_identifier list =
+  match mu with
+  | BernoulliF _ -> []
+  | Uniform _ -> []
+  | BernoulliI id | Id id ->
+      if is_existential_variable id.tau then [ id ] else []
+  | IndepProd (mu1, mu2) -> get_distr_evars mu1 @ get_distr_evars mu2
+  | Marginal (mu, _) -> get_distr_evars mu
 
 (* Substitutions *)
 let rename_var_distribution (oldx : identifier) (newx : annotated_identifier) :

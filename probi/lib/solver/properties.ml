@@ -1,5 +1,6 @@
 (** Utility functions to compute some simple properties of assertions *)
 
+open Ir.Distribution
 open Ir.Assertions
 module FV = Ir.Freevars
 module IDX = Ir.Indices
@@ -17,7 +18,7 @@ let rec is_precise (p : assertion) : bool =
   | Sure _ -> true
   | Conditioning { p; eta; v = _v; exprs } ->
       (* TODO this is precise when eta doesn't contain existential variables *)
-      (not (Ir.Distribution.is_distribution_id eta))
+      List.is_empty (get_distr_evars eta)
       && (not (List.is_empty exprs))
       && is_precise p
   | Relational _ -> false

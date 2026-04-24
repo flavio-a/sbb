@@ -28,8 +28,7 @@ type distribution_support =
   | Infinite of infinite_distribution_support
 [@@deriving eq]
 
-val is_distribution_id : distribution -> bool
-val is_distribution_id_new : distribution -> annotated_identifier option
+val is_distribution_id : distribution -> annotated_identifier option
 
 val flatten_finite_distribution_support :
   finite_distribution_support -> finite_distribution_support list
@@ -66,6 +65,9 @@ val is_finite_support : distribution -> bool
 
 val fv_distribution : distribution -> var_set
 (** Free variables of a distribution *)
+
+val get_distr_evars : distribution -> annotated_identifier list
+(** Gets the list of existential variables in a distribution. *)
 
 val fv_annotated_distribution : distribution -> annotated_identifier list
 (** The set of variables in a distribution, annotated *)

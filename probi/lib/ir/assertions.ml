@@ -172,21 +172,7 @@ let subst_var (x : annotated_identifier) (subst : typed_expr) (p : assertion) :
           Exist (name, tau, p)
       | Dist (ia, mu) ->
           let%bind ia' = subst_var_expr x subst ia in
-          let%map mu' =
-            let fvs = fv_distribution mu in
-            if mem fvs x.id then
-              let%bind v =
-                value_of_typed_expr subst
-                |> Result.of_option
-                     ~error:
-                       (Error.createf
-                          "can't replace variable %s with expression because \
-                           it appears in a distribution"
-                          x.id)
-              in
-              replace_var_distribution x v mu
-            else return mu
-          in
+          let%map mu' = subst_var_distribution x subst mu in
           Dist (ia', mu')
       | Sure b ->
           let%map b = subst_var_expr x subst b in

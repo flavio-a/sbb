@@ -86,6 +86,9 @@ let is_vali (e : typed_expr) : int option =
 let is_equality (e : typed_expr) : (typed_expr * typed_expr) option =
   match e.expr with Binop (Equal, e1, e2) -> Some (e1, e2) | _ -> None
 
+let is_distribution_eq (e : typed_expr) : (distribution * distribution) option =
+  match e.expr with DistributionEq (mu1, mu2) -> Some (mu1, mu2) | _ -> None
+
 (* Splits an expresison b in a list of exprs that are conjoined in b. *)
 let rec split_and (b : typed_expr) : typed_expr list =
   match b.expr with
@@ -143,7 +146,7 @@ let rec normalize_equalities (b : typed_expr) : typed_expr =
           normalize_equalities b2 )
       |> wrap_in_b
   | DistributionEq (mu1, mu2) ->
-      (match (is_distribution_id_new mu1, is_distribution_id_new mu2) with
+      (match (is_distribution_id mu1, is_distribution_id mu2) with
         | None, None -> (mu1, mu2)
         | Some _, None -> (mu1, mu2)
         | None, Some _ -> (mu2, mu1)
@@ -339,7 +342,9 @@ let simplify_expr (e : typed_expr) : typed_expr =
             else TernaryOp (eg, e1, e2) |> wrap_in_tau
         | Some false -> e2
         | Some true -> e1)
-    | DistributionEq _ | ProbOf _ -> e
+    | DistributionEq (mu1, mu2) ->
+        if equal_distribution mu1 mu2 then ValB true |> wrap_in_tau else e
+    | ProbOf _ -> e
   in
   go e |> normalize_equalities
 
@@ -603,3 +608,20 @@ let replace_subexpression (e_in : typed_expr) (x : annotated_identifier)
   else
     let e', found = go e in
     if found then Some e' else None
+
+(** Substitution of variable with an expression in distributions. *)
+let subst_var_distribution (x : annotated_identifier) (subst : typed_expr)
+    (mu : distribution) : distribution Or_error.t =
+  let fvs = fv_distribution mu in
+  if mem fvs x.id then
+    let%bind v =
+      value_of_typed_expr subst
+      |> Result.of_option
+           ~error:
+             (Error.createf
+                "can't replace variable %s with expression because it appears \
+                 in a distribution"
+                x.id)
+    in
+    replace_var_distribution x v mu
+  else return mu

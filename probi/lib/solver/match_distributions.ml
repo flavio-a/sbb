@@ -15,16 +15,6 @@ open Base.Option.Let_syntax
 (* ========================================================================== *)
 (* Unifiers *)
 
-(** Gets the list of existential variables in a distribution. *)
-let rec get_distr_evars (mu : distribution) : annotated_identifier list =
-  match mu with
-  | BernoulliF _ -> []
-  | Uniform _ -> []
-  | BernoulliI id | Id id ->
-      if is_existential_variable id.tau then [ id ] else []
-  | IndepProd (mu1, mu2) -> get_distr_evars mu1 @ get_distr_evars mu2
-  | Marginal (mu, _) -> get_distr_evars mu
-
 (** Unify two distributions, under the assumption that mu1 has no evars.
 
     Return a list of unifiers. A unifier is a substitution for an evar.
