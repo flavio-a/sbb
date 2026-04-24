@@ -12,7 +12,6 @@ open Precise_assertions.Search_frame
 open State_t
 open Step_output_monad
 open Step_output_monad.S.Let_syntax
-open Properties
 open Base
 
 (** Converts a goal into a pair of assertions and a variables_environment. *)
@@ -70,8 +69,8 @@ let solve_goal_frame_inference (ctx : Z3.context) (solver : Z3.Solver.solver)
 (** Tries to encode the goal as precise and solve it using the SMT-solver. *)
 let solve_goal_precise (ctx : Z3.context) (solver : Z3.Solver.solver)
     (state : goal) : unit step_stmonad =
-  let%bind () = progress_if_true (is_precise state.p) ~error:NotPrecise in
-  let%bind () = progress_if_true (is_precise state.q) ~error:NotPrecise in
+  let%bind () = progress_if_true state.p.precise ~error:NotPrecise in
+  let%bind () = progress_if_true state.q.precise ~error:NotPrecise in
   let%bind vars', p, q = assertion_of_goal state in
   let%bind p_prec = precise_assertion_of_assertion p |> of_or_error in
   let%bind q_prec = precise_assertion_of_assertion q |> of_or_error in

@@ -51,7 +51,7 @@ Time taken by the solver: 0.000s
 (k{1} ~ Ber(0.50) * m{1} ~ Ber(p) * |(c{1} = (k{1} ⊕ m{1}))| ∧ c2{1} ~ Ber(0.50)) * [((p ≤ 1.00) ∧ (0.00 ≤ p))]
  |-
 ∃ mu : Distr(Bool) . (C mu -> v . (|(c{1} = v)| * |(c2{1} = v)|))
-Unsolvable: NotPrecise
+Unsolvable: EVar
 Time taken by the solver: 0.000s
 
 ======================== test-inputs/otp-unary ============================
@@ -84,7 +84,7 @@ m0{1} ~ mu0 * m1{1} ~ mu1 * c{1} ~ muc * d{1} ~ Ber(0.50) * r0{1} ~ U(4) * r1{1}
  |-
 (e{1} ~ Ber(0.50) * r0{1} ~ U(4) * r1{1} ~ U(4) ∧ d{1} ~ Ber(0.50) * rd{1} ~ U(4) * f1c{1} ~ U(4))
 Solved
-Time taken by the solver: 1.362s
+Time taken by the solver: 1.424s
 
 ======================== test-inputs/pir-indep ============================
 
@@ -115,5 +115,5 @@ Time taken by the solver: 0.004s
 |(coin1{1} ≠ coin2{1})| * (coin1{1} ~ Ber(p) ∧ coin2{1} ~ Ber(p)) * ∃ mu : Distr(Int) . (C mu -> l . (|(len{1} = l)| * |(l ≤ i{1})|)) * [((p ≤ 1.00) ∧ (0.00 ≤ p))]
  |-
 ∃ mu1 : Distr(Int) . (C mu1 -> l1 . (|((len{1} + 1) = l1)| * |(l1 ≤ (i{1} + 1))| * coin1{1} ~ Ber(0.50)))
-Unsolvable: NotPrecise
+Unsolvable: EVar
 Time taken by the solver: 0.000s

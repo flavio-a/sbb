@@ -8,7 +8,6 @@ open Ir.Freevars
 open Ir.Transformations
 open Unifiers
 open State_t
-open Properties
 open Match_distributions
 open Step_output_monad
 open Step_output_monad.S.Let_syntax
@@ -87,7 +86,7 @@ let conditioning_helper_p prog_vars lambda gamma' q' (v : string) p_match ps' :
    and C-FRAME-L in P and finally C-CONS. *)
 let conditioning_helper_inner_q prog_vars lambda gamma qs q'_cond idx p p_match
     ps' unifiers : step_inner_output step_stmonad =
-  let rest_precise = List.for_alli qs ~f:(fun i q -> i = idx || is_precise q) in
+  let rest_precise = List.for_alli qs ~f:(fun i q -> i = idx || q.precise) in
   (* applies the unifiers to Q and gamma *)
   let qs' = List.map qs ~f:(apply_unifiers unifiers) in
   let gamma' = List.map gamma ~f:(apply_unifiers_expr unifiers) in

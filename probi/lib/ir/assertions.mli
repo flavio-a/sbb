@@ -7,7 +7,11 @@ open Expr
 open Distribution
 open Base
 
-type assertion = { p : assertion_tree; and_star_simplified : bool }
+type assertion = {
+  p : assertion_tree;
+  and_star_simplified : bool;
+  precise : bool;
+}
 (** Decorated assertions *)
 
 and decorated_conditioning = {

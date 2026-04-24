@@ -16,8 +16,7 @@ let rec simplify_and_star (p : assertion) : assertion =
   else
     let aoat = aoat ~and_star_simplified:true in
     match p.p with
-    | Pure _ | Sure _ | Dist _ | Relational _ ->
-        { p = p.p; and_star_simplified = true }
+    | Pure _ | Sure _ | Dist _ | Relational _ -> aoat p.p
     | Exist (x, tau, p) -> Exist (x, tau, simplify_and_star p) |> aoat
     | Conditioning { eta; v; p; exprs } ->
         Conditioning { eta; v; exprs; p = simplify_and_star p } |> aoat

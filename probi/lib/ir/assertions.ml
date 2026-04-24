@@ -11,6 +11,7 @@ open Base.Or_error.Let_syntax
 type assertion = {
   p : assertion_tree;
   and_star_simplified : bool; [@equal fun _ _ -> true]
+  precise : bool; [@equal fun _ _ -> true]
 }
 (** Decorated assertions *)
 
@@ -18,8 +19,8 @@ and decorated_conditioning = {
   eta : distribution;
   v : identifier;
   exprs : typed_expr list;
-      (** Expressions |E = v| that partitions a conditioning. We only store the
-          E (v must be the conditioning variable) *)
+      (* Expressions |E = v| that partitions a conditioning. We only store the
+         E (v must be the conditioning variable) *)
   p : assertion;
 }
 
@@ -34,9 +35,22 @@ and assertion_tree =
   | Conditioning of decorated_conditioning
 [@@deriving eq, show { with_path = false }]
 
+(** Check if an assertion is precise (conservative approximation) *)
+let rec compute_is_precise (p : assertion_tree) : bool =
+  match p with
+  | Pure _ -> true
+  | And _ -> false
+  | Star ps -> List.for_all ~f:(fun p' -> compute_is_precise p'.p) ps
+  | Exist _ -> false
+  | Dist _ -> true
+  | Sure _ -> true
+  | Conditioning { p; eta = _eta; v = _v; exprs } ->
+      (not (List.is_empty exprs)) && compute_is_precise p.p
+  | Relational _ -> false
+
 let assertion_of_assertion_tree ?(and_star_simplified : bool = false)
     (p : assertion_tree) : assertion =
-  { p; and_star_simplified }
+  { p; and_star_simplified; precise = compute_is_precise p }
 
 let aoat = assertion_of_assertion_tree
 

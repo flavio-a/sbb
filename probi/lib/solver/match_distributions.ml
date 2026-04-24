@@ -7,7 +7,6 @@ open Ir.Assertions
 open Ir.Transformations
 open Smtencoding.Invert_functions
 open Unifiers
-open Properties
 open State_t
 open Base
 open Base.Option.Let_syntax
@@ -227,7 +226,7 @@ let match_unif_transform_check_determinism (lambda : quantified_identifier list)
     |> Option.is_some
   in
   let is_deterministic =
-    if is_precise p then fun x -> is_quantified x || match_own_in_p x
+    if p.precise then fun x -> is_quantified x || match_own_in_p x
     else fun x -> is_quantified x
   in
   List.for_all y_vex ~f:is_deterministic |> Fn.flip Option.some_if ()
