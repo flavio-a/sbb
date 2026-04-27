@@ -17,7 +17,7 @@
     - [ ] improve `Solver.Assertions_utils.are_expr_equal`
     - [x] as-rewrite
     - [ ] magic for product distributions and marginals
-    - [x] change of variable for uniform distributions (match `z ~ U(n)` to `x ~ U(n)` with the side condition `|z = (x + y) % n| * own(y)`)
+    - [x] change of variable for uniform distributions (match `z ~ U(n)` to `x ~ U(n)` with the side condition `|z = (x + y) % n|` and `y` deterministic)
   - [x] unification
 - solver
   - [x] something
@@ -37,7 +37,7 @@
       - however, if `Q = Q_1 * Q_2` and `Q_2` is not precise, solving first `P ⊢ Q_1` and then using frame inference to get to `Q_2` may work
   - [ ] prove pure/sure facts in `Q` independently and add them in `P` for the rest
     - basically code `P ⊢ |E<i>| * Q` iff `P ⊢ |E<i>|` and `P * |E<i>| ⊢ Q`
-    - how does this interact with existentials? I think I have to force a unique resolution (which is bad because one side may not have enough information to resolve the existential)
+    - how does this interact with existentials? I have to force a unique resolution (which is bad because one side may not have enough information to resolve the existential)
 - [x] frame inference
   - [x] le with randomized universal variables
   - [x] search for irrelevant *-disjuncts in P

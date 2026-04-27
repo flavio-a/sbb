@@ -36,16 +36,16 @@ and assertion_tree =
 [@@deriving eq, show { with_path = false }]
 
 (** Check if an assertion is precise (conservative approximation) *)
-let rec compute_is_precise (p : assertion_tree) : bool =
+let compute_is_precise (p : assertion_tree) : bool =
   match p with
   | Pure _ -> true
   | And _ -> false
-  | Star ps -> List.for_all ~f:(fun p' -> compute_is_precise p'.p) ps
+  | Star ps -> List.for_all ~f:(fun p' -> p'.precise) ps
   | Exist _ -> false
   | Dist _ -> true
   | Sure _ -> true
   | Conditioning { p; eta = _eta; v = _v; exprs } ->
-      (not (List.is_empty exprs)) && compute_is_precise p.p
+      (not (List.is_empty exprs)) && p.precise
   | Relational _ -> false
 
 let assertion_of_assertion_tree ?(and_star_simplified : bool = false)
