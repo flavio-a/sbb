@@ -6,9 +6,6 @@ open Steps_spec
 open Normalizing_steps_t
 open Base
 
-(* FRAME-CONS with the side condition on variables. Also known as VAR-SPLIT *)
-let frame_cons : step = fun state -> NotFired state
-
 (** Application engine for normalizing steps.
 
     Since they are all invertible, it's sound to just apply them repeatedly
@@ -21,11 +18,11 @@ let apply_normalizing_steps (state : goal) : goal list =
       Elim_persistent.elim_persistent;
       (* Other steps *)
       C_cons.c_cons ~only_invertible:true;
-      frame_cons;
       And_split.and_split;
       Exists_premise.exists_premise;
       (* We rewrite and then eliminate variables *)
       As_rewrite.as_rewrite;
+      Sure_q.sure_q;
       Remove_variables.remove_variables;
       Remove_true.remove_true;
       (* Last step, we solve every goal that is just true *)

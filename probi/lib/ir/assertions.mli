@@ -2,9 +2,9 @@
 
 open Types
 open Program_states
-open Freevars
 open Expr
 open Distribution
+open Freevars
 open Base
 
 type assertion = {

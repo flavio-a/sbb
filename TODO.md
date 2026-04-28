@@ -52,9 +52,17 @@
   - [x] add rewriting for `EqualDistributions`
 - [x] remove variables starting from `Q` and constructing the set of "reachable" variables from there
 - [ ] better existential matching through marginals constraints
+  - [ ] arbitrary length tuples, normalize tuples of tuples
+  - [ ] split pair equalities
+  - [ ] match distribution of pairs against separate distributions for `fst` and `snd`
+  - [x] implement `P ⊢ |E<i>| * Q` iff `P ⊢ |E<i>|` and `P * |E<i>| ⊢ Q`, but with constraints on evars
+- [ ] introduce delayed variable changes in `P` when consuming `own(x)`.
+  * when I have `own(x) * P ⊢ own(x) * Q` with `P : precise` but `Q` not precise, I can apply any variable change in `P` that depends on `x` being deterministic _before_ consuming the resource `own(x)`. Of course I want to delay this variable change. To do so, I need:
+  - [ ] to remember that I can still use `own(x)` for a variable change (easy)
+  - [ ] to force a uniform variable change on _all_ cases (including the ones that didn't need a variable change)
+  - sanity check: `c ~ flip * |e = c ^ d| * d ~ flip` should not entail `c ~ flip * |e = c ^ d| * (d ~ flip ∧ e ~ flip)`
 - [x] use unique global counter to make sure fresh names are fresh even comparing to stuff that existed previously/will exist in the future
 - [x] `precise_assertions.make_precise_assertion`: TODO rename bound variables on conds to avoid captures
-- [ ] split pair equalities (?)
 - [ ] better substitution: currently if `false = ¬d`, `¬d` doesn't get replaced by `false`. Ideally I should observe that `false = ¬d` can be rewritten as `d = true`
 
 - [x] extend types: bounded integers

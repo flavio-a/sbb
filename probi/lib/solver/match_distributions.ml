@@ -14,7 +14,7 @@ open Base.Option.Let_syntax
 (* ========================================================================== *)
 (* Unifiers *)
 
-(** Unify two distributions, under the assumption that mu1 has no evars.
+(** Unify mu2 into mu1 under the assumption that mu1 has no evars.
 
     Return a list of unifiers. A unifier is a substitution for an evar.
 
@@ -143,7 +143,7 @@ type matches_function = typed_expr -> distribution -> bool
 
     Note that, in the case of E = f(E1), the matching assertion is [E ~ µ] even
     though it doesn't appear in P. This is implicitly adding a "change of
-    variable" in P between E and E1. *)
+    variable" in P between E and E1, that is sound when P is precise. *)
 let find_matching_distr_equality ~(matches : matches_function) (p0 : assertion)
     (e : typed_expr) (mu : distribution) :
     (distr_match * assertion list * unifier list) option =

@@ -9,8 +9,8 @@ open Base
 
     Uses [∃ x . (P(x) * Q) ⊣⊢ (∃ x . P(x)) * Q] if [x ∉ fv(Q)].
 
-    It doesn't lift existentials above ∧ because the biggest advantage of
-    lifting them is to make stuff precise. *)
+    By default, it doesn't lift existentials above ∧ because the biggest
+    advantage of lifting them is to make stuff precise. *)
 let rec lift_exists_bunch ?(lift_above_and : bool = false) (p : assertion) :
     assertion =
   let new_names, _, p = lift_exists_one ~lift_above_and (fv p) p in
