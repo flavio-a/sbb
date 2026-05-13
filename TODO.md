@@ -10,7 +10,7 @@
     - [x] move universal constraints to the premise
   - [x] simplify expressions
   - [ ] split *-conjuncts on (program) variables
-  - [ ] remove more variables (eg. universal that are equal to something?)
+  - [x] remove more variables (eg. universal that are equal to something?)
   - [ ] TODO encode `eta(v) != 0` => `P(v) ⊢ Q(v)` (currently proves for all `v` period, including null-prob ones)
 - [ ] evars
   - [x] matching

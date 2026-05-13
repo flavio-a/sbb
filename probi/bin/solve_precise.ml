@@ -39,5 +39,6 @@ let () =
         Precise_assertions.Pspace_ordering.le ctx solver
           parsed_file.variables_types q_pspace p_pspace
       in
+      Stdlib.print_endline "######## After solving...";
       Stdlib.print_endline (Z3.Solver.to_string solver);
       result |> Z3.Solver.string_of_status |> Stdlib.print_endline

@@ -141,20 +141,50 @@ let mk_le_inner (ctx : Z3.context) (accessors : accessors_association)
   in
   le_expr |> z3_simplify_bexpr_expr ctx
 
-(** <= between probability spaces: checks [p1 <= p2]. *)
+(** Makes the expression for [¬(P1 <= P2)], namely
+    [hasModel(P2)) ∧ ¬(hasModel(P1) ∧ inclusion_map ∧ probabilities match)],
+    conjoined with universal constraints (eg. sum of prob = 1). *)
+let mk_not_le_inner (ctx : Z3.context) (vars : Ir.Types.variables_environment)
+    (accessors : accessors_association) (state_vars : Z3.Expr.expr list)
+    (p1 : prob_space) (p2 : prob_space) : Z3.Expr.expr =
+  let has_model_p1 = p1.has_model_constraint accessors in
+  let has_model_p2 = p2.has_model_constraint accessors in
+  let inclusion_map = mk_smt_inclusion_map ctx accessors state_vars p1 p2 in
+  let probabilities_match = mk_probabilities_match ctx inclusion_map in
+  let model_p1_inclusion_prob =
+    Z3.Boolean.mk_and ctx
+      [ has_model_p1; inclusion_map.encoding; probabilities_match ]
+    |> Z3.Boolean.mk_not ctx
+  in
+  let constraints =
+    List.filter_map vars ~f:(fun (v, tau) ->
+        match tau with
+        | { var_type = TDistribution var_type; qualifier = VarUniversal } ->
+            Some
+              (Quantifiers_utils.universal_distribution_to_vars ctx v var_type
+              |> snd)
+        | { var_type = TBasic _; qualifier = VarUniversal } -> None
+        | { var_type = _; qualifier = _ } -> None)
+  in
+  let le_expr =
+    Z3.Boolean.mk_and ctx
+      ([ has_model_p2; model_p1_inclusion_prob ] @ constraints)
+  in
+  le_expr |> z3_simplify_bexpr_expr ctx
+
+(** <= between probability spaces: checks [p1 <= p2].
+
+    It actually checks if [¬(p1 <= p2)] is UNSAT, so UNSAT means that
+    [p1 <= p2]. *)
 let le (ctx : Z3.context) (solver : Z3.Solver.solver)
     (vars : Ir.Types.variables_environment) (p1 : prob_space) (p2 : prob_space)
     : Z3.Solver.status =
   (* Stdlib.print_endline "######## Starting encoding..."; *)
-  let accessors, st_vars = make_vars_accessors ~prefix:"_u_st_" ctx vars in
-  (* encode `P1 <= P2` as
-     ∀ u_vars . hasModel(P2)) ⇒(hasModel(P1) ∧ inclusion_map ∧ probabilities match)
+  let accessors, st_vars = make_vars_accessors ~prefix:"IRRELEVANT" ctx vars in
+  (* encode `P1 <= P2` as (UNSAT of)
+     ∃ u_vars . hasModel(P2) ∧ ¬(hasModel(P1) ∧ inclusion_map ∧ probabilities match)
     *)
-  let le_expr =
-    mk_le_inner ctx accessors st_vars p1 p2
-    |> Quantifiers_utils.wrap_in_universal_vars ctx vars
-    |> z3_simplify_bexpr_expr ctx
-  in
+  let le_expr = mk_not_le_inner ctx vars accessors st_vars p1 p2 in
   (* Stdlib.print_endline "######## Sending to SMT solver..."; *)
   Z3.Solver.add solver [ le_expr ];
   (* Stdlib.print_endline (Z3.Solver.to_string solver); *)

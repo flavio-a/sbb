@@ -6,13 +6,18 @@ open Base
 
 let solver = Z3.Solver.mk_simple_solver ctx
 
+let print_res = function
+  | Z3.Solver.UNSATISFIABLE -> print "entails"
+  | Z3.Solver.UNKNOWN -> print "unknown"
+  | Z3.Solver.SATISFIABLE -> print "not entails"
+
 let print_le_wrapped_vars vars p q =
   let p_pspace = make_pspace_vars vars p in
   let q_pspace = make_pspace_vars vars q in
   Z3.Solver.push solver;
   let res = Pspace_ordering.le ctx solver vars p_pspace q_pspace in
   Z3.Solver.pop solver 1;
-  res |> Z3.Solver.string_of_status |> print
+  print_res res
 
 let print_le_wrapped p q =
   let p_pspace = make_pspace_vars vars p in
@@ -20,43 +25,43 @@ let print_le_wrapped p q =
   Z3.Solver.push solver;
   let res = Pspace_ordering.le ctx solver vars p_pspace q_pspace in
   Z3.Solver.pop solver 1;
-  res |> Z3.Solver.string_of_status |> print
+  print_res res
 
 (* Reflexivity *)
 let%expect_test _ =
   print_le_wrapped kflip kflip;
-  [%expect {| satisfiable |}]
+  [%expect {| entails |}]
 
 (* Unrelated spaces *)
 let%expect_test _ =
   print_le_wrapped kflip cflip;
-  [%expect {| unsatisfiable |}]
+  [%expect {| not entails |}]
 
 (* Trivial inclusion *)
 let%expect_test _ =
   print_le_wrapped kflip (Star [ kflip; cflip ]);
-  [%expect {| satisfiable |}]
+  [%expect {| entails |}]
 
 (* One-time pad unary
    (k ~ flip) * (m ~ Ber(0.7)) * |(c = k ^ m)|  ⊢  (m ~ Ber(0.7)) * (c ~ flip) *)
 let%expect_test _ =
   print_le_wrapped (Star [ mber7; cflip ]) (Star [ kflip; mber7; csure ]);
-  [%expect {| satisfiable |}]
+  [%expect {| entails |}]
 
 (* Same as above but the probabilities don't match *)
 let%expect_test _ =
   print_le_wrapped (Star [ mber7; cber6 ]) (Star [ kflip; mber7; csure ]);
-  [%expect {| unsatisfiable |}]
+  [%expect {| not entails |}]
 
 (* Same as above but symbolic (m ~ Ber(p)) *)
 let%expect_test _ =
   print_le_wrapped (Star [ mber; cflip ]) (Star [ kflip; mber; csure ]);
-  [%expect {| satisfiable |}]
+  [%expect {| entails |}]
 
 (* OTP but we don't have ownership of m so it doesn't work *)
 let%expect_test _ =
   print_le_wrapped (Star [ cflip ]) (Star [ kflip; csure ]);
-  [%expect {| unsatisfiable |}]
+  [%expect {| not entails |}]
 
 (* This is roughly C-UNIT-R.
    (k ~ flip) * (m ~ Ber(p)) * |(c = k ^ m)|
@@ -70,7 +75,7 @@ let%expect_test _ =
   print_le_wrapped p q;
   print " ";
   print_le_wrapped q p;
-  [%expect {| satisfiable satisfiable |}]
+  [%expect {| entails entails |}]
 
 (* C Ber(p) -> b . |b = true| ⊣⊢ [p = 1]  *)
 let%expect_test _ =
@@ -82,7 +87,7 @@ let%expect_test _ =
   print_le_wrapped p q;
   print " ";
   print_le_wrapped q p;
-  [%expect {| satisfiable satisfiable |}]
+  [%expect {| entails entails |}]
 
 (* bp := Ber(p)
    (m ~ bp) * (m ~ bp) * (m ~ bp)  ⊣⊢  (m ~ bp) * [(p = 0) \/ p = 1] *)
@@ -92,7 +97,7 @@ let%expect_test _ =
   print_le_wrapped p q;
   print " ";
   print_le_wrapped q p;
-  [%expect {| satisfiable satisfiable |}]
+  [%expect {| entails entails |}]
 
 (* private information retrieval - uniformity. It's an and, so we check the two
    entailments one after the other *)
@@ -161,4 +166,4 @@ let%expect_test _ =
   print_le_wrapped_vars vars q2 p;
   print " ";
   print_le_wrapped_vars vars q3 p;
-  [%expect {| satisfiable satisfiable unsatisfiable |}]
+  [%expect {| entails entails not entails |}]

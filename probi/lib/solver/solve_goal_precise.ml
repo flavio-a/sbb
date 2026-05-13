@@ -62,9 +62,9 @@ let solve_goal_frame_inference (ctx : Z3.context) (solver : Z3.Solver.solver)
     false
   else
     match solve_entailment_precise ctx solver vars p' q_prec with
-    | Z3.Solver.UNSATISFIABLE -> false
+    | Z3.Solver.UNSATISFIABLE -> true
     | Z3.Solver.UNKNOWN -> false
-    | Z3.Solver.SATISFIABLE -> true
+    | Z3.Solver.SATISFIABLE -> false
 
 (** Tries to encode the goal as precise and solve it using the SMT-solver. *)
 let solve_goal_precise (ctx : Z3.context) (solver : Z3.Solver.solver)
@@ -84,6 +84,10 @@ let solve_goal_precise (ctx : Z3.context) (solver : Z3.Solver.solver)
   else
     (* If this fails, goes on with the full test *)
     match solve_entailment_precise ctx solver vars' p_prec q_prec with
-    | Z3.Solver.UNSATISFIABLE -> fail SMTNotValid
+    | Z3.Solver.UNSATISFIABLE -> return ()
     | Z3.Solver.UNKNOWN -> fail SMTFailure
-    | Z3.Solver.SATISFIABLE -> return ()
+    | Z3.Solver.SATISFIABLE ->
+        (* Stdlib.print_endline "Model:";
+        let model = Z3.Solver.get_model solver |> Option.value_exn in
+        Z3.Model.to_string model |> Stdlib.print_endline; *)
+        fail SMTNotValid

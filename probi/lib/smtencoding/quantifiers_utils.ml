@@ -30,18 +30,18 @@ let mk_exists_expr (ctx : context) (e_vars : Expr.expr list) (expr : Expr.expr)
    Gets the list of variables representing probabilities and return them,
    together with the constraint that they are >= 0 and sum 1. *)
 let universal_distribution_to_vars (ctx : context) (mu_name : identifier)
-    (tau_output : Ir.Types.basic_var_type) : Expr.expr list * Expr.expr =
-  let real_sort = Z3.Arithmetic.Real.mk_sort ctx in
+    (tau_output : basic_var_type) : Expr.expr list * Expr.expr =
+  let real_sort = Arithmetic.Real.mk_sort ctx in
   let supp =
     support_of_finite_distribution_type tau_output |> Or_error.ok_exn
   in
   let all_prob_vars =
     all_support supp
     |> List.map ~f:(get_prob_of_outcome_name ctx mu_name tau_output)
-    |> List.map ~f:(fun symb -> Z3.Expr.mk_const ctx symb real_sort)
+    |> List.map ~f:(fun symb -> Expr.mk_const ctx symb real_sort)
   in
   let constrs =
-    Z3.Boolean.mk_and ctx
+    Boolean.mk_and ctx
       (mk_sum_1 ctx all_prob_vars
       :: List.map all_prob_vars ~f:(mk_between_0_1 ctx))
   in
@@ -59,7 +59,7 @@ let wrap_in_universal_vars (ctx : context) (vars : variables_environment)
         match tau with
         | { var_type = TBasic var_type; qualifier = VarUniversal } ->
             let var_sort = mk_basic_sort ctx var_type in
-            Some ([ Expr.mk_const_s ctx v var_sort ], Z3.Boolean.mk_true ctx)
+            Some ([ Expr.mk_const_s ctx v var_sort ], Boolean.mk_true ctx)
         | { var_type = TDistribution var_type; qualifier = VarUniversal } ->
             Some (universal_distribution_to_vars ctx v var_type)
         | _ -> None)
