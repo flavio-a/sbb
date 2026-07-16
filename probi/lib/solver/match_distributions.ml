@@ -34,27 +34,46 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
       | BernoulliF p2 -> (
           match mu1 with
           | BernoulliF p1 -> Option.some_if (Float.equal p1 p2) []
-          | BernoulliI _ | Uniform _ | IndepProd _ | Marginal _ | Id _ -> None)
+          | DeltaV (BooleanV b) ->
+              Option.some_if (Float.equal p2 (if b then 1.0 else 0.0)) []
+          | BernoulliI _ | Uniform _ | DeltaV _ | IndepProd _ | Marginal _
+          | Id _ ->
+              None)
       | BernoulliI x2 -> (
           if is_existential_variable x2.tau then
             (* If x2 is an existential variable, just instantiate it *)
             match mu1 with
             | BernoulliF p1 -> [ UEBasicV (x2, RealV p1) ] |> return
             | BernoulliI x1 -> [ UEBasicI (x2, x1) ] |> return
-            | Uniform _ | IndepProd _ | Marginal _ -> None
+            | DeltaV (BooleanV b) ->
+                [ UEBasicV (x2, RealV (if b then 1.0 else 0.0)) ] |> return
+            | Uniform _ | DeltaV _ | IndepProd _ | Marginal _ -> None
             | Id _ -> None
           else
             (* Else it still matches itself *)
             match mu1 with
             | BernoulliI x1 ->
                 Option.some_if (equal_annotated_identifier x1 x2) []
-            | BernoulliF _ | Uniform _ | IndepProd _ | Marginal _ | Id _ -> None
-          )
+            | BernoulliF _ | Uniform _ | DeltaV _ | IndepProd _ | Marginal _
+            | Id _ ->
+                None)
       | Uniform n2 -> (
           match mu1 with
           | Uniform n1 -> Option.some_if (Int.equal n1 n2) []
-          | BernoulliF _ | BernoulliI _ | IndepProd _ | Marginal _ -> None
+          | BernoulliF _ | BernoulliI _ | DeltaV _ | IndepProd _ | Marginal _ ->
+              None
           | Id _ -> None)
+      | DeltaV v2 -> (
+          match mu1 with
+          | BernoulliF p1 -> (
+              match v2 with
+              | BooleanV b ->
+                  Option.some_if (Float.equal p1 (if b then 1.0 else 0.0)) []
+              | IntegerV _ | RealV _ | PairV (_, _) -> None)
+          | DeltaV v1 -> Option.some_if (equal_value v1 v2) []
+          | Uniform _ (* TODO *) | IndepProd _ (* TODO *) | BernoulliI _
+          | Marginal _ | Id _ ->
+              None)
       | IndepProd (mu21, mu22) -> (
           match mu1 with
           | IndepProd (mu11, mu12) ->
@@ -69,7 +88,7 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
                 Option.some_if (List.equal equal_int idx_list idx_list1) ()
               in
               go mu1' mu2'
-          | Id _ -> None
+          | DeltaV _ (* TODO *) | Id _ -> None
           | BernoulliF _ | BernoulliI _ | Uniform _ | IndepProd _ -> None)
       | Id x2 -> (
           if is_existential_variable x2.tau then
@@ -79,8 +98,8 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
             (* Else it still matches itself *)
             match mu1 with
             | Id x1 -> Option.some_if (equal_annotated_identifier x1 x2) []
-            | BernoulliF _ | BernoulliI _ | IndepProd _ | Marginal _ | Uniform _
-              ->
+            | BernoulliF _ | BernoulliI _ | DeltaV _ | IndepProd _ | Marginal _
+            | Uniform _ ->
                 None)
     in
     go mu1 mu2
@@ -188,6 +207,7 @@ let rec match_unif_transform_check_mu (mu : distribution) :
   | BernoulliF _ -> None
   | BernoulliI _ -> None (* TODO approximation *)
   | Uniform n -> return (TIntegerBounded n)
+  | DeltaV _ -> None (* TODO approximation *)
   | IndepProd (mu1, mu2) ->
       (* The independent product is uniform iff both mu1 and mu2 are *)
       let%bind tau_1 = match_unif_transform_check_mu mu1 in
@@ -289,6 +309,9 @@ let match_unif_transform (ctx : Z3.context)
 let find_matching_distr (ctx : Z3.context) (lambda : quantified_identifier list)
     (gamma : typed_expr list) (p : assertion) (e : typed_expr)
     (mu : distribution) : (distr_match * assertion list * unifier list) option =
+  (* Printf.sprintf "looking for a match for %s ~ %s" (show_typed_expr e)
+    (show_distribution mu)
+  |> Stdlib.print_endline; *)
   find_matching_distr_equality
     ~matches:(fun e1 mu1 ->
       are_expr_equal e1 e || match_unif_transform ctx lambda gamma p e1 mu1 e)

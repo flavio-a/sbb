@@ -38,6 +38,7 @@
   - [ ] prove pure/sure facts in `Q` independently and add them in `P` for the rest
     - basically code `P ⊢ |E<i>| * Q` iff `P ⊢ |E<i>|` and `P * |E<i>| ⊢ Q`
     - how does this interact with existentials? I have to force a unique resolution (which is bad because one side may not have enough information to resolve the existential)
+  - [ ] add a (backtracking) step that tries to match `e ~ mu` with `e' ~ mu'` when there exists a function `f`  not necessarily invertible such that `e = f(e')`
 - [x] frame inference
   - [x] le with randomized universal variables
   - [x] search for irrelevant *-disjuncts in P
@@ -75,12 +76,16 @@
   - [ ] define the language
   - [ ] typechecking
 
+- [ ] constant value distributed as delta
+  - [x] delta of concrete values
+  - [ ] delta of variable (should do some typechecking/more refined types)
+
 - [ ] conditioning syntax (allow `P` to depend on `v`)
 
 # Test inputs
 - [x] [conditional-indep](test-inputs/conditional-indep): conditionals instantiation
 - [x] [multiparty-sum-psl](test-inputs/multiparty-sum-psl)
-- [ ] [multiparty-sum-bluebell](test-inputs/multiparty-sum-bluebell): distributions push-forward with functions
+- [ ] [multiparty-sum-bluebell](test-inputs/multiparty-sum-bluebell): distributions push-forward with functions (the body of the conditioning it can almost prove)
 - [x] [ot-indep](test-inputs/ot-indep): invalid
 - [x] [ot-indep-inspired](test-inputs/ot-indep-inspired): match otp + instantiation through existentials
 - [ ] [ot-indep-inspired2](test-inputs/ot-indep-inspired2): delayed change of variable

@@ -32,7 +32,7 @@ let%expect_test _ =
 
 let%expect_test _ =
   le_qualifiers VarUniversal VarProgram;
-  [%expect {| true |}]
+  [%expect {| false |}]
 
 let%expect_test _ =
   let x1 =

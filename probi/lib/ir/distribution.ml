@@ -12,6 +12,8 @@ type distribution =
   | BernoulliI of annotated_identifier
       [@printer fun fmt x -> fprintf fmt "Ber(%s)" x.id]
   | Uniform of int [@printer fun fmt n -> fprintf fmt "U(%n)" n]
+  | DeltaV of value [@printer fun fmt v -> fprintf fmt "ẟ(%s)" (show_value v)]
+  (* | DeltaI of annotated_identifier [@printer fun fmt x -> fprintf fmt "ẟ(%s)" x.id] *)
   | IndepProd of distribution * distribution
       [@printer
         fun fmt (mu1, mu2) ->
@@ -40,9 +42,7 @@ type distribution_support =
 (* Utility functions *)
 
 let is_distribution_id (mu : distribution) : annotated_identifier option =
-  match mu with
-  | Id x -> Some x
-  | BernoulliF _ | BernoulliI _ | Uniform _ | IndepProd _ | Marginal _ -> None
+  match mu with Id x -> Some x | _ -> None
 
 let rec flatten_finite_distribution_support (supp : finite_distribution_support)
     : finite_distribution_support list =
@@ -64,15 +64,22 @@ let rec output_type_of_distribution (mu : distribution) : basic_var_type =
   match mu with
   | BernoulliF _ | BernoulliI _ -> TBoolean
   | Uniform n -> TIntegerBounded n
+  | DeltaV v -> get_type v
+  (* | DeltaI x -> ( get_basic_type x.tau.var_type |> Option.value_exn ~message:"Shouldn't happen if it typechecks") *)
   | IndepProd (mu1, mu2) ->
       TPair (output_type_of_distribution mu1, output_type_of_distribution mu2)
   | Marginal (mu, idx_list) ->
       let full_type = flatten_pair_types (output_type_of_distribution mu) in
       List.map idx_list ~f:(List.nth_exn full_type) |> pack_list_type
-  | Id { tau; _ } -> (
-      match tau.var_type with
-      | TDistribution t -> t
-      | TBasic _ -> failwith "Shouldn't happen if it typechecks")
+  | Id { tau; _ } ->
+      get_distribution_output_type tau.var_type
+      |> Option.value_exn
+           ~message:
+             (Printf.sprintf
+                "Trying to extract output type from a non-distribution \
+                 variable %s: %s (shouldn't happen if it typechecks)"
+                (show_distribution mu)
+                (show_annotated_var_type tau))
 
 (** Support of a distribution type (best-effor over-approximation) *)
 let support_of_distribution_type (tau : var_type) : distribution_support =
@@ -97,12 +104,21 @@ let rec support_of_finite_distribution_type (tau : basic_var_type) :
       let%bind supp2 = support_of_finite_distribution_type tau2 in
       return (FSPair (supp1, supp2))
 
+(** Support of a delta *)
+let rec support_of_delta (v : value) : finite_distribution_support =
+  match v with
+  | BooleanV b -> FSBoolean (not b, b)
+  | IntegerV n -> FSInteger [ n ]
+  | RealV _ -> failwith "can't have a delta of a real value"
+  | PairV (v1, v2) -> FSPair (support_of_delta v1, support_of_delta v2)
+
 (** Support of a distribution *)
 let support_of_distribution (mu : distribution) : distribution_support =
   match mu with
   | BernoulliF p -> Finite (FSBoolean (Float.( > ) p 0.0, Float.( < ) p 1.0))
   | BernoulliI _ -> Finite (FSBoolean (true, true))
   | Uniform n -> Finite (FSInteger (List.init n ~f:Fn.id))
+  | DeltaV v -> Finite (support_of_delta v)
   | IndepProd (_mu1, _mu2) -> failwith "not implemented"
   | Marginal (_mu, _idx_list) -> failwith "not implemented"
   | Id { tau; _ } -> support_of_distribution_type tau.var_type
@@ -114,6 +130,7 @@ let rec support_of_finite_distribution (mu : distribution) :
   | BernoulliF p -> return (FSBoolean (Float.( > ) p 0.0, Float.( < ) p 1.0))
   | BernoulliI _ -> return (FSBoolean (true, true))
   | Uniform n -> return (FSInteger (List.init n ~f:Fn.id))
+  | DeltaV v -> return (support_of_delta v)
   | IndepProd (mu1, mu2) ->
       let%bind supp1 = support_of_finite_distribution mu1 in
       let%bind supp2 = support_of_finite_distribution mu2 in
@@ -166,7 +183,7 @@ let rec fv_distribution (mu : distribution) : var_set =
   match mu with
   | BernoulliF _ -> empty
   | BernoulliI x -> singleton x.id
-  | Uniform _ -> empty
+  | Uniform _ | DeltaV _ -> empty
   | IndepProd (mu1, mu2) -> union (fv_distribution mu1) (fv_distribution mu2)
   | Marginal (mu, _) -> fv_distribution mu
   | Id x -> singleton x.id
@@ -175,8 +192,8 @@ let rec fv_annotated_distribution (mu : distribution) :
     annotated_identifier list =
   match mu with
   | BernoulliF _ -> []
-  | BernoulliI x -> [ x ]
-  | Uniform _ -> []
+  | BernoulliI x | Id x -> [ x ]
+  | Uniform _ | DeltaV _ -> []
   | IndepProd (mu1, mu2) ->
       let var1 = fv_annotated_distribution mu1 in
       let var2 = fv_annotated_distribution mu2 in
@@ -185,17 +202,11 @@ let rec fv_annotated_distribution (mu : distribution) :
       |> List.remove_consecutive_duplicates ~equal:(fun x1 x2 ->
           String.equal x1.id x2.id)
   | Marginal (mu, _) -> fv_annotated_distribution mu
-  | Id x -> [ x ]
 
 (** Gets the list of existential variables in a distribution. *)
-let rec get_distr_evars (mu : distribution) : annotated_identifier list =
-  match mu with
-  | BernoulliF _ -> []
-  | Uniform _ -> []
-  | BernoulliI id | Id id ->
-      if is_existential_variable id.tau then [ id ] else []
-  | IndepProd (mu1, mu2) -> get_distr_evars mu1 @ get_distr_evars mu2
-  | Marginal (mu, _) -> get_distr_evars mu
+let get_distr_evars (mu : distribution) : annotated_identifier list =
+  fv_annotated_distribution mu
+  |> List.filter ~f:(fun id -> is_existential_variable id.tau)
 
 (* Substitutions *)
 let rename_var_distribution (oldx : identifier) (newx : annotated_identifier) :
@@ -207,7 +218,7 @@ let rename_var_distribution (oldx : identifier) (newx : annotated_identifier) :
     | Id x -> Id (if equal_identifier x.id oldx then newx else x)
     | IndepProd (mu1, mu2) -> IndepProd (go mu1, go mu2)
     | Marginal (mu, idx_list) -> Marginal (go mu, idx_list)
-    | BernoulliF _ | Uniform _ -> mu
+    | BernoulliF _ | Uniform _ | DeltaV _ -> mu
   in
   go
 
@@ -232,7 +243,7 @@ let replace_var_distribution (x : annotated_identifier) (v : value) :
     | Marginal (mu, idx_list) ->
         let%map mu' = go mu in
         Marginal (mu', idx_list)
-    | BernoulliF _ | Uniform _ -> return mu
+    | BernoulliF _ | Uniform _ | DeltaV _ -> return mu
   in
   go
 
@@ -240,7 +251,7 @@ let replace_distr_distribution (x : annotated_identifier) (eta : distribution) :
     distribution -> distribution Or_error.t =
   let rec go (mu : distribution) =
     match mu with
-    | BernoulliF _ | BernoulliI _ | Uniform _ -> return mu
+    | BernoulliF _ | BernoulliI _ | Uniform _ | DeltaV _ -> return mu
     | IndepProd (mu1, mu2) ->
         let%bind mu1 = go mu1 in
         let%bind mu2 = go mu2 in

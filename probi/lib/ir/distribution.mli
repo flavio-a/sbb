@@ -9,6 +9,7 @@ type distribution =
   | BernoulliF of float
   | BernoulliI of annotated_identifier
   | Uniform of int
+  | DeltaV of value
   | IndepProd of distribution * distribution
   | Marginal of distribution * int list
   | Id of annotated_identifier

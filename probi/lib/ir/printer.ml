@@ -12,6 +12,7 @@ let string_of_expr (a : typed_expr) : string =
         if is_program_variable_type tau then
           Printf.sprintf "%s{%n}" id (idx |> get_identifier_idx)
         else id
+    (* | Id { id; _ } -> id *)
     | ValI _ | ValB _ | ValR _ -> show_expr a.expr
     | Unop (op, a1) -> Printf.sprintf "%s(%s)" (show_expr_un_op op) (go a1)
     | Binop (op, a1, a2) ->

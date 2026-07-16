@@ -98,7 +98,7 @@ let rec split_and (b : typed_expr) : typed_expr list =
 (* Given two identifiers, sort them in a way that makes the one on the left be
    defined in terms of the one on the right.
 
-   Existential variables should always be defined in terms of something else, then universal and conditioning variables, and lastly program variables. *)
+   Existential variables should always be defined in terms of something else, then program variables, then conditioning and universal variables. *)
 let le_identifiers_kind (x1 : annotated_identifier) (x2 : annotated_identifier)
     : bool =
   let comp = compare_var_qualifier x1.tau.qualifier x2.tau.qualifier in
