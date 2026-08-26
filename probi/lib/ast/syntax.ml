@@ -3,14 +3,14 @@ open Base
 (* Identifiers *)
 type identifier = string [@@deriving eq, show { with_path = false }]
 
-(* Unary operators between arithmetic expressions *)
-type aexpr_un_op =
+(* Unary operators between expressions *)
+type syntax_expr_un_op =
   | First [@printer fun fmt () -> fprintf fmt "fst"]
   | Second [@printer fun fmt () -> fprintf fmt "snd"]
 [@@deriving eq, show { with_path = false }]
 
-(* Binary operators between arithmetic expressions *)
-type aexpr_bin_op =
+(* Binary operators between expressions *)
+type syntax_expr_bin_op =
   | Plus [@printer fun fmt () -> fprintf fmt "+"]
   | Minus [@printer fun fmt () -> fprintf fmt "-"]
   | Times [@printer fun fmt () -> fprintf fmt "*"]
@@ -19,32 +19,6 @@ type aexpr_bin_op =
   | Xor [@printer fun fmt () -> fprintf fmt "⊕"]
   | Mod [@printer fun fmt () -> fprintf fmt "%%"]
   | Comma [@printer fun fmt () -> fprintf fmt ","]
-[@@deriving eq, show { with_path = false }]
-
-(* Arithmetic expressions *)
-type aexpr =
-  | Id of identifier [@printer fun fmt id -> fprintf fmt "%s" id]
-  | ValI of int [@printer fun fmt n -> fprintf fmt "%d" n]
-  | ValB of bool [@printer fun fmt b -> fprintf fmt "%b" b]
-  | ValR of float [@printer fun fmt v -> fprintf fmt "%.2f" v]
-  | Unop of aexpr_un_op * aexpr
-      [@printer
-        fun fmt (op, a) ->
-          fprintf fmt "%s(%s)" (show_aexpr_un_op op) (show_aexpr a)]
-  | Binop of aexpr_bin_op * aexpr * aexpr
-      [@printer
-        fun fmt (op, a1, a2) ->
-          fprintf fmt "%s %s %s" (show_aexpr a1) (show_aexpr_bin_op op)
-            (show_aexpr a2)]
-  | TernaryOp of aexpr * aexpr * aexpr
-      [@printer
-        fun fmt (ag, a1, a2) ->
-          fprintf fmt "%s ? %s : %s" (show_aexpr ag) (show_aexpr a1)
-            (show_aexpr a2)]
-[@@deriving eq, show { with_path = false }]
-
-(* Comparison operators between arithmetic expressions *)
-type aexpr_comp_op =
   | Equal [@printer fun fmt () -> fprintf fmt "="]
   | NotEqual [@printer fun fmt () -> fprintf fmt "≠"]
   | LessOrEqual [@printer fun fmt () -> fprintf fmt "≤"]
@@ -61,23 +35,31 @@ type distribution =
   | Id of identifier [@printer fun fmt d -> fprintf fmt "%s" d]
 [@@deriving eq, show { with_path = false }]
 
-(* Boolean expressions *)
-type bexpr =
-  | BTrue [@printer fun fmt () -> fprintf fmt "True"]
-  | Comparison of aexpr_comp_op * aexpr * aexpr
+(* Expressions: arithmetic and boolean expressions can be nested arbitrarily.
+
+   Named [syntax_expr] (rather than [expr]) to avoid colliding with
+   [Ir.Expr.expr] in scopes that open both modules unqualified. *)
+type syntax_expr =
+  | Id of identifier [@printer fun fmt id -> fprintf fmt "%s" id]
+  | ValI of int [@printer fun fmt n -> fprintf fmt "%d" n]
+  | ValB of bool [@printer fun fmt b -> fprintf fmt "%b" b]
+  | ValR of float [@printer fun fmt v -> fprintf fmt "%.2f" v]
+  | Unop of syntax_expr_un_op * syntax_expr
+      [@printer
+        fun fmt (op, a) ->
+          fprintf fmt "%s(%s)" (show_syntax_expr_un_op op) (show_syntax_expr a)]
+  | Binop of syntax_expr_bin_op * syntax_expr * syntax_expr
       [@printer
         fun fmt (op, a1, a2) ->
-          fprintf fmt "%s %s %s" (show_aexpr a1) (show_aexpr_comp_op op)
-            (show_aexpr a2)]
-  | BAnd of bexpr * bexpr
+          fprintf fmt "%s %s %s" (show_syntax_expr a1)
+            (show_syntax_expr_bin_op op)
+            (show_syntax_expr a2)]
+  | TernaryOp of syntax_expr * syntax_expr * syntax_expr
       [@printer
-        fun fmt (b1, b2) ->
-          fprintf fmt "%s ∧ %s" (show_bexpr b1) (show_bexpr b2)]
-  | BOr of bexpr * bexpr
-      [@printer
-        fun fmt (b1, b2) ->
-          fprintf fmt "%s ∨ %s" (show_bexpr b1) (show_bexpr b2)]
-  | BMarginalEq of distribution * int list * distribution
+        fun fmt (ag, a1, a2) ->
+          fprintf fmt "%s ? %s : %s" (show_syntax_expr ag) (show_syntax_expr a1)
+            (show_syntax_expr a2)]
+  | MarginalEq of distribution * int list * distribution
       [@printer
         fun fmt (mu, idx_list, mu') ->
           fprintf fmt "marginal(%s)[%s] = (%s)" (show_distribution mu)
@@ -109,11 +91,11 @@ type syntax_type =
           fprintf fmt ")"]
 [@@deriving eq, show { with_path = false }]
 
-type indexed_aexpr = aexpr * int [@@deriving eq]
+type indexed_expr = syntax_expr * int [@@deriving eq]
 
 (* Boolean expressions that can contain indexed sub-expressions *)
 type indexed_bexpr =
-  | Comparison of aexpr_comp_op * indexed_aexpr * indexed_aexpr
+  | Comparison of syntax_expr_bin_op * indexed_expr * indexed_expr
   | BAnd of indexed_bexpr * indexed_bexpr
   | BOr of indexed_bexpr * indexed_bexpr
 [@@deriving eq]
@@ -121,13 +103,13 @@ type indexed_bexpr =
 (* Assertions *)
 type assertion =
   | Id of identifier
-  | Pure of bexpr
+  | Pure of syntax_expr
   | And of assertion list
   | Star of assertion list
   | Exist of string * syntax_type * assertion
-  | Dist of indexed_aexpr * distribution
-  | Sure of bexpr * int
+  | Dist of indexed_expr * distribution
+  | Sure of syntax_expr * int
   | Conditioning of distribution * identifier * assertion
   | Relational of indexed_bexpr
-  | Own of indexed_aexpr
+  | Own of indexed_expr
 [@@deriving eq]

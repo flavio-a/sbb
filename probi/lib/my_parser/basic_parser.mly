@@ -42,22 +42,40 @@
 %token EOL
 %token EOF
 
-/* precedences */
+/* precedences, loosest to tightest.
 
-%nonassoc DOT
+   TIMES is kept looser than AND (matching the pre-existing table) because
+   both tokens are shared with the `assertion` grammar (`*` and `/\`) --
+   changing their relative order here would silently change how `p1 * p2 /\
+   p3` groups at the assertion level, not just at the expr level.
+
+   Ternary binds tighter than every other operator (matching the historical
+   behavior of the separate aexpr grammar, where TernaryOp was the only
+   3-operand aexpr production and so implicitly captured the innermost
+   sub-expression first) -- e.g. `m0 + e ? r1 : r0` parses as
+   `m0 + (e ? r1 : r0)`, not `(m0 + e) ? r1 : r0`.
+
+   XOR and MOD must bind tighter than comparisons (like PLUS/MINUS) so that
+   e.g. `c = k ^ m` parses as `c = (k ^ m)` and `c = (k + m) % 32` parses as
+   `c = ((k + m) % 32)`, matching every existing test input that writes an
+   equality of a program variable against such an expression. TIMES is kept
+   at its own (looser) level rather than joining MOD there, since TIMES --
+   unlike MOD -- is shared with the `assertion` grammar (see above); no
+   existing input relies on TIMES's precedence relative to comparisons at
+   the expr level (every arithmetic use of `*` in the corpus is already
+   fully parenthesized). */
+
 %left OR
 %left TIMES
 %left AND
-%nonassoc EQUAL NOTEQUAL
-%nonassoc LESSOREQUAL GREATEROREQUAL
-%nonassoc LANGLE RANGLE
-%left PLUS MINUS
+%nonassoc EQUAL NOTEQUAL LESSOREQUAL LANGLE GREATEROREQUAL RANGLE
+%left PLUS MINUS MOD XOR
 %left COMMA
+%right QUESTIONMARK COLON
 
-%type <(Syntax.aexpr)> aexpr
-%type <(Syntax.bexpr)> bexpr
+%type <(Syntax.syntax_expr)> expr
 %type <(Syntax.distribution)> distribution
-%type <(Syntax.indexed_aexpr)> indexed_aexpr
+%type <(Syntax.indexed_expr)> indexed_expr
 %type <(Syntax.syntax_type)> syntax_type
 %type <(Syntax.assertion)> assertion
 
@@ -73,7 +91,7 @@ identifier:
   | id = IDENTIFIER
     { id }
 
-aexpr:
+expr:
   | id = identifier
     { Syntax.Id id }
   | v = INT
@@ -84,30 +102,44 @@ aexpr:
     { Syntax.ValB true }
   | FALSE
     { Syntax.ValB false }
-  | LPAREN e = aexpr RPAREN
+  | LPAREN e = expr RPAREN
     { e }
-  | aexpr PLUS aexpr
-    { Syntax.Binop (Syntax.Plus, $1, $3) }
-  | aexpr MINUS aexpr
-    { Syntax.Binop (Syntax.Minus, $1, $3) }
-  | a1 = aexpr TIMES a2 = aexpr
+  | a1 = expr PLUS a2 = expr
+    { Syntax.Binop (Syntax.Plus, a1, a2) }
+  | a1 = expr MINUS a2 = expr
+    { Syntax.Binop (Syntax.Minus, a1, a2) }
+  | a1 = expr TIMES a2 = expr
     { Syntax.Binop (Syntax.Times, a1, a2) }
-  | a1 = aexpr AND a2 = aexpr
+  | a1 = expr AND a2 = expr
     { Syntax.Binop (Syntax.And, a1, a2) }
-  | a1 = aexpr OR a2 = aexpr
+  | a1 = expr OR a2 = expr
     { Syntax.Binop (Syntax.Or, a1, a2) }
-  | a1 = aexpr XOR a2 = aexpr
+  | a1 = expr XOR a2 = expr
     { Syntax.Binop (Syntax.Xor, a1, a2) }
-  | a1 = aexpr MOD a2 = aexpr
+  | a1 = expr MOD a2 = expr
     { Syntax.Binop (Syntax.Mod, a1, a2) }
-  | "(" a1 = aexpr "," a2 = aexpr ")"
+  | a1 = expr EQUAL a2 = expr
+    { Syntax.Binop (Syntax.Equal, a1, a2) }
+  | a1 = expr NOTEQUAL a2 = expr
+    { Syntax.Binop (Syntax.NotEqual, a1, a2) }
+  | a1 = expr LESSOREQUAL a2 = expr
+    { Syntax.Binop (Syntax.LessOrEqual, a1, a2) }
+  | a1 = expr "<" a2 = expr
+    { Syntax.Binop (Syntax.LessThan, a1, a2) }
+  | a1 = expr GREATEROREQUAL a2 = expr
+    { Syntax.Binop (Syntax.GreaterOrEqual, a1, a2) }
+  | a1 = expr ">" a2 = expr
+    { Syntax.Binop (Syntax.GreaterThan, a1, a2) }
+  | "(" a1 = expr "," a2 = expr ")"
     { Syntax.Binop (Syntax.Comma, a1, a2) }
-  | FST "(" a = aexpr ")"
+  | FST "(" a = expr ")"
     { Syntax.Unop (Syntax.First, a) }
-  | SND "(" a = aexpr ")"
+  | SND "(" a = expr ")"
     { Syntax.Unop (Syntax.Second, a) }
-  | a1 = aexpr QUESTIONMARK a2 = aexpr COLON a3 = aexpr
+  | a1 = expr QUESTIONMARK a2 = expr COLON a3 = expr
     { Syntax.TernaryOp (a1, a2, a3) }
+  | MARGINALS "(" mu = distribution ")" "[" idx = INT "]" EQUAL mu2 = distribution
+    { Syntax.MarginalEq (mu, [idx], mu2) }
 
 %public distribution:
   | "Ber" "(" p = FLOAT ")"
@@ -118,30 +150,6 @@ aexpr:
     { Syntax.Uniform n }
   | id = identifier
     { Syntax.Id id }
-
-bexpr:
-  | TRUE
-    { Syntax.BTrue }
-  | LPAREN e = bexpr RPAREN
-    { e }
-  | aexpr EQUAL aexpr
-    { Syntax.Comparison (Syntax.Equal, $1, $3) }
-  | aexpr NOTEQUAL aexpr
-    { Syntax.Comparison (Syntax.NotEqual, $1, $3) }
-  | aexpr LESSOREQUAL aexpr
-    { Syntax.Comparison (Syntax.LessOrEqual, $1, $3) }
-  | a1 = aexpr "<" a2 = aexpr
-    { Syntax.Comparison (Syntax.LessThan, a1, a2) }
-  | aexpr GREATEROREQUAL aexpr
-    { Syntax.Comparison (Syntax.GreaterOrEqual, $1, $3) }
-  | aexpr ">" aexpr
-    { Syntax.Comparison (Syntax.GreaterThan, $1, $3) }
-  | bexpr AND bexpr
-    { Syntax.BAnd ($1, $3) }
-  | bexpr OR bexpr
-    { Syntax.BOr ($1, $3) }
-  | MARGINALS "(" mu = distribution ")" "[" idx = INT "]" EQUAL mu2 = distribution
-    { Syntax.BMarginalEq (mu, [idx], mu2) }
 
 %public syntax_type_base:
   | BOOL_T
@@ -165,24 +173,24 @@ index:
   | "{" i = INT "}"
     { i }
 
-indexed_aexpr:
-  | e = aexpr i = index
+indexed_expr:
+  | e = expr i = index
     { (e, i) }
 
 indexed_bexpr:
   | LPAREN e = indexed_bexpr RPAREN
     { e }
-  | indexed_aexpr EQUAL indexed_aexpr
+  | indexed_expr EQUAL indexed_expr
     { Syntax.Comparison (Syntax.Equal, $1, $3) }
-  | indexed_aexpr NOTEQUAL indexed_aexpr
+  | indexed_expr NOTEQUAL indexed_expr
     { Syntax.Comparison (Syntax.NotEqual, $1, $3) }
-  | indexed_aexpr LESSOREQUAL indexed_aexpr
+  | indexed_expr LESSOREQUAL indexed_expr
     { Syntax.Comparison (Syntax.LessOrEqual, $1, $3) }
-  | a1 = indexed_aexpr "<" a2 = indexed_aexpr
+  | a1 = indexed_expr "<" a2 = indexed_expr
     { Syntax.Comparison (Syntax.LessThan, a1, a2) }
-  | indexed_aexpr GREATEROREQUAL indexed_aexpr
+  | indexed_expr GREATEROREQUAL indexed_expr
     { Syntax.Comparison (Syntax.GreaterOrEqual, $1, $3) }
-  | indexed_aexpr ">" indexed_aexpr
+  | indexed_expr ">" indexed_expr
     { Syntax.Comparison (Syntax.GreaterThan, $1, $3) }
   | indexed_bexpr AND indexed_bexpr
     { Syntax.BAnd ($1, $3) }
@@ -196,7 +204,7 @@ indexed_bexpr:
     { p }
   | p = identifier
     { Syntax.Id p }
-  | "[" b = bexpr "]"
+  | "[" b = expr "]"
     { Syntax.Pure b }
   | p = assertion AND q = assertion
     { Syntax.And [p; q] }
@@ -204,15 +212,15 @@ indexed_bexpr:
     { Syntax.Star [p; q] }
   | EXISTS x = IDENTIFIER ":" t = syntax_type "." p = assertion
     { Syntax.Exist (x, t, p) }
-  | "(" ei = indexed_aexpr TILDE mu = distribution ")"
+  | "(" ei = indexed_expr TILDE mu = distribution ")"
     { Syntax.Dist (ei, mu) }
-  | "|" b = bexpr i = index "|"
+  | "|" b = expr i = index "|"
     { Syntax.Sure (b, i) }
   | "C" mu = distribution "->" v = identifier "." p = assertion
     { Syntax.Conditioning (mu, v, p) }
   | "|_" bi = indexed_bexpr "_|"
     { Syntax.Relational bi }
-  | OWN "(" ei = indexed_aexpr ")"
+  | OWN "(" ei = indexed_expr ")"
     { Syntax.Own ei }
 
 %%

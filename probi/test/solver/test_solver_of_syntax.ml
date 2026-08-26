@@ -14,11 +14,11 @@ let%expect_test _ =
   Star
     [
       (* Id "P"; *)
-      Pure (Comparison (NotEqual, ValR 0.0, Id "p"));
+      Pure (Binop (NotEqual, ValR 0.0, Id "p"));
       And
         [
           Dist ((Id "k", 1), BernoulliF 0.5);
-          Sure (Comparison (Equal, Id "c", Binop (Xor, Id "k", Id "m")), 1);
+          Sure (Binop (Equal, Id "c", Binop (Xor, Id "k", Id "m")), 1);
         ];
       Dist ((Id "m", 1), BernoulliI "p");
     ]
@@ -34,15 +34,15 @@ let%expect_test _ =
         "v",
         Star
           [
-            Pure (Comparison (NotEqual, ValB true, Id "v"));
-            Sure (Comparison (Equal, Id "c", Binop (Xor, Id "k", Id "v")), 1);
+            Pure (Binop (NotEqual, ValB true, Id "v"));
+            Sure (Binop (Equal, Id "c", Binop (Xor, Id "k", Id "v")), 1);
             And
               [
                 Dist ((Id "k", 1), BernoulliF 0.5);
-                Sure (Comparison (Equal, Id "v", Binop (Or, Id "k", Id "m")), 1);
+                Sure (Binop (Equal, Id "v", Binop (Or, Id "k", Id "m")), 1);
               ];
             Dist ((Id "m", 1), BernoulliI "p");
-            Sure (Comparison (Equal, Id "v", Id "c"), 2);
+            Sure (Binop (Equal, Id "v", Id "c"), 2);
           ] )
     |> Test_utils.solver_of_syntax
   in

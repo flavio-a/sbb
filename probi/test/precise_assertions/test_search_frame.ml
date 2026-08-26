@@ -14,9 +14,10 @@ let print_frame_inferred_vars (vars : variables_environment) (p : assertion)
       [
         p;
         Pure
-          (BAnd
-             ( Comparison (LessOrEqual, ValR 0.0, Id "p"),
-               Comparison (LessOrEqual, Id "p", ValR 1.0) ));
+          (Binop
+             ( And,
+               Binop (LessOrEqual, ValR 0.0, Id "p"),
+               Binop (LessOrEqual, Id "p", ValR 1.0) ));
       ]
   in
   let p_prec = make_precise_vars vars p' in
@@ -31,14 +32,14 @@ let print_frame_inferred = print_frame_inferred_vars vars
 (* Conditioning: no frame to infer *)
 let%expect_test _ =
   let p = Conditioning (BernoulliI "p", "b", sure_eq (Id "b") (ValB true)) in
-  let q = Pure BTrue in
+  let q = Pure (ValB true) in
   print_frame_inferred p q;
   [%expect {| Frames: |}]
 
 (* Post is true, everything (with at least two atoms) is a frame *)
 let%expect_test _ =
   let p = Star [ kflip; mber; csure ] in
-  let q = Pure BTrue in
+  let q = Pure (ValB true) in
   print_frame_inferred p q;
   [%expect
     {|

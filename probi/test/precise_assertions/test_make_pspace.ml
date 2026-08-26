@@ -101,10 +101,11 @@ let%expect_test _ =
       Star
         [
           Pure
-            (BAnd
-               ( Comparison (LessOrEqual, ValI 0, Id "v"),
-                 Comparison (LessThan, Id "v", ValI 3) ));
-          Sure (Comparison (Equal, Binop (Plus, Id "x", Id "y"), Id "v"), 1);
+            (Binop
+               ( And,
+                 Binop (LessOrEqual, ValI 0, Id "v"),
+                 Binop (LessThan, Id "v", ValI 3) ));
+          Sure (Binop (Equal, Binop (Plus, Id "x", Id "y"), Id "v"), 1);
           Dist ((Id "x", 1), Uniform 2);
         ] )
   |> make_pspace |> print_pspace;
@@ -138,12 +139,12 @@ let%expect_test _ =
       Star
         [
           Sure
-            ( Comparison
+            ( Binop
                 ( Equal,
                   Binop (Comma, Id "x", Id "x"),
                   Binop (Comma, Id "v", Binop (Times, Id "v", ValI 2)) ),
               1 );
-          Sure (Comparison (Equal, Id "x", Id "v"), 1);
+          Sure (Binop (Equal, Id "x", Id "v"), 1);
         ] )
   |> make_pspace |> print_pspace;
   [%expect {|
@@ -157,8 +158,8 @@ let%expect_test _ =
       "v",
       Star
         [
-          Sure (Comparison (Equal, Id "x", Binop (Times, Id "v", ValI 2)), 1);
-          Sure (Comparison (Equal, Id "x", Id "v"), 1);
+          Sure (Binop (Equal, Id "x", Binop (Times, Id "v", ValI 2)), 1);
+          Sure (Binop (Equal, Id "x", Id "v"), 1);
         ] )
   |> make_pspace |> print_pspace;
   [%expect
@@ -170,7 +171,7 @@ let%expect_test _ =
 let%expect_test _ =
   Star
     [
-      Sure (Comparison (Equal, Id "x", Binop (Minus, Id "y", Id "y")), 1);
+      Sure (Binop (Equal, Id "x", Binop (Minus, Id "y", Id "y")), 1);
       Dist ((Id "x", 1), Uniform 5);
     ]
   |> make_pspace |> print_pspace;
@@ -197,8 +198,8 @@ let%expect_test _ =
 let%expect_test _ =
   Star
     [
-      Sure (Comparison (Equal, Id "x", Id "v"), 1);
-      Sure (Comparison (NotEqual, Id "x", Id "v"), 1);
+      Sure (Binop (Equal, Id "x", Id "v"), 1);
+      Sure (Binop (NotEqual, Id "x", Id "v"), 1);
     ]
   |> make_pspace |> print_pspace;
   [%expect {|

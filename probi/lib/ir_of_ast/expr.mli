@@ -1,4 +1,4 @@
-(* Conversion + typechecking for arithmetic and boolean expressions *)
+(* Conversion + typechecking for expressions *)
 
 module ASyntax = Ast.Syntax
 module ATypes = Ast.Types
@@ -6,33 +6,15 @@ open Ir.Types
 open Ir.Expr
 open Base
 
-(** Given an operation and the types of the two operands, computes the type of
-    the result *)
-(* let get_operation_result_type (op : aexpr_bin_op) (t1 : basic_var_type)
-    (t2 : basic_var_type) : basic_var_type Or_error.t *)
-
-val convert_aexpr :
+val convert_expr :
   ?disallowed_qualifiers:var_qualifier list ->
   variables_environment ->
   int option ->
-  Ast.Syntax.aexpr ->
+  Ast.Syntax.syntax_expr ->
   typed_expr Or_error.t
-(** Check that an arithmetic expression is correctly defined given some variable
-    typings, and convert it to IR. *)
-
-(* let check_same_type ?(disallowed_qualifiers : var_qualifier list = [])
-    (var_types : variables_types) (allowed_types : basic_var_type list)
-    (op_str : string) (a1 : ASyntax.aexpr) (a2 : ASyntax.aexpr) :
-    (typed_expr * typed_expr) Or_error.t = *)
-
-val convert_bexpr :
-  ?disallowed_qualifiers:var_qualifier list ->
-  variables_environment ->
-  int option ->
-  ASyntax.bexpr ->
-  typed_expr Or_error.t
-(** Check that a boolean expression is correctly defined given some variable
-    typings, and convert it to IR. *)
+(** Check that an expression is correctly defined given some variable typings,
+    and convert it to IR. Arithmetic and boolean sub-expressions nest
+    arbitrarily. *)
 
 val convert_indexed_bexpr :
   ?disallowed_qualifiers:var_qualifier list ->

@@ -37,12 +37,12 @@ let check_single_assertion_definitions (var_types : variables_environment)
         | None -> errorf "Variable %s is not defined, should be an assertion" q)
     | Pure b ->
         let%map b' =
-          Expr.convert_bexpr ~disallowed_qualifiers:[ VarProgram ] var_types
-            None b
+          Expr.convert_expr ~disallowed_qualifiers:[ VarProgram ] var_types None
+            b
         in
         Pure b' |> aoat
     | Sure (b, i) ->
-        let%map b' = Expr.convert_bexpr var_types (Some i) b in
+        let%map b' = Expr.convert_expr var_types (Some i) b in
         Star (List.map ~f:(fun b -> Sure b |> aoat) (split_and b')) |> aoat
     | And ps ->
         let%map ps' = List.map ~f:(go var_types) ps |> Or_error.all in
@@ -62,7 +62,7 @@ let check_single_assertion_definitions (var_types : variables_environment)
         in
         Exist (x, Types.convert_var_type t, p') |> aoat
     | Dist ((a, i), mu) ->
-        let%bind a' = Expr.convert_aexpr var_types (Some i) a in
+        let%bind a' = Expr.convert_expr var_types (Some i) a in
         let%bind mu' = Expr.convert_distribution var_types mu in
         let mu_ot = Ir.Distribution.output_type_of_distribution mu' in
         if is_same_type mu_ot a'.tau then return (Dist (a', mu') |> aoat)
@@ -97,7 +97,7 @@ let check_single_assertion_definitions (var_types : variables_environment)
     | Own (a, i) ->
         (* Desugar into exists mu . e ~ mu *)
         (* Convert ai *)
-        let%map a' = Expr.convert_aexpr var_types (Some i) a in
+        let%map a' = Expr.convert_expr var_types (Some i) a in
         (* Get the new name *)
         let mu_name = fresh_name ~prefix:"mu_own" (fv_expr a') in
         let mu_type = TDistribution a'.tau in

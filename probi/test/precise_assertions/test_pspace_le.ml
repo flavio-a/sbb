@@ -81,9 +81,9 @@ let%expect_test _ =
 let%expect_test _ =
   let p : Ast.Syntax.assertion =
     Conditioning
-      (BernoulliI "p", "b", Sure (Comparison (Equal, Id "b", ValB true), 1))
+      (BernoulliI "p", "b", Sure (Binop (Equal, Id "b", ValB true), 1))
   in
-  let q : Ast.Syntax.assertion = Pure (Comparison (Equal, Id "p", ValR 1.0)) in
+  let q : Ast.Syntax.assertion = Pure (Binop (Equal, Id "p", ValR 1.0)) in
   print_le_wrapped p q;
   print " ";
   print_le_wrapped q p;

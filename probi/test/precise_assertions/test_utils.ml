@@ -20,10 +20,10 @@ let syntax_vars : variables_types =
 let flip : distribution = BernoulliF 0.5
 
 (** \e1 e2 -> |(e1 = e2){1}| *)
-let sure_eq e1 e2 = Sure (Comparison (Equal, e1, e2), 1)
+let sure_eq e1 e2 = Sure (Binop (Equal, e1, e2), 1)
 
 (** \x y z -> |(x = y ^ z){1}| *)
-let sure_xor x y z = Sure (Comparison (Equal, Id x, Binop (Xor, Id y, Id z)), 1)
+let sure_xor x y z = Sure (Binop (Equal, Id x, Binop (Xor, Id y, Id z)), 1)
 
 (** k<1> ~ flip *)
 let kflip : assertion = Dist ((Id "k", 1), flip)
@@ -55,9 +55,7 @@ let mvequal : assertion = sure_eq (Id "m") (Id "mv")
 (** \[(p = 0) \/ p = 1\] *)
 let purep01 : assertion =
   Pure
-    (BOr
-       ( Comparison (Equal, Id "p", ValR 0.0),
-         Comparison (Equal, Id "p", ValR 1.0) ))
+    (Binop (Or, Binop (Equal, Id "p", ValR 0.0), Binop (Equal, Id "p", ValR 1.0)))
 
 let print = Stdio.print_string
 
@@ -79,9 +77,10 @@ let make_pspace_p vars p =
     [
       p;
       Pure
-        (BAnd
-           ( Comparison (GreaterOrEqual, Id "p", ValR 0.0),
-             Comparison (LessOrEqual, Id "p", ValR 1.0) ));
+        (Binop
+           ( And,
+             Binop (GreaterOrEqual, Id "p", ValR 0.0),
+             Binop (LessOrEqual, Id "p", ValR 1.0) ));
     ]
   |> make_pspace_vars vars
 

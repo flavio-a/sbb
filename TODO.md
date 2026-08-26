@@ -80,7 +80,7 @@
   - [x] delta of concrete values
   - [x] delta of variable (should do some typechecking/more refined types)
 
-- [ ] support for mixed expressions (aexpr/bexpr nested) in the parser
+- [x] support for mixed expressions (aexpr/bexpr nested) in the parser
 - [ ] remove indexes
 - [ ] use smtlib
 

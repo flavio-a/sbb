@@ -123,7 +123,7 @@ let%expect_test _ =
 let%expect_test _ =
   get_inclusion_map_wrapped
     (Conditioning (BernoulliI "p", "b", sure_eq (Id "b") (ValB true)))
-    (Pure (Comparison (Equal, Id "p", ValR 1.0)))
+    (Pure (Binop (Equal, Id "p", ValR 1.0)))
   |> print_hashtbl_one_of
        [
          "(AtList [(AtBase 0)])  ->  (AtPair ((BooleanV true), (AtList \
@@ -138,7 +138,7 @@ let%expect_test _ =
 let%expect_test _ =
   get_inclusion_map_wrapped
     (Conditioning (BernoulliI "p", "b", sure_eq (Id "b") (ValB false)))
-    (Pure (Comparison (Equal, Id "p", ValR 1.0)))
+    (Pure (Binop (Equal, Id "p", ValR 1.0)))
   |> print_hashtbl;
   [%expect
     {| (AtList [(AtBase 0)])  ->  (AtPair ((BooleanV false), (AtList [(AtBase 0)]))) |}]

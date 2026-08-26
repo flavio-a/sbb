@@ -1,26 +1,19 @@
 type identifier = string [@@deriving eq, show]
 (** Identifiers *)
 
-(** Unary operators between arithmetic expressions *)
-type aexpr_un_op = First | Second [@@deriving eq, show]
+(** Unary operators between expressions *)
+type syntax_expr_un_op = First | Second [@@deriving eq, show]
 
-(** Binary operators between arithmetic expressions *)
-type aexpr_bin_op = Plus | Minus | Times | And | Or | Xor | Mod | Comma
-[@@deriving eq, show]
-
-(** Arithmetic expressions *)
-type aexpr =
-  | Id of identifier
-  | ValI of int
-  | ValB of bool
-  | ValR of float
-  | Unop of aexpr_un_op * aexpr
-  | Binop of aexpr_bin_op * aexpr * aexpr
-  | TernaryOp of aexpr * aexpr * aexpr
-[@@deriving eq, show]
-
-(** Comparison operators between arithmetic expressions *)
-type aexpr_comp_op =
+(** Binary operators between expressions (arithmetic, boolean and comparison) *)
+type syntax_expr_bin_op =
+  | Plus
+  | Minus
+  | Times
+  | And
+  | Or
+  | Xor
+  | Mod
+  | Comma
   | Equal
   | NotEqual
   | LessOrEqual
@@ -37,13 +30,19 @@ type distribution =
   | Id of identifier
 [@@deriving eq, show]
 
-(** Boolean expressions *)
-type bexpr =
-  | BTrue
-  | Comparison of aexpr_comp_op * aexpr * aexpr
-  | BAnd of bexpr * bexpr
-  | BOr of bexpr * bexpr
-  | BMarginalEq of distribution * int list * distribution
+(** Expressions: arithmetic and boolean expressions can be nested arbitrarily.
+
+    Named [syntax_expr] (rather than [expr]) to avoid colliding with
+    [Ir.Expr.expr] in scopes that open both modules unqualified. *)
+type syntax_expr =
+  | Id of identifier
+  | ValI of int
+  | ValB of bool
+  | ValR of float
+  | Unop of syntax_expr_un_op * syntax_expr
+  | Binop of syntax_expr_bin_op * syntax_expr * syntax_expr
+  | TernaryOp of syntax_expr * syntax_expr * syntax_expr
+  | MarginalEq of distribution * int list * distribution
 [@@deriving eq, show]
 
 type syntax_basic_type =
@@ -59,11 +58,11 @@ type syntax_type =
   | Distribution of syntax_basic_type
 [@@deriving eq, show]
 
-type indexed_aexpr = aexpr * int [@@deriving eq]
+type indexed_expr = syntax_expr * int [@@deriving eq]
 
 (* Boolean expressions that can contain indexed sub-expressions *)
 type indexed_bexpr =
-  | Comparison of aexpr_comp_op * indexed_aexpr * indexed_aexpr
+  | Comparison of syntax_expr_bin_op * indexed_expr * indexed_expr
   | BAnd of indexed_bexpr * indexed_bexpr
   | BOr of indexed_bexpr * indexed_bexpr
 [@@deriving eq]
@@ -71,13 +70,13 @@ type indexed_bexpr =
 (* Assertions *)
 type assertion =
   | Id of identifier
-  | Pure of bexpr
+  | Pure of syntax_expr
   | And of assertion list
   | Star of assertion list
   | Exist of string * syntax_type * assertion
-  | Dist of indexed_aexpr * distribution
-  | Sure of bexpr * int
+  | Dist of indexed_expr * distribution
+  | Sure of syntax_expr * int
   | Conditioning of distribution * identifier * assertion
   | Relational of indexed_bexpr
-  | Own of indexed_aexpr
+  | Own of indexed_expr
 [@@deriving eq]
