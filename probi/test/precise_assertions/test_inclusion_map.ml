@@ -5,16 +5,34 @@ open Test_utils
 open Get_inclusion_map
 open Base
 
-let print_hashtbl (htable : (atom, atom option) List.Assoc.t option) : unit =
+let render_hashtbl (htable : (atom, atom option) List.Assoc.t option) : string =
   match htable with
-  | None -> print ">> not included"
+  | None -> ">> not included"
   | Some htable ->
-      List.iter htable ~f:(fun (at2, at1) ->
-          Stdio.print_endline
-            (match at1 with
-            | None -> Printf.sprintf "%s  ->  /prob 0\\" (show_atom at2)
-            | Some at1 ->
-                Printf.sprintf "%s  ->  %s" (show_atom at2) (show_atom at1)))
+      htable
+      |> List.map ~f:(fun (at2, at1) ->
+          match at1 with
+          | None -> Printf.sprintf "%s  ->  /prob 0\\" (show_atom at2)
+          | Some at1 ->
+              Printf.sprintf "%s  ->  %s" (show_atom at2) (show_atom at1))
+      |> String.concat ~sep:"\n"
+
+let print_hashtbl (htable : (atom, atom option) List.Assoc.t option) : unit =
+  Stdio.print_endline (render_hashtbl htable)
+
+(** For tests whose result depends on which model the SMT solver happens to pick
+    (see comments below), rather than pinning down one specific output, check
+    the actual output against a list of known-acceptable [variants] (as rendered
+    by [render_hashtbl]). Prints a fixed marker if [htable] matches one of them,
+    so the [%expect] block doesn't need updating when the solver picks a
+    different (but still valid) variant. If none match, prints the actual output
+    so the mismatch shows up as a normal expect-test diff. *)
+let print_hashtbl_one_of (variants : string list)
+    (htable : (atom, atom option) List.Assoc.t option) : unit =
+  let actual = render_hashtbl htable in
+  if List.mem variants actual ~equal:String.equal then
+    Stdio.print_endline "<< matches one of the expected variants >>"
+  else Stdio.print_endline actual
 
 (* Identity *)
 let%expect_test _ =
@@ -82,29 +100,38 @@ let%expect_test _ =
    m ~ Ber(p) * [(p = f0.0) \/ p = f1.0] because the inclusion map is computed
    for some value of p, not all of them.
 
-   Note that this test is somewhat fragile because which atom has probability 0
-   depends on the SMT-solver choice of p. *)
+   Note that this test is fragile because which atom has probability 0 depends
+   on the SMT-solver choice of p. *)
 let%expect_test _ =
   get_inclusion_map_wrapped (Star [ mber; mber ]) (Star [ mber; purep01 ])
-  |> print_hashtbl;
-  [%expect
-    {|
-    (AtList [(AtBase 0); (AtBase 0)])  ->  /prob 0\
-    (AtList [(AtBase 1); (AtBase 0)])  ->  (AtList [(AtBase 1); (AtBase 1)])
-    |}]
+  |> print_hashtbl_one_of
+       [
+         "(AtList [(AtBase 0); (AtBase 0)])  ->  /prob 0\\\n\
+          (AtList [(AtBase 1); (AtBase 0)])  ->  (AtList [(AtBase 1); (AtBase \
+          1)])";
+         "(AtList [(AtBase 0); (AtBase 0)])  ->  (AtList [(AtBase 0); (AtBase \
+          0)])\n\
+          (AtList [(AtBase 1); (AtBase 0)])  ->  /prob 0\\";
+       ];
+  [%expect {| << matches one of the expected variants >> |}]
 
 (* On the same line: [p = f1.0] is included in C Ber(p) -> b . |b = true| for
    the value p = 1.0
 
-   The inclusion is in (BooleanV false) because this is technically correct, for
-   instance when p = 0 *)
+   The inclusion in (BooleanV false) is technically correct, for instance when
+   p = 0. Therefore, also this test is fragile and depends on SMT. *)
 let%expect_test _ =
   get_inclusion_map_wrapped
     (Conditioning (BernoulliI "p", "b", sure_eq (Id "b") (ValB true)))
     (Pure (Comparison (Equal, Id "p", ValR 1.0)))
-  |> print_hashtbl;
-  [%expect
-    {| (AtList [(AtBase 0)])  ->  (AtPair ((BooleanV false), (AtList [(AtBase 0)]))) |}]
+  |> print_hashtbl_one_of
+       [
+         "(AtList [(AtBase 0)])  ->  (AtPair ((BooleanV true), (AtList \
+          [(AtBase 0)])))";
+         "(AtList [(AtBase 0)])  ->  (AtPair ((BooleanV false), (AtList \
+          [(AtBase 0)])))";
+       ];
+  [%expect {| << matches one of the expected variants >> |}]
 
 (* Also [p = f1.0] is "included" in C Ber(p) -> b . |b = false| for the value
    p = 0.5, because they are both unsatisfiable. *)
