@@ -1,0 +1,42 @@
+// 3 parties addition
+x1 : Int
+x2 : Int
+x3 : Int
+r11 : Int[101]
+r12 : Int[101]
+r13 : Int[101]
+r21 : Int[101]
+r22 : Int[101]
+r23 : Int[101]
+r31 : Int[101]
+r32 : Int[101]
+r33 : Int[101]
+s1 : Int
+s2 : Int
+s3 : Int
+mu1 : Distr(Int[101]) @universal
+mu2 : Distr(Int[101]) @universal
+mu3 : Distr(Int[101]) @universal
+%
+flip := Ber(f0.5)
+unifp := U(101)
+%
+
+%
+
+  ((x1{1} ~ mu1) * (x2{1} ~ mu2) /\ |(x3 = x1){1}|)
+* (r11{1} ~ unifp) * (r12{1} ~ unifp) * |(r13 = (x1 - r11 - r12) % 101){1}|
+* (r21{1} ~ unifp) * (r22{1} ~ unifp) * |(r23 = (x2 - r21 - r22) % 101){1}|
+* (r31{1} ~ unifp) * (r32{1} ~ unifp) * |(r33 = (x3 - r31 - r32) % 101){1}|
+* |(s1 = (r11 + r21 + r31) % 101){1}|
+* |(s2 = (r12 + r22 + r32) % 101){1}|
+* |(s3 = (r13 + r23 + r33) % 101){1}|
+
+|-
+
+E mu0 : Distr(Int[101]) . (E mu1 : Distr(Int[101]) . (C mu1 -> v1 . |(x1 = v1){1}|
+  * (C mu0 -> v23 . ( |((x2 + x3) % 101 = v23){1}|
+    /\ ((own(x2{1}) /\ own(x3{1}))
+      * ((r11{1} ~ unifp) * (r12{1} ~ unifp) * (r22{1} ~ unifp) * (r23{1} ~ unifp) * (r32{1} ~ unifp) * (r33{1} ~ unifp))
+      * |(s1 = (r11 + r21 + r31) % 101){1}|* |(s2 = (r12 + r22 + r32) % 101){1}|* |(s3 = (r13 + r23 + r33) % 101){1}|)
+))))
