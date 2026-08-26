@@ -80,6 +80,9 @@
   - [x] delta of concrete values
   - [ ] delta of variable (should do some typechecking/more refined types)
 
+- [ ] support for mixed expressions (aexpr/bexpr nested) in the parser
+- [ ] remove indexes
+
 - [ ] conditioning syntax (allow `P` to depend on `v`)
 
 # Test inputs
