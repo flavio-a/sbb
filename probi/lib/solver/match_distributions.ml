@@ -143,6 +143,69 @@ let checks_all_unifiers_deps (lambda : quantified_identifier list)
   Option.some_if (List.for_all unifiers ~f:(checks_unifier_deps lambda)) v
 
 (* ========================================================================== *)
+(* Constant expressions *)
+
+(** If [e] is a constant expression -- ie. its value is already fully determined
+    by the quantifiers in [lambda], with no dependency on any resource in P --
+    returns a distribution that [e] necessarily follows: a delta at [e]'s
+    (possibly symbolic) value.
+
+    This is deliberately limited to what the [distribution] type can currently
+    express, so it only recognizes:
+    - a variable [x] that appears in [lambda] (ie. is quantified -- universal,
+      existential or conditioning -- as opposed to a program variable), matched
+      by [DeltaI x]
+    - a value [v], matched by [DeltaV v]
+    - a pair of constant expressions, matched by the [IndepProd] of their
+      distributions
+    - a projection ([fst]/[snd]) of a constant expression, matched by the
+      corresponding [Marginal]
+
+    Anything else returns [None], even if it happens to be constant (eg. an
+    arithmetic expression over quantified variables) -- this can be improved
+    later. *)
+let constant_expr_distribution (lambda : quantified_identifier list)
+    (e : typed_expr) : distribution option =
+  let lambda_vars = of_list (List.map lambda ~f:to_identifier) in
+  let rec go (e : typed_expr) : distribution option =
+    match e.expr with
+    | Id x -> if mem lambda_vars x.id then Some (DeltaI x) else None
+    | ValI _ | ValB _ | ValR _ ->
+        value_of_typed_expr e |> Option.map ~f:(fun v -> DeltaV v)
+    | Binop (Comma, e1, e2) ->
+        let%bind mu1 = go e1 in
+        let%bind mu2 = go e2 in
+        Some (IndepProd (mu1, mu2))
+    | Unop (First, e') ->
+        let%bind mu' = go e' in
+        let k1 =
+          List.length
+            (flatten_pair_types (first_type e'.tau |> Option.value_exn))
+        in
+        Some (Marginal (mu', List.init k1 ~f:Fn.id))
+    | Unop (Second, e') ->
+        let%bind mu' = go e' in
+        let k1 =
+          List.length
+            (flatten_pair_types (first_type e'.tau |> Option.value_exn))
+        in
+        let k2 =
+          List.length
+            (flatten_pair_types (second_type e'.tau |> Option.value_exn))
+        in
+        Some (Marginal (mu', List.init k2 ~f:(( + ) k1)))
+    | Unop (Not, _)
+    | Binop
+        ( ( Plus | Minus | Times | And | Or | Xor | Mod | Equal | NotEqual
+          | LessOrEqual | LessThan | GreaterOrEqual | GreaterThan ),
+          _,
+          _ )
+    | TernaryOp _ | DistributionEq _ | ProbOf _ ->
+        None
+  in
+  go e
+
+(* ========================================================================== *)
 (* find_match_distr, parametric on the matching of expressions *)
 
 (* Returns an evaluation of f that returns Some, and returns None if there is no
@@ -324,14 +387,51 @@ let match_unif_transform (ctx : Z3.context)
 (* ========================================================================== *)
 (* Interface *)
 
+(** Looks for something that can play the role of [e ~ mu] from the goal. Tries,
+    in order (from cheapest to most expensive):
+    + [e] is a constant expression (see {!constant_expr_distribution}): no
+      search in [p] is needed, and nothing is consumed from it.
+    + direct syntactic equality with some [e1 ~ mu1] in [p].
+    + the UNIF-TRANS rule: [e] matches [e1 ~ mu1] in [p] when [mu1] is uniform
+      and [e] is an invertible function of [e1].
+
+    Arguments:
+    - [ctx] is the Z3 context, needed by UNIF-TRANS to check invertibility.
+    - [lambda] is Λ, the goal's list of quantified identifiers (order matters);
+      used both to recognize constant expressions and to reject unifiers that
+      would depend on a variable quantified after the existential they
+      instantiate.
+    - [gamma] is Γ, the pure/sure context, used by UNIF-TRANS to check that the
+      variables an invertible function depends on are already determined.
+    - [p] is the premise P to search.
+    - [e] and [mu] are the expression and distribution from the goal [e ~ mu].
+
+    Returns [None] if no match is found, or if every candidate's unifiers fail
+    the [lambda]-dependency check. Otherwise, returns:
+    - the matching piece of [p], either a [Dist] leaf or a [Conditioning] whose
+      list of expressions contains a match for [e] (wrapped as a [distr_match])
+      -- in the constant-expression case, a [DMDist (e, mu_e)] is implicitly
+      created in [p] as a sure-assertion and then via SURE-UNIT;
+    - the rest of [p]'s *-conjuncts, ie. everything not used in the match;
+    - the [unifier list] needed to instantiate existential variables so that the
+      match holds. *)
 let find_matching_distr (ctx : Z3.context) (lambda : quantified_identifier list)
     (gamma : typed_expr list) (p : assertion) (e : typed_expr)
     (mu : distribution) : (distr_match * assertion list * unifier list) option =
   (* Printf.sprintf "looking for a match for %s ~ %s" (show_typed_expr e)
     (show_distribution mu)
   |> Stdlib.print_endline; *)
-  find_matching_distr_equality
-    ~matches:(fun e1 mu1 ->
-      are_expr_equal e1 e || match_unif_transform ctx lambda gamma p e1 mu1 e)
-    p e mu
-  >>= checks_all_unifiers_deps lambda
+  let constant_match =
+    let%bind mu_e = constant_expr_distribution lambda e in
+    let%bind unifiers = unify_distrs mu_e mu in
+    checks_all_unifiers_deps lambda (DMDist (e, mu_e), [ p ], unifiers)
+  in
+  match constant_match with
+  | Some _ -> constant_match
+  | None ->
+      find_matching_distr_equality
+        ~matches:(fun e1 mu1 ->
+          are_expr_equal e1 e
+          || match_unif_transform ctx lambda gamma p e1 mu1 e)
+        p e mu
+      >>= checks_all_unifiers_deps lambda

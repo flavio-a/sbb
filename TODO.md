@@ -76,19 +76,18 @@
   - [ ] define the language
   - [ ] typechecking
 
-- [ ] constant value distributed as delta
+- [x] constant value distributed as delta
   - [x] delta of concrete values
-  - [ ] delta of variable (should do some typechecking/more refined types)
+  - [x] delta of variable (should do some typechecking/more refined types)
 
 - [ ] support for mixed expressions (aexpr/bexpr nested) in the parser
 - [ ] remove indexes
-
-- [ ] conditioning syntax (allow `P` to depend on `v`)
+- [ ] use smtlib
 
 # Test inputs
 - [x] [conditional-indep](test-inputs/conditional-indep): conditionals instantiation
 - [x] [multiparty-sum-psl](test-inputs/multiparty-sum-psl)
-- [ ] [multiparty-sum-bluebell](test-inputs/multiparty-sum-bluebell): distributions push-forward with functions (the body of the conditioning it can almost prove)
+- [ ] [multiparty-sum-bluebell](test-inputs/multiparty-sum-bluebell): distributions push-forward with functions (the body of the conditioning it can prove)
 - [x] [ot-indep](test-inputs/ot-indep): invalid
 - [x] [ot-indep-inspired](test-inputs/ot-indep-inspired): match otp + instantiation through existentials
 - [ ] [ot-indep-inspired2](test-inputs/ot-indep-inspired2): delayed change of variable
