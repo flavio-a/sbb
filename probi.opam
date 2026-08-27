@@ -12,7 +12,8 @@ depends: [
   "dune" {>= "3.20"}
   "ocaml"
   "menhir"
-  "z3" {>= "4.15"}
+  "z3" {>= "4.16"}
+  "smtml" {>= "0.28"}
   "base"
   "ppx_expect"
   "ppx_deriving"

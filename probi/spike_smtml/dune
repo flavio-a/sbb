@@ -1,0 +1,8 @@
+; Standalone spike, not wired into any library. Exercises the smtml APIs the
+; invert_functions.ml port will need (fresh uninterpreted function symbols,
+; forall/exists, App, Solver + model read) before committing to the real
+; port. See the "smtml" branch migration plan.
+
+(executable
+ (name spike)
+ (libraries smtml zarith))

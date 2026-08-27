@@ -9,8 +9,6 @@ separation-logic assertions**. It parses a program-independent input file descri
 `P ⊢ Q`, then tries to
 prove it via a sequence of sound rewriting steps plus a fallback to Z3 for "precise" goals.
 
-The project has no stable name yet.
-
 ## Commands
 
 All commands run from the repository root (not inside `probi/`).
@@ -40,15 +38,20 @@ There is no separate lint step; `dune build` surfaces type errors and `.mli` mis
 
 ### Environment setup
 
-Devcontainer is the primary supported environment. After the container builds:
-```sh
-./.devcontainer/install.sh
-```
-This runs `pre-commit install` and `opam install .` (installs OCaml deps, prompts for system
-packages needed by Z3/gmp). Outside the devcontainer, `Dockerfile` builds an equivalent image.
-Dependencies are pinned via `dune.lock/` (menhir, z3 >= 4.15, zarith, etc.) — this project uses
-dune's built-in package management, not a separate opam switch per se; `dune build` will resolve
-locked deps automatically.
+In the devcontainer, `dune build`/`dune runtest` actually run against a real opam switch —
+`dune-workspace` declares `(context (opam (switch default)))` — not dune's built-in package
+manager. A `dune.lock/` directory exists and is `.gitignore`d, but as of this writing it is
+dormant: nothing points `dune build` at it. Don't assume editing `dune-project`'s `depends` and
+running `dune pkg lock` is enough to change what `dune build` actually sees — install/upgrade the
+package in the opam switch itself (e.g. `opam install . --deps-only`, or `opam install <pkg>`
+directly), against the `probi.opam` file that `generate_opam_files true` keeps in sync with
+`dune-project`.
+
+The `smtml` migration (see the `smtml` branch and its plan) needs `z3 >= 4.16.0`, whose C++
+sources `#include <format>` (C++20 stdlib header) — this requires a compiler/libstdc++ new enough
+to have it (roughly GCC >= 13); Ubuntu 22.04 ("jammy")'s default g++-11 does not, and z3 4.16.0
+fails to build there. The devcontainer's base image has since been bumped past jammy for this
+reason (see `.devcontainer/devcontainer.json`).
 
 ## Architecture
 

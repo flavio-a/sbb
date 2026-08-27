@@ -23,7 +23,9 @@
   ocaml
   menhir
   (z3
-   (>= 4.15))
+   (>= 4.16))
+  (smtml
+   (>= 0.28))
   base
   ppx_expect
   ppx_deriving
