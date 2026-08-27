@@ -62,21 +62,42 @@ long gaps, and lean on `dune build probi/lib/<name>` (single-library build) plus
   a 1:1 port. Do this drop in the same commit as the rest of each file's port (don't do it as
   a separate mechanical pass; that would leave things in a confusing partially-typed state for
   longer than necessary).
-- **No product/datatype sort.** Z3's `Datatype.mk_sort`/`get_constructors`/`get_accessors` (used
-  in `encode_program_states.ml`'s pair encoding, and consumed by `encode_expr.ml`'s
-  `First`/`Second` unop and `encode_comma`) has no smtml equivalent that the docs surface
-  (`Ty.t` has no tuple/record/ADT constructor; `Ty_list`/`Value.List` exist but are the
-  SMT-LIB `List` theory, not a general typed-pair mechanism — unconfirmed either way without
-  hands-on testing). **This is the single biggest open design question in the port.** Needs a
-  short spike (step 3 below) before `encode_program_states.ml` can be ported for real, since
-  the fix will likely change `encode_typed_expr`'s return shape (currently
-  `Expr.expr * Sort.sort`, single opaque SMT value) for every caller. Most likely shape:
-  represent a probi pair as an OCaml-level pair of two independent `Smtml.Expr.t` values
-  (never fused into one SMT term), with `First`/`Second` becoming pure OCaml projections and
-  pair equality/ITE distributing over both components at encode time. Confirm this actually
-  works for the one thing that needs a *single* SMT value spanning a pair — grep first;
-  `search_frame.ml`'s `random_value_of_type` and `mk_basic_sort` callers may or may not
-  actually need `TPair` at all (check before assuming the general case must be handled).
+- **No product/datatype sort — confirmed, not just undocumented.** Read straight from the
+  installed `smtml.0.30.0` sources (`ty.ml`, `mappings.ml`, `value.ml`), not just the doc site:
+  `Ty.t` (`ty.mli`) has no tuple/record/ADT constructor. `Ty_app` looks superficially promising
+  but is the fallback type for an `App` node whose symbol has no declared type — `mappings.ml`
+  (the Z3 backend) treats it, `Ty_list`, `Ty_unit`, and `Ty_none` as unsupported in most of the
+  encode/decode match arms, and `ty.ml:682` has `| Ty_app -> assert false`. So there is no
+  usable compound-sort mechanism against the Z3 backend. **This is the single biggest design
+  change in the port**, and it's not optional: `grep -n TPair probi/lib` shows
+  `search_frame.ml`'s `get_random_value` recursing on `TPair (tau1, tau2)` to build random pair
+  values for frame-inference model search, so pairs are live, not dead code, and must be
+  handled for real, not stubbed out.
+  Fix: change `encode_typed_expr`'s return shape (currently `Expr.expr * Sort.sort`, one opaque
+  SMT term) to an OCaml-level tree that mirrors `basic_var_type`'s shape —
+  `type encoded_value = Scalar of Smtml.Expr.t | Pair of encoded_value * encoded_value` — so a
+  probi pair is two independent `Smtml.Expr.t` terms carried in an OCaml pair, never fused into
+  one SMT term. `First`/`Second` become pure OCaml projections (`Pair (a, _) -> a`); pair
+  equality (`Binop Equal` on two `Pair`s) decomposes recursively into
+  `Bool.and_ (equal a1 a2) (equal b1 b2)`; `TernaryOp`/ite on two `Pair` operands distributes
+  the `ite` into each component recursively. This ripples past `smtencoding`:
+  `precise_assertions/*.ml` all assume `accessors_association = (identifier, Z3.Expr.expr)
+  Hashtbl.t` — one flat SMT expr per variable — which needs to become
+  `(identifier, encoded_value) Hashtbl.t` wherever a program variable can be `TPair`-typed.
+  Budget extra time for steps 4-5 and 7-8 accordingly; this is real design work in each of
+  those files, not a mechanical rename.
+- **No expression substitution.** `expr_intf.ml` (the actual `Expr` signature) has no
+  `substitute`/`substitute_one` at all — confirmed by reading the full signature, not inferred
+  from a gap in the docs. This matters because `invert_functions.ml`'s `mk_f_inv_constr` builds
+  `f` once as a formula with a free symbolic `x`, then gets `f` evaluated at other points via
+  `Z3.Expr.substitute_one f expr_x v`. Without substitution, don't build `f` symbolically and
+  substitute into it — instead make `f_x : Expr.t -> Expr.t` a closure that re-runs
+  `encode_typed_expr` with a resolver mapping `x`'s identifier to the *actual* argument
+  expression `v` (i.e. push the substitution up into `encode_typed_expr`'s existing
+  `resolve_id` callback, which was already designed for exactly this kind of
+  per-call-site resolution — see `encode_expr.ml`'s `encode_typed_expr_accessors`). `f_inv_x`
+  needs no such change, since it was already a direct function application, not a
+  substitute-into-a-formula pattern.
 - **No `mk_fresh_func_decl`.** Already discovered in the step-2 spike: freshness has to come
   from a hand-rolled gensym (counter + string concat) feeding `Symbol.make_const`. Needed by
   `invert_functions.ml` (`f-inv`, `a`/`b` coefficient functions) — put the gensym helper in
@@ -110,11 +131,16 @@ Each step lists whether it's a good subagent task. Subagents should be pointed a
 run `dune build probi/lib/<x>` / `dune runtest probi/lib/<x>` (or the relevant `probi/test/<x>`)
 as their own checkpoint, and told *not* to touch files outside their assigned layer.
 
-3. **Spike: pair encoding + gensym helper.** Resolve the open design question above by writing
-   throwaway code in `probi/spike_smtml/` (extend `spike.ml` or add a second spike file)
-   against the real installed `smtml`. Output of this step is a short decision recorded at the
-   top of `encode_program_states.ml` (or in this plan file, updated) plus the gensym helper's
-   signature. Not a subagent task — needs interactive judgment on a genuinely open question.
+3. **Spike: pair encoding + gensym helper.** Design questions above are now resolved (read
+   straight from the installed `smtml.0.30.0` sources: `ty.mli`/`ty.ml`, `expr_intf.ml`,
+   `symbol.mli`, `value.mli`, `model.mli`, `params.mli`, `solver_intf.ml` — see the
+   architecture section above for what each confirms). What's left for this step is a small
+   confirming spike in `probi/spike_smtml/` exercising the `encoded_value = Scalar of Expr.t |
+   Pair of encoded_value * encoded_value` shape end-to-end (build a pair, project both sides,
+   check pair equality, check an `ite` over two pairs) and the gensym helper
+   (`smt_utils`-bound counter + `Symbol.make_const`), so steps 4-6 have working code to copy
+   from rather than designing it fresh under review pressure. Not a subagent task — the design
+   itself needed interactive judgment; the confirming spike is quick enough to do directly.
 4. **Port `smt_utils.ml` + `encode_program_states.ml`(.mli).** Foundational encoding
    primitives: sorts, numerals, the pair encoding decided in step 3, the simplify helpers.
    Swap `z3` → `smtml` in `probi/lib/smtencoding/dune`. Checkpoint:

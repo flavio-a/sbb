@@ -5,4 +5,10 @@
 
 (executable
  (name spike)
+ (modules spike)
+ (libraries smtml zarith))
+
+(executable
+ (name spike_pairs)
+ (modules spike_pairs)
  (libraries smtml zarith))
