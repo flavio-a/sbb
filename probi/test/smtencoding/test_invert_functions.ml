@@ -1,0 +1,117 @@
+(** Characterization tests for [Smtencoding.Invert_functions.is_invertible],
+    pinned against the current Z3-based implementation before the smtml
+    migration. Cases are drawn from real invertibility checks that arise while
+    proving the goals in [test-inputs/]. *)
+
+open Ir.Types
+open Ir.Expr
+open Test_utils
+
+(* otp-unary: |(c = k ^ m){1}|, matching k ~ flip against the goal's c ~ flip,
+   with m ~ Ber(p) as the fixed parameter. XOR is self-inverse, so this
+   should be invertible (Boolean targets get a full, non-affine-restricted
+   SMT search). *)
+let%expect_test "otp-unary: k ^ m, solving for k" =
+  let k = var "k" TBoolean in
+  let m = var "m" TBoolean in
+  let e = binop Xor TBoolean (id_e k) (id_e m) in
+  print_invertible e [ m ] k;
+  [%expect {| true |}]
+
+(* multiparty-sum-bluebell-inside: |(r23 = (x2 - r21 - r22) % 101){1}|. In the
+   actual proof this is solved for r21 (~ unifp), with r22 fixed as a
+   parameter, to transfer r21's uniformity onto r23. Self-inverse
+   (subtraction mod n), so should be invertible. *)
+let%expect_test
+    "multiparty-sum-bluebell-inside: (x2 - r21 - r22) % 101, solving for r21" =
+  let x2 = var "x2" TInteger in
+  let r21 = var "r21" (TIntegerBounded 101) in
+  let r22 = var "r22" (TIntegerBounded 101) in
+  let e =
+    binop Mod TInteger
+      (binop Minus TInteger
+         (binop Minus TInteger (id_e x2) (id_e r21))
+         (id_e r22))
+      (vali 101)
+  in
+  print_invertible e [ x2; r22 ] r21;
+  [%expect {| true |}]
+
+(* poly-hash-unif: |(hx = (a0 + (a1*x) + (a2*x*x)) % 19){1}|. Solved for a0
+   (~ unifp), with a1, a2, x fixed, to show hx ~ unifp. NOT invertible under
+   this search, even though inverting for a0 alone is trivial (v - a1*x -
+   a2*x*x): for Integer-typed targets the candidate f_inv is restricted to an
+   affine combination with *fixed* (or boolean-conditioned) coefficients per
+   parameter (see [define_f_linear]), and a1, a2, x are all Int-typed, so no
+   coefficient may vary with another parameter's value. The needed correction
+   term is a product of two Int params (a1*x, a2*x*x), which no fixed-
+   coefficient affine formula can reproduce for every a1/a2/x. Confirmed
+   genuinely UNSAT (not a timeout) by re-running the check with a 120s
+   timeout, well above the 1s default. *)
+let%expect_test "poly-hash-unif: (a0 + a1*x + a2*x*x) % 19, solving for a0" =
+  let a0 = var "a0" (TIntegerBounded 19) in
+  let a1 = var "a1" (TIntegerBounded 19) in
+  let a2 = var "a2" (TIntegerBounded 19) in
+  let x = var ~qualifier:VarUniversal "x" (TIntegerBounded 16) in
+  let e =
+    binop Mod TInteger
+      (binop Plus TInteger
+         (binop Plus TInteger (id_e a0)
+            (binop Times TInteger (id_e a1) (id_e x)))
+         (binop Times TInteger (id_e a2)
+            (binop Times TInteger (id_e x) (id_e x))))
+      (vali 19)
+  in
+  print_invertible e [ a1; a2; x ] a0;
+  [%expect {| false |}]
+
+(* poly-hash-indep: same equation as above, but solving for x itself (~
+   unifu) instead of a0. Not actually exercised by the solver today (this
+   input is still open, see TODO.md) but a useful negative case: the a2*x*x
+   term is quadratic in x, outside the affine-candidate search used for
+   Integer-typed targets, and genuinely not a bijection in general. *)
+let%expect_test "poly-hash-indep: (a0 + a1*x + a2*x*x) % 19, solving for x" =
+  let a0 = var "a0" (TIntegerBounded 19) in
+  let a1 = var "a1" (TIntegerBounded 19) in
+  let a2 = var "a2" (TIntegerBounded 19) in
+  let x = var ~qualifier:VarUniversal "x" (TIntegerBounded 16) in
+  let e =
+    binop Mod TInteger
+      (binop Plus TInteger
+         (binop Plus TInteger (id_e a0)
+            (binop Times TInteger (id_e a1) (id_e x)))
+         (binop Times TInteger (id_e a2)
+            (binop Times TInteger (id_e x) (id_e x))))
+      (vali 19)
+  in
+  print_invertible e [ a0; a1; a2 ] x;
+  [%expect {| false |}]
+
+(* ot-unif: |(f1c = ((c ? m1 : m0) + r1d) % 4){1}|, solving for r1d (~
+   unifn), with c, m0, m1 fixed, to transfer r1d's uniformity onto f1c.
+   Affine in r1d; the (c ? m1 : m0) term is exactly what the
+   boolean-conditioned coefficients in the affine search are meant to
+   absorb (coefficients on m0/m1 can depend on the boolean parameter c: pick
+   b=0, a_r1d=1, a_m1=-1, a_m0=0 when c, and a_m0=-1, a_m1=0 when not c), so
+   this is genuinely invertible. With the CLI's default 1s
+   [invert_functions_timeout] Z3 currently returns UNKNOWN on this quantified
+   formula (mapped to [false]) rather than finding that model in time; at 30s
+   it reliably returns SAT. We use a longer timeout here to pin the correct,
+   stable verdict rather than a timing artifact that would make this test
+   flaky across machines/backends. This does mean the *default* 1s budget can
+   currently produce a false negative for this exact shape during real proof
+   search. *)
+let%expect_test "ot-unif: ((c ? m1 : m0) + r1d) % 4, solving for r1d" =
+  let c = var "c" TBoolean in
+  let m0 = var "m0" TInteger in
+  let m1 = var "m1" TInteger in
+  let r1d = var "r1d" (TIntegerBounded 4) in
+  let e =
+    binop Mod TInteger
+      (binop Plus TInteger
+         (ternary TInteger (id_e c) (id_e m1) (id_e m0))
+         (id_e r1d))
+      (vali 4)
+  in
+  print_invertible ~timeout_ms:30000 e [ c; m0; m1 ] r1d;
+  [%expect {| true |}]
