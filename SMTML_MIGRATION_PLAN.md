@@ -141,13 +141,18 @@ as their own checkpoint, and told *not* to touch files outside their assigned la
    (`smt_utils`-bound counter + `Symbol.make_const`), so steps 4-6 have working code to copy
    from rather than designing it fresh under review pressure. Not a subagent task — the design
    itself needed interactive judgment; the confirming spike is quick enough to do directly.
-4. **Port `smt_utils.ml` + `encode_program_states.ml`(.mli).** Foundational encoding
-   primitives: sorts, numerals, the pair encoding decided in step 3, the simplify helpers.
-   Swap `z3` → `smtml` in `probi/lib/smtencoding/dune`. Checkpoint:
+4. **(DONE, commit `d521c19`) Port `smt_utils.ml` + `encode_program_states.ml`(.mli).**
+   Foundational encoding primitives: sorts, numerals, the pair encoding decided in step 3, the
+   simplify helpers. Swap `z3` → `smtml` in `probi/lib/smtencoding/dune`. Checkpoint:
    `dune build probi/lib/smtencoding` will still fail (downstream files in the same library
    aren't ported yet) — that's expected per the granularity note above; there's no finer
    checkpoint available here than getting the two files themselves to typecheck by eye.
-   Good subagent task once step 3's decision is written down.
+   Good subagent task once step 3's decision is written down. Done via a subagent given the
+   precise target `.mli` (`encoded_value`, `mk_basic_const`/`mk_var_const` replacing
+   `mk_basic_sort`/`get_variable_sort`, `leaves` for flattening pair-typed program variables
+   into quantifier bindings) I designed by reading every call site of the old public API first;
+   reviewed its diff and confirmed `dune build probi/lib/smtencoding` now fails only in
+   `encode_distributions.ml` (the next file, step 5) before committing.
 5. **Port `encode_distributions.ml` + `encode_expr.ml`.** Depends on step 4's primitives.
    Checkpoint: still same library, still not buildable alone (quantifiers_utils/invert_functions
    remain). Good subagent task.
