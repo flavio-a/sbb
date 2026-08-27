@@ -36,6 +36,8 @@ Formatting is enforced by `dune fmt` and
 run automatically by the local pre-commit hook.
 There is no separate lint step; `dune build` surfaces type errors and `.mli` mismatches.
 
+Always add your authorship to commits explicitly.
+
 ### Environment setup
 
 In the devcontainer, `dune build`/`dune runtest` actually run against a real opam switch —
@@ -46,12 +48,6 @@ running `dune pkg lock` is enough to change what `dune build` actually sees — 
 package in the opam switch itself (e.g. `opam install . --deps-only`, or `opam install <pkg>`
 directly), against the `probi.opam` file that `generate_opam_files true` keeps in sync with
 `dune-project`.
-
-The `smtml` migration (see the `smtml` branch and its plan) needs `z3 >= 4.16.0`, whose C++
-sources `#include <format>` (C++20 stdlib header) — this requires a compiler/libstdc++ new enough
-to have it (roughly GCC >= 13); Ubuntu 22.04 ("jammy")'s default g++-11 does not, and z3 4.16.0
-fails to build there. The devcontainer's base image has since been bumped past jammy for this
-reason (see `.devcontainer/devcontainer.json`).
 
 ## Architecture
 
