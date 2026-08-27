@@ -1,53 +1,59 @@
-open Z3
+open Smtml
 open Base
 
-let mk_real_of_float (ctx : Z3.context) (p : float) : Z3.Expr.expr =
-  Z3.Arithmetic.Real.mk_numeral_s ctx (Float.to_string p)
+let mk_real_of_float (p : float) : Expr.t = Expr.value (Value.Real p)
+let z3_0f = mk_real_of_float 0.0
+let z3_1f = mk_real_of_float 1.0
+let z3_simplify_prob_expr (e : Expr.t) : Expr.t = Expr.simplify e
 
-let z3_0f ctx = mk_real_of_float ctx 0.0
-let z3_1f ctx = mk_real_of_float ctx 1.0
+let mk_between_0_1 e : Expr.t =
+  Expr.Bool.and_
+    (Expr.relop Ty.Ty_real Ty.Relop.Le z3_0f e)
+    (Expr.relop Ty.Ty_real Ty.Relop.Le e z3_1f)
 
-let z3_simplify_prob_expr (e : Z3.Expr.expr) : Z3.Expr.expr =
-  Z3.Expr.simplify e None
+let mk_null e : Expr.t = Expr.Bool.equal z3_0f e
+let mk_nonnull e : Expr.t = Expr.Bool.distinct z3_0f e
 
-let mk_between_0_1 ctx e : Z3.Expr.expr =
-  Z3.Boolean.mk_and ctx
-    [
-      Z3.Arithmetic.mk_le ctx (z3_0f ctx) e;
-      Z3.Arithmetic.mk_le ctx e (z3_1f ctx);
-    ]
+let mk_sum_1 es : Expr.t =
+  let sum =
+    match es with
+    | [] -> mk_real_of_float 0.0
+    | e :: rest ->
+        List.fold rest ~init:e ~f:(fun acc e ->
+            Expr.binop Ty.Ty_real Ty.Binop.Add acc e)
+  in
+  Expr.Bool.equal z3_1f sum
 
-let mk_null ctx e : Z3.Expr.expr = Z3.Boolean.mk_eq ctx (z3_0f ctx) e
-
-let mk_nonnull ctx e : Z3.Expr.expr =
-  Z3.Boolean.mk_distinct ctx [ z3_0f ctx; e ]
-
-let mk_sum_1 ctx es : Z3.Expr.expr =
-  Z3.Boolean.mk_eq ctx (z3_1f ctx) (Z3.Arithmetic.mk_add ctx es)
-
-let prob_of_bernoulli (ctx : Z3.context) (p : Z3.Expr.expr) (b : bool) :
-    Z3.Expr.expr =
+let prob_of_bernoulli (p : Expr.t) (b : bool) : Expr.t =
   if b then p
-  else Z3.Arithmetic.mk_sub ctx [ z3_1f ctx; p ] |> z3_simplify_prob_expr
+  else Expr.binop Ty.Ty_real Ty.Binop.Sub z3_1f p |> z3_simplify_prob_expr
 
-(** Return a Z3 expression encoding that exactly one of the given boolean
+(** Return a fresh gensym counter's next symbol of type [ty] with base name
+    [prefix]. Used where the old code relied on [mk_fresh_func_decl]; smtml has
+    no such primitive, so freshness is hand-rolled here. *)
+let fresh_symbol =
+  let counter = ref 0 in
+  fun (ty : Ty.t) (prefix : string) : Symbol.t ->
+    Int.incr counter;
+    Symbol.make_const ty (Printf.sprintf "%s-%d" prefix !counter)
+
+(** Return an expression encoding that exactly one of the given boolean
     expressions is true *)
-let mk_exactly_one (ctx : context) (bool_exprs : Expr.expr list) : Expr.expr =
-  let i0 = Arithmetic.Integer.mk_numeral_i ctx 0 in
-  let i1 = Arithmetic.Integer.mk_numeral_i ctx 1 in
-  let bool2int e = Boolean.mk_ite ctx e i1 i0 in
-  Boolean.mk_eq ctx i1 (Arithmetic.mk_add ctx (List.map bool_exprs ~f:bool2int))
+let mk_exactly_one (bool_exprs : Expr.t list) : Expr.t =
+  let i0 = Expr.value (Value.Int (Z.of_int 0)) in
+  let i1 = Expr.value (Value.Int (Z.of_int 1)) in
+  let bool2int e = Expr.Bool.ite e i1 i0 in
+  let sum =
+    match List.map bool_exprs ~f:bool2int with
+    | [] -> i0
+    | e :: rest ->
+        List.fold rest ~init:e ~f:(fun acc e ->
+            Expr.binop Ty.Ty_int Ty.Binop.Add acc e)
+  in
+  Expr.Bool.equal i1 sum
 
 (** Simplifies an expression defining the inverse of a function *)
-let z3_simplify_finv_expr ctx (e : Z3.Expr.expr) : Z3.Expr.expr =
-  let params = Z3.Params.mk_params ctx in
-  Z3.Params.add_bool params (Z3.Symbol.mk_string ctx "local_ctx") true;
-  Z3.Params.add_bool params (Z3.Symbol.mk_string ctx "push_ite_arith") true;
-  Z3.Expr.simplify e None
+let z3_simplify_finv_expr (e : Expr.t) : Expr.t = Expr.simplify e
 
 (** Simplifies a boolean expression *)
-let z3_simplify_bexpr_expr ctx (e : Z3.Expr.expr) : Z3.Expr.expr =
-  let params = Z3.Params.mk_params ctx in
-  Z3.Params.add_bool params (Z3.Symbol.mk_string ctx "elim_ite") false;
-  Z3.Params.add_bool params (Z3.Symbol.mk_string ctx "blast_distinct") true;
-  Z3.Expr.simplify e (Some params)
+let z3_simplify_bexpr_expr (e : Expr.t) : Expr.t = Expr.simplify e
