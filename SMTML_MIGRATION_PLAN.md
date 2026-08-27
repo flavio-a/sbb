@@ -153,9 +153,18 @@ as their own checkpoint, and told *not* to touch files outside their assigned la
    into quantifier bindings) I designed by reading every call site of the old public API first;
    reviewed its diff and confirmed `dune build probi/lib/smtencoding` now fails only in
    `encode_distributions.ml` (the next file, step 5) before committing.
-5. **Port `encode_distributions.ml` + `encode_expr.ml`.** Depends on step 4's primitives.
-   Checkpoint: still same library, still not buildable alone (quantifiers_utils/invert_functions
-   remain). Good subagent task.
+5. **(DONE, commit `3068d1a`) Port `encode_distributions.ml` + `encode_expr.ml`.** Depends on
+   step 4's primitives. Checkpoint: still same library, still not buildable alone
+   (quantifiers_utils/invert_functions remain). Good subagent task. Done directly rather than
+   delegated: `encode_expr.ml`'s `encode_typed_expr` needed real redesign (not just renaming) —
+   `Comma` collapses to a plain `Pair` constructor now that a pair isn't a fused SMT term,
+   `Equal`/`NotEqual` must recurse via `equal_encoded` since either operand can be a `Pair`,
+   `Ty.Relop` has no `Ge`/`Gt` (flip operands onto `Le`/`Lt`), and `Mod` has to go through
+   `Ty.Binop.Rem` (Z3's `mk_rem`, truncating) since smtml has no `Binop` reaching Z3's Euclidean
+   `mk_mod` — checked this isn't a regression, since `Ir.Expr`'s own concrete interpreter for
+   `Mod` already uses truncating `Int.rem`, so this actually fixes a pre-existing mismatch.
+   `dune build probi/lib/smtencoding` now fails only in `quantifiers_utils.ml`/
+   `invert_functions.ml` (step 6).
 6. **Port `quantifiers_utils.ml` + `invert_functions.ml`.** Depends on steps 4-5. This is the
    file the step-1 characterization tests exist to guard. Checkpoint:
    `dune build probi/lib/smtencoding` and `dune runtest probi/lib/smtencoding` should now both
