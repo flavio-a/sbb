@@ -57,3 +57,19 @@ let z3_simplify_finv_expr (e : Expr.t) : Expr.t = Expr.simplify e
 
 (** Simplifies a boolean expression *)
 let z3_simplify_bexpr_expr (e : Expr.t) : Expr.t = Expr.simplify e
+
+(** Conjunction of a (possibly empty) list of boolean expressions.
+    [Expr.Bool.and_] is only binary, so this folds; used anywhere a
+    variable-length list of constraints needs to become one formula (quantifier
+    guards, invertibility side-conditions, ...). *)
+let mk_and_all (es : Expr.t list) : Expr.t =
+  match es with
+  | [] -> Expr.Bool.true_
+  | e :: rest -> List.fold rest ~init:e ~f:Expr.Bool.and_
+
+module Z3Batch = Solver.Batch (Z3_mappings)
+(** The solver backend used throughout the codebase. Centralized here so every
+    library that needs to check satisfiability (currently just
+    [Invert_functions]; [precise_assertions]/[solver] will too once ported)
+    shares one instantiation rather than each re-declaring
+    [Solver.Batch (Z3_mappings)]. *)

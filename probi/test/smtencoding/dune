@@ -1,6 +1,6 @@
 (library
  (name test_smtencoding)
- (libraries z3 ir smtencoding local_config)
+ (libraries ir smtencoding local_config)
  (inline_tests)
  (preprocess
   (pps ppx_expect)))

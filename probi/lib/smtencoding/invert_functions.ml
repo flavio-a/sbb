@@ -8,146 +8,169 @@ open Smt_utils
 open Quantifiers_utils
 open Base
 
-(** Given [(vq@2 + r1{1}) % 32] and [r1 : Bool] produces the expression
-    [mod (+ vq@2 x) 32] and the list [[vq@2 : Bool]].
+(** Extracts the underlying SMT term of an [encoded_value] known to be scalar.
+    Pair types are not supported by any of the invertibility machinery below
+    (mirrors [mk_constraint_of_type], which always failed on [TPair] even before
+    this port). *)
+let expect_scalar (ev : encoded_value) : Smtml.Expr.t =
+  match ev with
+  | Scalar e -> e
+  | Pair _ -> failwith "Pair types in invertible matches not supported"
 
-    This is the stuff needed to build
-    [(define-fun f ((x Int) (vq@2 Int)) Int (mod (+ vq@2 x) 32))]. *)
-let mk_func_of_expr (ctx : Z3.context) (e : typed_expr) : Z3.Expr.expr =
-  (* Encodes the expression using variables names *)
-  encode_typed_expr ctx
-    (fun x ->
-      Z3.Expr.mk_const_s ctx x.id
-        (get_variable_sort ctx x.tau.var_type |> Option.value_exn))
-    e
-  |> fst
+(** Returns a function computing [e] with [x]'s free occurrence bound to the
+    given value and every other free identifier resolved to its normal const.
 
-(** Given an annotated identifier, returns the Z3 sort of the variable as well
-    as some constraint to force the value in the domain. *)
-let mk_constraint_of_type (ctx : Z3.context) (x : annotated_identifier) :
-    Z3.Sort.sort * Z3.Expr.expr =
-  let tau_x = x.tau.var_type |> get_basic_type |> Option.value_exn in
-  match tau_x with
-  | TBoolean -> (Z3.Boolean.mk_sort ctx, Z3.Boolean.mk_true ctx)
+    Replaces the old [f] + [Expr.substitute_one x_const v] pattern: smtml has no
+    [Expr.substitute], so instead of substituting into one pre-built term, [e]
+    is re-encoded from scratch on every call via a resolver that special-cases
+    [x]. *)
+let mk_func_of_expr (e : typed_expr) (x : annotated_identifier) :
+    Smtml.Expr.t -> Smtml.Expr.t =
+ fun (v : Smtml.Expr.t) ->
+  let resolve_id (y : annotated_identifier) : encoded_value =
+    if String.equal y.id x.id then Scalar v
+    else mk_var_const y.tau.var_type y.id |> Option.value_exn
+  in
+  encode_typed_expr resolve_id e |> expect_scalar
+
+(** Given an annotated identifier, returns its SMT const as well as some
+    constraint to force the value in the domain. *)
+let mk_constraint_of_type (y : annotated_identifier) :
+    Smtml.Expr.t * Smtml.Expr.t =
+  let tau_y = y.tau.var_type |> get_basic_type |> Option.value_exn in
+  let expr_y = mk_basic_const tau_y y.id |> expect_scalar in
+  match tau_y with
+  | TBoolean -> (expr_y, Smtml.Expr.Bool.true_)
   | TIntegerBounded n ->
-      let int_sort = Z3.Arithmetic.Integer.mk_sort ctx in
-      let expr_x = Z3.Expr.mk_const_s ctx x.id int_sort in
-      let expr_0 = Z3.Arithmetic.Integer.mk_numeral_i ctx 0 in
-      let expr_n = Z3.Arithmetic.Integer.mk_numeral_i ctx n in
-      ( int_sort,
-        Z3.Boolean.mk_and ctx
-          [
-            Z3.Arithmetic.mk_le ctx expr_0 expr_x;
-            Z3.Arithmetic.mk_lt ctx expr_x expr_n;
-          ] )
-  | TInteger -> (Z3.Arithmetic.Integer.mk_sort ctx, Z3.Boolean.mk_true ctx)
-  | TReal -> (Z3.Arithmetic.Real.mk_sort ctx, Z3.Boolean.mk_true ctx)
+      let expr_0 = Smtml.Expr.value (Smtml.Value.Int Z.zero) in
+      let expr_n = Smtml.Expr.value (Smtml.Value.Int (Z.of_int n)) in
+      ( expr_y,
+        Smtml.Expr.Bool.and_
+          (Smtml.Expr.relop Smtml.Ty.Ty_int Smtml.Ty.Relop.Le expr_0 expr_y)
+          (Smtml.Expr.relop Smtml.Ty.Ty_int Smtml.Ty.Relop.Lt expr_y expr_n) )
+  | TInteger -> (expr_y, Smtml.Expr.Bool.true_)
+  | TReal -> (expr_y, Smtml.Expr.Bool.true_)
   | TPair _ -> failwith "Pair types in invertible matches not supported"
+
+(** [(a mod_e n)], the Euclidean remainder (always in [\[0, n)] for positive
+    [n]), built from smtml's only integer remainder primitive ([Ty.Binop.Rem],
+    which -- against the Z3 backend -- is truncating: negative for a negative
+    dividend). smtml exposes no [Binop] reaching Z3's own Euclidean [mk_mod] at
+    all (see [Encode_expr]'s [Mod] case for the same gap, encountered there for
+    a different reason). Needed here, specifically, because [define_f_linear]'s
+    candidate inverse must land back in [\[0, n)] to match [TIntegerBounded n]'s
+    invariant -- unlike [Encode_expr]'s [Mod], which intentionally keeps [Rem]'s
+    truncating semantics to match [Ir.Expr]'s own reference interpreter.
+    Standard identity: truncating remainder is already in [(-n, n)], so adding
+    [n] exactly when negative lands it in [\[0, n)]. *)
+let mk_euclid_mod (e : Smtml.Expr.t) (n : int) : Smtml.Expr.t =
+  let n_expr = Smtml.Expr.value (Smtml.Value.Int (Z.of_int n)) in
+  let r = Smtml.Expr.binop Smtml.Ty.Ty_int Smtml.Ty.Binop.Rem e n_expr in
+  let r_neg =
+    Smtml.Expr.relop Smtml.Ty.Ty_int Smtml.Ty.Relop.Lt r
+      (Smtml.Expr.value (Smtml.Value.Int Z.zero))
+  in
+  Smtml.Expr.Bool.ite r_neg
+    (Smtml.Expr.binop Smtml.Ty.Ty_int Smtml.Ty.Binop.Add r n_expr)
+    r
 
 (** Declares a function f that is equal to a linear function for each assignment
     of boolean parameters. Coefficients are created once from [params] and
     captured in the returned closure, so repeated calls to the closure share the
     same coefficients. *)
-let define_f_linear ?(p : int option = None) (ctx : Z3.context)
+let define_f_linear ?(p : int option = None)
     (params : annotated_identifier list) (x : annotated_identifier) :
-    Z3.Expr.expr list -> Z3.Expr.expr =
-  (* Split params by type to determine the shape of the coefficient functions. *)
-  let params_bool, params_int =
-    List.partition_tf (x :: params) ~f:(fun y ->
-        get_basic_type y.tau.var_type
-        |> Option.value_exn
-        |> equal_basic_var_type TBoolean)
+    Smtml.Expr.t list -> Smtml.Expr.t =
+  (* Only the Int-typed params determine the shape of the coefficients
+     ([a_i] per Int param, plus one constant [b]): unlike the old
+     [Z3.FuncDecl.mk_fresh_func_decl], smtml's [Expr.app] infers a symbol's
+     call-site domain from the actual argument expressions rather than
+     needing it declared up front, so the Boolean params don't need to be
+     collected here at all. *)
+  let params_int =
+    List.filter (x :: params) ~f:(fun y ->
+        not
+          (get_basic_type y.tau.var_type
+          |> Option.value_exn
+          |> equal_basic_var_type TBoolean))
   in
-  let bool_sort = Z3.Boolean.mk_sort ctx in
-  let params_bool_sorts = List.map params_bool ~f:(Fn.const bool_sort) in
-  let int_sort = Z3.Arithmetic.Integer.mk_sort ctx in
-  (* Coefficients are created once here, at declaration time. *)
-  let mk_coefficient prefix =
-    Z3.FuncDecl.mk_fresh_func_decl ctx prefix params_bool_sorts int_sort
-  in
+  let mk_coefficient prefix = fresh_symbol Smtml.Ty.Ty_int prefix in
   let b_decl = mk_coefficient "b" in
   let a_decls = List.map params_int ~f:(fun _ -> mk_coefficient "a") in
-  (* The closure captures the fixed coefficient declarations and applies them
-     to the actual Z3 expressions supplied at call time. *)
-  fun (actual_params : Z3.Expr.expr list) ->
+  fun (actual_params : Smtml.Expr.t list) ->
     let actual_params_bool, actual_params_int =
       List.partition_tf actual_params ~f:(fun e ->
-          Z3enums.int_of_sort_kind (Z3.Sort.get_sort_kind (Z3.Expr.get_sort e))
-          = Z3enums.int_of_sort_kind Z3enums.BOOL_SORT)
+          Smtml.Ty.equal (Smtml.Expr.ty e) Smtml.Ty.Ty_bool)
     in
-    let apply_to_bool f = Z3.FuncDecl.apply f actual_params_bool in
+    let apply_to_bool sym = Smtml.Expr.app sym actual_params_bool in
     let b = apply_to_bool b_decl in
     let a_time_x_s =
       List.map2_exn a_decls actual_params_int ~f:(fun a_decl x ->
           let a = apply_to_bool a_decl in
-          Z3.Arithmetic.mk_mul ctx [ a; x ])
+          Smtml.Expr.binop Smtml.Ty.Ty_int Smtml.Ty.Binop.Mul a x)
     in
-    let f_linear = Z3.Arithmetic.mk_add ctx (b :: a_time_x_s) in
-    match p with
-    | None -> f_linear
-    | Some n ->
-        Z3.Arithmetic.Integer.mk_mod ctx f_linear
-          (Z3.Arithmetic.Integer.mk_numeral_i ctx n)
+    let f_linear =
+      List.fold a_time_x_s ~init:b ~f:(fun acc e ->
+          Smtml.Expr.binop Smtml.Ty.Ty_int Smtml.Ty.Binop.Add acc e)
+    in
+    match p with None -> f_linear | Some n -> mk_euclid_mod f_linear n
 
-let declare_f_inv (ctx : Z3.context) (params : annotated_identifier list)
-    (x : annotated_identifier) : Z3.Expr.expr list -> Z3.Expr.expr =
+let declare_f_inv (params : annotated_identifier list)
+    (x : annotated_identifier) : Smtml.Expr.t list -> Smtml.Expr.t =
   match x.tau.var_type |> get_basic_type |> Option.value_exn with
-  | TReal | TPair _ (* We don't really support these two *) | TBoolean ->
-      (* The SMT solver is smart enough to figure out a boolan inverse *)
-      let sort_x = get_variable_sort ctx x.tau.var_type |> Option.value_exn in
-      let f_inv =
-        Z3.FuncDecl.mk_fresh_func_decl ctx "f-inv"
-          (sort_x
-          :: List.map params ~f:(fun y ->
-              get_variable_sort ctx y.tau.var_type |> Option.value_exn))
-          sort_x
-      in
-      Z3.FuncDecl.apply f_inv
-  | TIntegerBounded n -> define_f_linear ~p:(Some n) ctx params x
-  | TInteger -> define_f_linear ~p:None ctx params x
+  | TReal ->
+      (* The SMT solver is smart enough to figure out a boolean inverse *)
+      Smtml.Expr.app (fresh_symbol Smtml.Ty.Ty_real "f-inv")
+  | TBoolean -> Smtml.Expr.app (fresh_symbol Smtml.Ty.Ty_bool "f-inv")
+  | TPair _ ->
+      (* Never actually reachable: [mk_constraint_of_type] always fails first
+         on any Pair-typed variable in [x :: params], the same as before this
+         port (the old Z3-datatype-based [get_variable_sort] could build a
+         fused pair sort here, but [mk_f_inv_constr] always crashed
+         downstream via [mk_constraint_of_type] regardless). Fails explicitly
+         here instead of relying on that downstream crash, since smtml has no
+         compound sort to give [f-inv] a return type with in the first
+         place. *)
+      failwith "Pair types in invertible matches not supported"
+  | TIntegerBounded n -> define_f_linear ~p:(Some n) params x
+  | TInteger -> define_f_linear ~p:None params x
 
 (** Given [(vq@2 + r1{1}) % 32] and [r1 : Bool], declares a function [f-inv] and
     gives a constraint such that [f-inv] is the inverse in x of [f].*)
-let mk_f_inv_constr (ctx : Z3.context) (e : typed_expr)
-    (params : annotated_identifier list) (x : annotated_identifier) :
-    (Z3.Expr.expr list -> Z3.Expr.expr) * Z3.Expr.expr =
-  (* f must return the same sort as x *)
-  let f = mk_func_of_expr ctx e in
-  let sort_x = get_variable_sort ctx x.tau.var_type |> Option.value_exn in
-  let f_inv = declare_f_inv ctx params x in
-  let expr_x = Z3.Expr.mk_const_s ctx x.id sort_x in
-  let all_vars_constrs =
-    x :: params
-    |> List.map ~f:(fun y ->
-        let sort, constr = mk_constraint_of_type ctx y in
-        (Z3.Expr.mk_const_s ctx y.id sort, constr))
+let mk_f_inv_constr (e : typed_expr) (params : annotated_identifier list)
+    (x : annotated_identifier) :
+    (Smtml.Expr.t list -> Smtml.Expr.t) * Smtml.Expr.t =
+  let f_x = mk_func_of_expr e x in
+  let f_inv = declare_f_inv params x in
+  let expr_x =
+    mk_basic_const (x.tau.var_type |> get_basic_type |> Option.value_exn) x.id
+    |> expect_scalar
   in
-  let f_x (v : Z3.Expr.expr) = Z3.Expr.substitute_one f expr_x v in
-  let f_inv_x (v : Z3.Expr.expr) =
+  let all_vars_constrs = x :: params |> List.map ~f:mk_constraint_of_type in
+  let f_inv_x (v : Smtml.Expr.t) : Smtml.Expr.t =
     f_inv (v :: (List.tl_exn all_vars_constrs |> List.map ~f:fst))
   in
-  let f_f_inv = Z3.Boolean.mk_eq ctx expr_x (f_x (f_inv_x expr_x)) in
-  let f_inv_f = Z3.Boolean.mk_eq ctx expr_x (f_inv_x (f_x expr_x)) in
+  let f_f_inv = Smtml.Expr.Bool.equal expr_x (f_x (f_inv_x expr_x)) in
+  let f_inv_f = Smtml.Expr.Bool.equal expr_x (f_inv_x (f_x expr_x)) in
   let impl =
-    Z3.Boolean.mk_implies ctx
-      (Z3.Boolean.mk_and ctx (List.map all_vars_constrs ~f:snd))
-      (Z3.Boolean.mk_and ctx [ f_f_inv; f_inv_f ])
-    |> z3_simplify_finv_expr ctx
+    Smtml.Expr.Bool.implies
+      (mk_and_all (List.map all_vars_constrs ~f:snd))
+      (Smtml.Expr.Bool.and_ f_f_inv f_inv_f)
+    |> z3_simplify_finv_expr
   in
-  (f_inv, mk_forall_expr ctx (List.map all_vars_constrs ~f:fst) impl)
+  (f_inv, mk_forall_expr (List.map all_vars_constrs ~f:fst) impl)
 
 (** Performs the invertibility check. y_vec are the free variables of e *)
-let is_invertible (ctx : Z3.context) (e : typed_expr)
-    (y_vec : annotated_identifier list) (x : annotated_identifier) : bool =
-  let solver = Z3.Solver.mk_solver ctx None in
-  let solver_params = Z3.Params.mk_params ctx in
-  Z3.Params.add_int solver_params
-    (Z3.Symbol.mk_string ctx "timeout")
-    (Local_config.get ()).invert_functions_timeout;
-  Z3.Solver.set_parameters solver solver_params;
-  let _f_inv, is_inv = mk_f_inv_constr ctx e y_vec x in
-  Z3.Solver.add solver [ is_inv ];
-  (* Stdlib.print_endline (Z3.Solver.to_string solver); *)
-  match Z3.Solver.check solver [] with
-  | Z3.Solver.UNSATISFIABLE | Z3.Solver.UNKNOWN -> false
-  | Z3.Solver.SATISFIABLE -> true
+let is_invertible (e : typed_expr) (y_vec : annotated_identifier list)
+    (x : annotated_identifier) : bool =
+  let params =
+    Smtml.Params.(
+      default () $ (Timeout, (Local_config.get ()).invert_functions_timeout))
+  in
+  let solver = Z3Batch.create ~params () in
+  let _f_inv, is_inv = mk_f_inv_constr e y_vec x in
+  Z3Batch.add solver [ is_inv ];
+  (* Stdlib.print_endline (Smtml.Expr.to_string is_inv); *)
+  match Z3Batch.check solver [] with
+  | `Unsat | `Unknown -> false
+  | `Sat -> true

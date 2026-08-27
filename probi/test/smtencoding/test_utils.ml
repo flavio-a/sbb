@@ -7,8 +7,6 @@ open Ir.Types
 open Ir.Expr
 open! Base
 
-let ctx = Z3.mk_context []
-
 let var ?(qualifier = VarProgram) (id : string) (tau : basic_var_type) :
     annotated_identifier =
   { id; idx = None; tau = { var_type = TBasic tau; qualifier } }
@@ -25,6 +23,6 @@ let print_invertible ?timeout_ms (e : typed_expr)
   let saved = Local_config.get () in
   Option.iter timeout_ms ~f:(fun invert_functions_timeout ->
       Local_config.init { saved with invert_functions_timeout });
-  let result = Smtencoding.Invert_functions.is_invertible ctx e y_vec x in
+  let result = Smtencoding.Invert_functions.is_invertible e y_vec x in
   Local_config.init saved;
   result |> Bool.to_string |> Stdlib.print_endline

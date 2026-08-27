@@ -165,14 +165,42 @@ as their own checkpoint, and told *not* to touch files outside their assigned la
    `Mod` already uses truncating `Int.rem`, so this actually fixes a pre-existing mismatch.
    `dune build probi/lib/smtencoding` now fails only in `quantifiers_utils.ml`/
    `invert_functions.ml` (step 6).
-6. **Port `quantifiers_utils.ml` + `invert_functions.ml`.** Depends on steps 4-5. This is the
-   file the step-1 characterization tests exist to guard. Checkpoint:
-   `dune build probi/lib/smtencoding` and `dune runtest probi/lib/smtencoding` should now both
-   pass (this closes out the library) — first real green checkpoint since starting the port.
-   Good subagent task, but its own verification step (running the characterization tests) is
-   load-bearing, so review its diff against `is_invertible`'s Z3 semantics carefully rather
-   than trusting a clean test run alone (the tests only cover 5 expression shapes).
-   After this step, stop and wait for audit from Flavio. This is the most crucial checkpoint in the entire refactor.
+6. **(DONE, commit pending) Port `quantifiers_utils.ml` + `invert_functions.ml`.** Depends on
+   steps 4-5. Done directly rather than delegated, given how many of the same
+   correctness-sensitive judgment calls as step 5 showed up here. `mk_forall_expr`/
+   `mk_exists_expr`/`wrap_in_universal_vars`/`wrap_in_exists_state` port mechanically onto
+   `Expr.forall`/`Expr.exists` plus the `mk_basic_const`/`mk_var_const`/`leaves` primitives from
+   step 4. `invert_functions.ml` needed real redesign: smtml has no `Expr.substitute`, so the old
+   `f` (one pre-built term) + `Expr.substitute_one` pattern is replaced by re-encoding `e` from
+   scratch on every call via a resolver that special-cases `x` (`mk_func_of_expr`) — this is the
+   "resolver-based re-encoding" approach flagged as the design direction before this step started.
+   `declare_f_inv`'s uninterpreted-function case no longer needs to declare a domain sort list up
+   front (`Expr.app`/`fresh_symbol` infer domain from actual call-site arguments), which let
+   `define_f_linear` drop the now-unused `params_bool_sorts` machinery entirely. The one new
+   correctness-sensitive gap: `define_f_linear`'s "mod p" step needs genuine *Euclidean* mod
+   (result always in `[0, n)`, matching `TIntegerBounded n`'s invariant) — the old code used Z3's
+   `mk_mod` directly for this, but smtml exposes no `Binop` reaching it at all (same gap as step
+   5's `Mod`, but here the *old* code's own semantics were already Euclidean, so `Ty.Binop.Rem`
+   alone would be wrong, not just inconsistent — unlike step 5's `Mod`, which intentionally kept
+   `Rem`'s truncating semantics to match `Ir.Expr`'s reference interpreter). Fixed by synthesizing
+   Euclidean mod from `Rem` + one `ite` (`mk_euclid_mod`: truncating remainder is already in
+   `(-n, n)`, so add `n` exactly when negative). `TPair` in `declare_f_inv`'s uninterpreted-function
+   branch is now an explicit `failwith` rather than a partially-working sort lookup — checked this
+   is behavior-preserving, not a regression: `mk_constraint_of_type` already unconditionally failed
+   on any `TPair` in `x :: params` *before* `f_inv` would ever actually be applied, both before and
+   after this port, so the crash just moves earlier in the same call chain for the same reason.
+   Checkpoint reached: `dune build probi/lib/smtencoding` and `dune runtest probi/test/smtencoding`
+   (the step-1 characterization tests) both pass — first real green checkpoint since starting the
+   port. The characterization tests are a real, non-trivial confirmation here: `Mod` inside `e`
+   itself (e.g. `multiparty-sum-bluebell-inside`'s `(x2 - r21 - r22) % 101`, where `x2` is
+   unconstrained and can drive the dividend negative) goes through step 5's truncating `Rem`, not
+   Euclidean — worked through the argument that this can't change the SAT/UNSAT verdict (truncating
+   and Euclidean remainder are congruent mod `n` by construction, and `f_inv`'s own `mk_euclid_mod`
+   normalizes either representative back into `[0, n)` correctly), and the actual test run confirms
+   it empirically (all 5 pinned verdicts unchanged, including the 30s-timeout `ot-unif` case). Also
+   updated `probi/test/smtencoding/test_utils.ml` (dropped the `Z3.mk_context`/`ctx` threading) and
+   `probi/test/smtencoding/dune` (`z3` → dropped entirely, not needed directly by the test lib).
+   **Stopping here per Flavio's instruction: wait for audit before starting step 7.**
 7. **Port `precise_assertions`, group 1: `prob_space_t.ml` + `leaf_prob_space.ml` +
    `prob_space.ml`.** Pure encoding, no solver calls. Swap `z3` → `smtml` in
    `probi/lib/precise_assertions/dune`.
