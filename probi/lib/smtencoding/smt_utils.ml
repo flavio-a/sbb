@@ -14,15 +14,41 @@ let mk_between_0_1 e : Expr.t =
 let mk_null e : Expr.t = Expr.Bool.equal smt_0f e
 let mk_nonnull e : Expr.t = Expr.Bool.distinct smt_0f e
 
-let mk_sum_1 es : Expr.t =
-  let sum =
-    match es with
-    | [] -> mk_real_of_float 0.0
-    | e :: rest ->
-        List.fold rest ~init:e ~f:(fun acc e ->
-            Expr.binop Ty.Ty_real Ty.Binop.Add acc e)
-  in
-  Expr.Bool.equal smt_1f sum
+(** Conjunction of a (possibly empty) list of boolean expressions.
+    [Expr.Bool.and_] is only binary, so this folds; used anywhere a
+    variable-length list of constraints needs to become one formula (quantifier
+    guards, invertibility side-conditions, ...). *)
+let mk_and_all (es : Expr.t list) : Expr.t =
+  match es with
+  | [] -> Expr.Bool.true_
+  | e :: rest -> List.fold rest ~init:e ~f:Expr.Bool.and_
+
+(** Disjunction of a (possibly empty) list of boolean expressions. Same
+    rationale as [mk_and_all]. *)
+let mk_or_all (es : Expr.t list) : Expr.t =
+  match es with
+  | [] -> Expr.Bool.false_
+  | e :: rest -> List.fold rest ~init:e ~f:Expr.Bool.or_
+
+(** Sum of a (possibly empty) list of real expressions. Same rationale as
+    [mk_and_all]. *)
+let mk_sum_all (es : Expr.t list) : Expr.t =
+  match es with
+  | [] -> smt_0f
+  | e :: rest ->
+      List.fold rest ~init:e ~f:(fun acc e ->
+          Expr.binop Ty.Ty_real Ty.Binop.Add acc e)
+
+(** Product of a (possibly empty) list of real expressions. Same rationale as
+    [mk_and_all]. *)
+let mk_mul_all (es : Expr.t list) : Expr.t =
+  match es with
+  | [] -> smt_1f
+  | e :: rest ->
+      List.fold rest ~init:e ~f:(fun acc e ->
+          Expr.binop Ty.Ty_real Ty.Binop.Mul acc e)
+
+let mk_sum_1 es : Expr.t = Expr.Bool.equal smt_1f (mk_sum_all es)
 
 let prob_of_bernoulli (p : Expr.t) (b : bool) : Expr.t =
   if b then p
@@ -57,22 +83,6 @@ let smt_simplify_finv_expr : Expr.t -> Expr.t = Expr.simplify
 
 (** Simplifies a boolean expression *)
 let smt_simplify_bexpr_expr : Expr.t -> Expr.t = Expr.simplify
-
-(** Conjunction of a (possibly empty) list of boolean expressions.
-    [Expr.Bool.and_] is only binary, so this folds; used anywhere a
-    variable-length list of constraints needs to become one formula (quantifier
-    guards, invertibility side-conditions, ...). *)
-let mk_and_all (es : Expr.t list) : Expr.t =
-  match es with
-  | [] -> Expr.Bool.true_
-  | e :: rest -> List.fold rest ~init:e ~f:Expr.Bool.and_
-
-(** Disjunction of a (possibly empty) list of boolean expressions. Same
-    rationale as [mk_and_all]. *)
-let mk_or_all (es : Expr.t list) : Expr.t =
-  match es with
-  | [] -> Expr.Bool.false_
-  | e :: rest -> List.fold rest ~init:e ~f:Expr.Bool.or_
 
 module Z3Batch = Solver.Batch (Z3_mappings)
 (** The solver backend used throughout the codebase. Centralized here so every

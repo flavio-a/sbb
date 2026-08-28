@@ -43,12 +43,8 @@ let probspace_of_star (vars : variables_environment)
   in
   let mu =
     match_atom_list len (fun ats ->
-        List.map2_exn ~f:(fun pspace -> pspace.mu) pspaces ats |> function
-        | [] -> smt_1f
-        | e :: rest ->
-            List.fold rest ~init:e ~f:(fun acc e ->
-                Smtml.Expr.binop Smtml.Ty.Ty_real Smtml.Ty.Binop.Mul acc e)
-            |> smt_simplify_prob_expr)
+        List.map2_exn ~f:(fun pspace -> pspace.mu) pspaces ats
+        |> mk_mul_all |> smt_simplify_prob_expr)
   in
   let has_model_constraint accessors =
     (* Overwrite accessors in are_indep_constraint for program variables only *)

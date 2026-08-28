@@ -111,13 +111,6 @@ let mk_probabilities_match (inclusion_map : inclusion_map_encoding) :
   let mu2ite (i2 : int) (ind : Smtml.Expr.t) : Smtml.Expr.t =
     Smtml.Expr.Bool.ite ind (List.nth_exn inclusion_map.mu2_values i2) smt_0f
   in
-  let mk_sum_all (es : Smtml.Expr.t list) : Smtml.Expr.t =
-    match es with
-    | [] -> smt_0f
-    | e :: rest ->
-        List.fold rest ~init:e ~f:(fun acc e ->
-            Smtml.Expr.binop Smtml.Ty.Ty_real Smtml.Ty.Binop.Add acc e)
-  in
   let combined_probs : Smtml.Expr.t List.t =
     List.mapi indicators_by_at1 ~f:(fun i1 inds ->
         let mu1at = List.nth_exn inclusion_map.mu1_values i1 in
