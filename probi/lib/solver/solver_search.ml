@@ -11,8 +11,8 @@ open Base
 let myprint s =
   if (Local_config.get ()).print_steps then Stdlib.print_endline s else ()
 
-let solver_search (ctx : Z3.context) (solver : Z3.Solver.solver) (state : goal)
-    : unit step_stmonad =
+let solver_search (solver : Smtencoding.Smt_utils.Z3Batch.t) (state : goal) :
+    unit step_stmonad =
   (* The search normalizes at every step, then tries, in order:
      - step based on Q + recursion
      - instantiation of conditioning
@@ -25,7 +25,7 @@ let solver_search (ctx : Z3.context) (solver : Z3.Solver.solver) (state : goal)
     myprint ">>>>>>>>>";
     myprint (Printer.string_of_goal state);
     myprint ">>> Trying to solve with make_step_q";
-    match make_step_q ctx state info with
+    match make_step_q state info with
     | Progress (new_state, info') ->
         if equal_assertion pure_true new_state.q then
           myprint ">>> Solved with make_step_q"
@@ -41,7 +41,7 @@ let solver_search (ctx : Z3.context) (solver : Z3.Solver.solver) (state : goal)
         | Unsolvable _ -> (
             myprint ">>> Not solved with instantiation, failure";
             (* SMT is the last *)
-            match solve_goal_precise ctx solver state info with
+            match solve_goal_precise solver state info with
             | Unsolvable reason -> fail reason info
             | Progress ((), info') ->
                 myprint ">>> Not solved with instantiation, solved with SMT";

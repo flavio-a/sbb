@@ -271,11 +271,33 @@ as their own checkpoint, and told *not* to touch files outside their assigned la
    `probi/test/precise_assertions/dune` (nothing in that test suite actually references it; it was
    only ever needed transitively, and step 9 isn't done yet so it wouldn't have built).
    **Stopping here per Flavio's instruction: wait for a checkpoint audit before starting step 9.**
-9. **Port `solver/*` glue: `solve_goal_precise.ml`, `solver_search.ml`, `solver_interface.ml`,
-   `solve_steps.ml`, `match_distributions.ml`.** Mostly type-signature updates
-   (`Z3.context`/`Z3.Solver.solver` → whatever step 3-8 settled on, likely nothing + a
-   `Smtml.Solver...t`); `solve_goal_precise.ml` also needs its `push`/`pop`/`check`/pattern-match
-   on status ported for real. Good subagent task — mechanical once 4-8 exist as a reference.
+9. **(DONE, commit pending) Port `solver/*` glue: `solve_goal_precise.ml`, `solver_search.ml`,
+   `solver_interface.ml`, `solve_steps.ml`, `match_distributions.ml`.** Done directly rather than
+   delegated, mostly mechanical as expected once 4-8 existed as a reference: `Z3.context` is
+   dropped everywhere (no smtml equivalent needed, per the architecture notes), and
+   `Z3.Solver.solver` becomes `Smtencoding.Smt_utils.Z3Batch.t` at the two call sites that
+   actually touch the solver (`solve_goal_precise.ml`, threaded down through `solver_search.ml`/
+   `solver_interface.ml`). `solve_goal_precise.ml`'s `push`/`pop`/`check`/status-match got a real
+   port: `Z3.Solver.push/pop solver` → `Z3Batch.push/pop solver`, and the three-way
+   `UNSATISFIABLE`/`UNKNOWN`/`SATISFIABLE` match becomes smtml's polymorphic-variant
+   `` `Unsat``/`` `Unknown``/`` `Sat`` (returned directly by `Pspace_ordering.le`, which already
+   does its own `add`+`check` internally per step 8 — `solve_entailment_precise` just wraps that
+   one call in `push`/`pop` as before, so a failed/succeeded check doesn't leak its extra
+   assertion into the caller's solver state). `match_distributions.ml`/`solve_steps.ml` needed
+   only the `ctx` parameter dropped from `find_matching_distr`/`match_unif_transform`/
+   `match_unif_transform_check_f_inv`/`make_step_q`/`make_step_q_inner`/`make_all_steps_q_inner`
+   and their call sites, since `Smtencoding.Invert_functions.is_invertible` (step 6) already
+   dropped its own `ctx` parameter. No `dune` file changes were needed: `probi/lib/solver/dune`
+   never listed `z3` directly (it relied on transitive access to `Z3.context` via
+   `implicit_transitive_deps`, dune's default), and the same is true of its transitive access to
+   `Smtencoding`/`Smtml` now.
+   Checkpoint reached: `dune build probi/lib/solver` passes; whole-project `dune build` now fails
+   only in `probi/bin/*` (step 10, unstarted) — every library-level checkpoint through
+   `precise_assertions` → `solver` is now green. `dune runtest probi/test/solver
+   probi/test/smtencoding probi/test/precise_assertions` all pass (`probi/test/solver` itself
+   never had any Z3/smtml dependency to begin with — confirmed via grep before starting — so it
+   needed no changes at all).
+   **Stopping here per Flavio's instruction: wait for a checkpoint audit before starting step 10.**
 10. **Port `bin/*`: `main.ml`, `solve_precise.ml`, `test.ml`.** Solver/params construction,
     the `parallel.enable`/`threads.max`/timeout global-param question from the architecture
     notes above. Swap `z3` → `smtml` in all three `probi/bin/dune` stanzas. Checkpoint:

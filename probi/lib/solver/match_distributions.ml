@@ -333,10 +333,10 @@ let match_unif_transform_check_determinism (lambda : quantified_identifier list)
   List.for_all y_vex ~f:is_deterministic |> Fn.flip Option.some_if ()
 
 (* Doesn't get y_vec because it also needs types of variables, so it extracts them directly from e1' *)
-let match_unif_transform_check_f_inv (ctx : Z3.context) (e1' : typed_expr)
+let match_unif_transform_check_f_inv (e1' : typed_expr)
     (y_vec : annotated_identifier list) (x : annotated_identifier) : unit option
     =
-  Option.some_if (is_invertible ctx e1' y_vec x) ()
+  Option.some_if (is_invertible e1' y_vec x) ()
 
 (** Matches expressions through UNIF-TRANS, that is, it tries to apply an
     invertible function to e2 to match e1 when e1 is distributed uniformly.
@@ -344,10 +344,9 @@ let match_unif_transform_check_f_inv (ctx : Z3.context) (e1' : typed_expr)
     In other words, it matches [e2] if
     - [e2 = f(e1)] for some invertible f, and
     - [e1 ~ U(n)] *)
-let match_unif_transform (ctx : Z3.context)
-    (lambda : quantified_identifier list) (gamma : typed_expr list)
-    (p : assertion) (e1 : typed_expr) (mu1 : distribution) (e2 : typed_expr) :
-    bool =
+let match_unif_transform (lambda : quantified_identifier list)
+    (gamma : typed_expr list) (p : assertion) (e1 : typed_expr)
+    (mu1 : distribution) (e2 : typed_expr) : bool =
   ((* mu1 must be uniform *)
    let%bind tau_mu1 = match_unif_transform_check_mu mu1 in
    (* Printf.sprintf "match_unif_transform %s ~ %s \n %s" (show_typed_expr e1)
@@ -379,7 +378,7 @@ let match_unif_transform (ctx : Z3.context)
    (* P entails ownership of all variables in y_vec *)
    let%bind () = match_unif_transform_check_determinism lambda gamma p y_vec in
    (* e2' defines a function invertible in e1_name, for every value of y_vec *)
-   let%bind () = match_unif_transform_check_f_inv ctx e2' y_vec e1_var in
+   let%bind () = match_unif_transform_check_f_inv e2' y_vec e1_var in
    (* Printf.sprintf "matched!" |> Stdlib.print_endline; *)
    return ())
   |> Option.is_some
@@ -396,7 +395,6 @@ let match_unif_transform (ctx : Z3.context)
       and [e] is an invertible function of [e1].
 
     Arguments:
-    - [ctx] is the Z3 context, needed by UNIF-TRANS to check invertibility.
     - [lambda] is Λ, the goal's list of quantified identifiers (order matters);
       used both to recognize constant expressions and to reject unifiers that
       would depend on a variable quantified after the existential they
@@ -415,7 +413,7 @@ let match_unif_transform (ctx : Z3.context)
     - the rest of [p]'s *-conjuncts, ie. everything not used in the match;
     - the [unifier list] needed to instantiate existential variables so that the
       match holds. *)
-let find_matching_distr (ctx : Z3.context) (lambda : quantified_identifier list)
+let find_matching_distr (lambda : quantified_identifier list)
     (gamma : typed_expr list) (p : assertion) (e : typed_expr)
     (mu : distribution) : (distr_match * assertion list * unifier list) option =
   (* Printf.sprintf "looking for a match for %s ~ %s" (show_typed_expr e)
@@ -431,7 +429,6 @@ let find_matching_distr (ctx : Z3.context) (lambda : quantified_identifier list)
   | None ->
       find_matching_distr_equality
         ~matches:(fun e1 mu1 ->
-          are_expr_equal e1 e
-          || match_unif_transform ctx lambda gamma p e1 mu1 e)
+          are_expr_equal e1 e || match_unif_transform lambda gamma p e1 mu1 e)
         p e mu
       >>= checks_all_unifiers_deps lambda

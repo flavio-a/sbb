@@ -29,9 +29,9 @@ let goal_of_parsed_file (parsed_file : parsed_file_ir) : goal =
   { prog_vars; lambda; gamma = []; p = p'; q = parsed_file.q }
 
 (** Timed version of the solver search. Returns the result and the time. *)
-let solver_search_timed (ctx : Z3.context) (solver : Z3.Solver.solver)
+let solver_search_timed (solver : Smtencoding.Smt_utils.Z3Batch.t)
     (state : goal) : unit step_output * span =
   let clock = counter () in
-  let output = solver_search ctx solver state |> run_step_state in
+  let output = solver_search solver state |> run_step_state in
   let duration = count clock in
   (output, duration)
