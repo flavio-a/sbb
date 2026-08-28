@@ -21,29 +21,21 @@ open Pspace_ordering
 open Base
 open Base.Result.Let_syntax
 
-let rec get_random_value (ctx : Z3.context) (tau : basic_var_type) :
-    Z3.Expr.expr * Z3.Sort.sort =
+let rec get_random_value (tau : basic_var_type) : encoded_value =
   match tau with
-  | TBoolean -> (Random.bool () |> Z3.Boolean.mk_val ctx, Z3.Boolean.mk_sort ctx)
+  | TBoolean -> Scalar (Smtml.Expr.Bool.v (Random.bool ()))
   | TIntegerBounded n ->
-      ( Random.int n |> Z3.Arithmetic.Integer.mk_numeral_i ctx,
-        Z3.Arithmetic.Integer.mk_sort ctx )
+      Scalar (Smtml.Expr.value (Smtml.Value.Int (Z.of_int (Random.int n))))
   | TInteger ->
-      ( Random.int 256 + 5321 |> Z3.Arithmetic.Integer.mk_numeral_i ctx,
-        Z3.Arithmetic.Integer.mk_sort ctx )
+      Scalar
+        (Smtml.Expr.value (Smtml.Value.Int (Z.of_int (Random.int 256 + 5321))))
   | TReal ->
       (* We expect floats to be probabilities in disguise *)
-      ( Random.float_range 0.05 1.0
-        |> Float.to_string
-        |> Z3.Arithmetic.Real.mk_numeral_s ctx,
-        Z3.Arithmetic.Real.mk_sort ctx )
-  | TPair (tau1, tau2) ->
-      let vs1 = get_random_value ctx tau1 in
-      let vs2 = get_random_value ctx tau2 in
-      encode_pair_value ctx vs1 vs2
+      Scalar (mk_real_of_float (Random.float_range 0.05 1.0))
+  | TPair (tau1, tau2) -> Pair (get_random_value tau1, get_random_value tau2)
 
-let get_random_distribution_probs (ctx : Z3.context)
-    (prob_vars : Z3.Expr.expr list) : Z3.Expr.expr list =
+let get_random_distribution_probs (prob_vars : Smtml.Expr.t list) :
+    Smtml.Expr.t list =
   let n = List.length prob_vars in
   let samples =
     (* Randomly samples n - 1 numbers between 0 (exclusive) and 1. *)
@@ -57,29 +49,33 @@ let get_random_distribution_probs (ctx : Z3.context)
   in
   let vals =
     probs
-    (* Make them into Z3 reals *)
-    |> List.map ~f:Float.to_string
-    |> List.map ~f:(Z3.Arithmetic.Real.mk_numeral_s ctx)
+    (* Make them into SMT reals *)
+    |> List.map ~f:mk_real_of_float
   in
   (* The last value is 1 - the others, so the sum is actually 1 *)
   let last =
-    Z3.Arithmetic.mk_sub ctx (Z3.Arithmetic.Real.mk_numeral_i ctx 1 :: vals)
+    List.fold vals ~init:(mk_real_of_float 1.0) ~f:(fun acc e ->
+        Smtml.Expr.binop Smtml.Ty.Ty_real Smtml.Ty.Binop.Sub acc e)
   in
   last :: vals
 
 (** Assign a random value to each universal variable in vars. *)
-let randomize_universal_vars (ctx : Z3.context) (vars : variables_environment) :
-    Z3.Expr.expr list =
-  let assignments : Z3.Expr.expr list =
+let randomize_universal_vars (vars : variables_environment) : Smtml.Expr.t list
+    =
+  let assignments : Smtml.Expr.t list =
     List.filter_map vars ~f:(fun (x, tau) ->
         match tau with
         | { var_type = TBasic var_type; qualifier = VarUniversal } ->
-            let v, sort = get_random_value ctx var_type in
-            Some [ Z3.Boolean.mk_eq ctx (Z3.Expr.mk_const_s ctx x sort) v ]
+            Some
+              [
+                equal_encoded
+                  (mk_basic_const var_type x)
+                  (get_random_value var_type);
+              ]
         | { var_type = TDistribution var_type; qualifier = VarUniversal } ->
-            let prob_vars, _ = universal_distribution_to_vars ctx x var_type in
-            let prob_vals = get_random_distribution_probs ctx prob_vars in
-            Some (List.map2_exn prob_vars prob_vals ~f:(Z3.Boolean.mk_eq ctx))
+            let prob_vars, _ = universal_distribution_to_vars x var_type in
+            let prob_vals = get_random_distribution_probs prob_vars in
+            Some (List.map2_exn prob_vars prob_vals ~f:Smtml.Expr.Bool.equal)
         | _ -> None)
     |> List.concat
   in
@@ -103,98 +99,119 @@ type le_random_failure =
       entailment is false.
     - If it finds values where both have a model, computes inclusion_map and
       probabilities_match and return the model. *)
-let le_random_universals (ctx : Z3.context) (vars : variables_environment)
-    (p1 : prob_space) (p2 : prob_space) :
-    (Z3.Model.model, le_random_failure) Result.t =
+let le_random_universals (vars : variables_environment) (p1 : prob_space)
+    (p2 : prob_space) : (Smtml.Model.t, le_random_failure) Result.t =
   (* Stdlib.print_endline "Starting randomized encoding..."; *)
-  let accessors, state_vars = make_vars_accessors ~prefix:"_u_st_" ctx vars in
-  let solver = Z3.Solver.mk_solver ctx None in
-  let solver_params = Z3.Params.mk_params ctx in
-  Z3.Params.add_int solver_params
-    (Z3.Symbol.mk_string ctx "timeout")
-    ((Local_config.get ()).frame_inference_timeout / 10);
-  Z3.Params.add_bool solver_params (Z3.Symbol.mk_string ctx "model") true;
-  Z3.Solver.set_parameters solver solver_params;
-  (* Adds has_model_p2 to the solver and looks for values satisfying it *)
-  Z3.Solver.add solver [ p2.has_model_constraint accessors ];
-  let%bind _random_assignments =
+  let accessors, state_vars = make_vars_accessors ~prefix:"_u_st_" vars in
+  (* This first, "probe" solver is only used to search for a random
+     assignment of the universal variables under which [p2] has a model; the
+     real, full-timeout check below happens on a fresh solver. smtml solvers
+     have no way to change parameters (eg. the timeout) after creation, unlike
+     [Z3.Solver.set_parameters], so the two timeouts the old code applied to
+     one persistent Z3 solver need two solver instances here instead. This is
+     equivalent: [Solver.Batch] never permanently commits assertions into the
+     underlying Z3 solver via `assert` -- it only ever replays its current
+     assertion list to Z3 as `check`'s assumptions -- so re-adding the same
+     constraints to a new solver reproduces exactly what reusing one Z3
+     solver's persistent assertion stack did. *)
+  let probe_params =
+    Smtml.Params.(
+      default ()
+      $ (Timeout, (Local_config.get ()).frame_inference_timeout / 10)
+      $ (Model, true))
+  in
+  let probe_solver = Z3Batch.create ~params:probe_params () in
+  Z3Batch.add probe_solver [ p2.has_model_constraint accessors ];
+  let%bind random_assignments =
     List.find_map
       (List.init 5 ~f:(Fn.const ()))
       ~f:(fun () ->
         (* Gets an assignment *)
-        let random_assignments = randomize_universal_vars ctx vars in
-        Z3.Solver.push solver;
+        let random_assignments = randomize_universal_vars vars in
+        Z3Batch.push probe_solver;
         (* Checks if the assignment validates has_model_p2 *)
-        Z3.Solver.add solver random_assignments;
-        match Z3.Solver.check solver [] with
-        | Z3.Solver.UNSATISFIABLE | Z3.Solver.UNKNOWN ->
+        Z3Batch.add probe_solver random_assignments;
+        match Z3Batch.check probe_solver [] with
+        | `Unsat | `Unknown ->
             (* UNSAT or UNKNOWN: remove current assignment and retries *)
-            Z3.Solver.pop solver 1;
+            Z3Batch.pop probe_solver 1;
             None
-        | Z3.Solver.SATISFIABLE ->
-            (* We found the assignment, we return it and leave it in the solver *)
+        | `Sat ->
+            (* We found the assignment, we return it *)
             Some random_assignments)
     |> Result.of_option ~error:NotFound
   in
-  (* Checks if the assignemnt validates has_model_p1 *)
-  Z3.Solver.add solver
-    [ p1.has_model_constraint accessors |> z3_simplify_bexpr_expr ctx ];
-  Z3.Params.add_int solver_params
-    (Z3.Symbol.mk_string ctx "timeout")
-    (Local_config.get ()).frame_inference_timeout;
-  Z3.Solver.set_parameters solver solver_params;
-  let solver_res = Z3.Solver.check solver [] in
-  let%bind _ =
-    match solver_res with
-    | Z3.Solver.UNSATISFIABLE -> Result.fail NotEntails
-    | Z3.Solver.UNKNOWN -> Result.fail Failure
-    | Z3.Solver.SATISFIABLE -> Result.return ()
+  let solver =
+    Z3Batch.create
+      ~params:
+        Smtml.Params.(
+          default ()
+          $ (Timeout, (Local_config.get ()).frame_inference_timeout)
+          $ (Model, true))
+      ()
+  in
+  Z3Batch.add solver (p2.has_model_constraint accessors :: random_assignments);
+  (* Checks if the assignment validates has_model_p1 *)
+  Z3Batch.add solver
+    [ p1.has_model_constraint accessors |> smt_simplify_bexpr_expr ];
+  let%bind () =
+    match Z3Batch.check solver [] with
+    | `Unsat -> Result.fail NotEntails
+    | `Unknown -> Result.fail Failure
+    | `Sat -> Result.return ()
   in
   (* We add inclusion_map, indicator variables and probabilities_match. *)
-  let inclusion_map = mk_smt_inclusion_map ctx accessors state_vars p1 p2 in
-  let bool_sort = Z3.Boolean.mk_sort ctx in
+  let inclusion_map = mk_smt_inclusion_map accessors state_vars p1 p2 in
   let indicators =
     inclusion_map.indicators
     |> List.map ~f:(fun (i2, is) ->
         ( i2,
           List.map is ~f:(fun (i1, e) ->
               let i_name = get_indicator_name i1 i2 in
-              let i_var = Z3.Expr.mk_const_s ctx i_name bool_sort in
-              (i1, (i_var, Z3.Boolean.mk_eq ctx i_var e))) ))
+              let i_var =
+                Smtml.Expr.symbol
+                  (Smtml.Symbol.make_const Smtml.Ty.Ty_bool i_name)
+              in
+              (i1, (i_var, Smtml.Expr.Bool.equal i_var e))) ))
   in
   let indicators_eqs =
     List.concat_map indicators ~f:(fun (_, is) ->
-        List.map is ~f:(fun (_, (_, e)) -> z3_simplify_bexpr_expr ctx e))
+        List.map is ~f:(fun (_, (_, e)) -> smt_simplify_bexpr_expr e))
   in
-  let probabilities_match = mk_probabilities_match ctx inclusion_map in
-  Z3.Solver.add solver indicators_eqs;
-  Z3.Solver.add solver
+  let probabilities_match = mk_probabilities_match inclusion_map in
+  Z3Batch.add solver indicators_eqs;
+  Z3Batch.add solver
     ([ inclusion_map.encoding; probabilities_match ]
-    |> List.map ~f:(z3_simplify_bexpr_expr ctx));
-  let solver_res = Z3.Solver.check solver [] in
-  match solver_res with
-  | Z3.Solver.UNSATISFIABLE -> Result.fail NotEntails
-  | Z3.Solver.UNKNOWN -> Result.fail Failure
-  | Z3.Solver.SATISFIABLE ->
-      Result.return (Z3.Solver.get_model solver |> Option.value_exn)
+    |> List.map ~f:smt_simplify_bexpr_expr);
+  match Z3Batch.check solver [] with
+  | `Unsat -> Result.fail NotEntails
+  | `Unknown -> Result.fail Failure
+  | `Sat -> Result.return (Z3Batch.model solver |> Option.value_exn)
 
 type indicators_values = (int, (int, bool) List.Assoc.t) List.Assoc.t
+(** Returns a list of evaluations of indicators. Parameters are the number of
+    atoms in p1 and p2, respectively. Output is stored in a two-level
+    associative list. The first level is the index of at2, the second the index
+    of at1. *)
 
 (** Returns a list of evaluations of indicators. Parameters are the number of
     atoms in p1 and p2, respectively. Output is stored in a two-level
     associative list. The first level is the index of at2, the second the index
     of at1. *)
-let extract_indicators (ctx : Z3.context) (model : Z3.Model.model) (n1 : int)
-    (n2 : int) : indicators_values =
-  let bool_sort = Z3.Boolean.mk_sort ctx in
+let extract_indicators (model : Smtml.Model.t) (n1 : int) (n2 : int) :
+    indicators_values =
   List.init n2 ~f:(fun i2 ->
       ( i2,
         List.init n1 ~f:(fun i1 ->
+            let sym =
+              Smtml.Symbol.make_const Smtml.Ty.Ty_bool
+                (get_indicator_name i1 i2)
+            in
             let v =
-              Z3.FuncDecl.mk_const_decl_s ctx (get_indicator_name i1 i2)
-                bool_sort
-              |> Z3.Model.get_const_interp model
-              |> Option.value_exn |> Z3.Boolean.is_true
+              match Smtml.Model.evaluate model sym with
+              | Some Smtml.Value.True -> true
+              | Some Smtml.Value.False | None -> false
+              | Some _ -> failwith "Expected a boolean indicator value"
             in
             (i1, v)) ))
 
@@ -242,23 +259,23 @@ let is_resource_unused (indicators_values : indicators_values)
       |> List.all_equal ~equal:Int.equal
       |> Option.is_some)
 
-let compute_frame_inner1 (ctx : Z3.context) (vars : variables_environment)
-    (p : precise_assertion) (q : precise_assertion) :
-    (Z3.Model.model * precise_assertion * precise_assertion, unit) Result.t =
+let compute_frame_inner1 (vars : variables_environment) (p : precise_assertion)
+    (q : precise_assertion) :
+    (Smtml.Model.t * precise_assertion * precise_assertion, unit) Result.t =
   let u_err r = Result.map_error ~f:(Fn.const ()) r in
   let%bind _ = Result.ok_if_true (List.is_empty p.conds) ~error:() in
-  let p_pspace = probspace_of_precise_assertion ctx vars p in
-  let q_pspace = probspace_of_precise_assertion ctx vars q in
-  let%bind model = le_random_universals ctx vars q_pspace p_pspace |> u_err in
+  let p_pspace = probspace_of_precise_assertion vars p in
+  let q_pspace = probspace_of_precise_assertion vars q in
+  let%bind model = le_random_universals vars q_pspace p_pspace |> u_err in
   return (model, p, q)
 
-let compute_frame_inner2 (ctx : Z3.context) (vars : variables_environment)
-    (model : Z3.Model.model) (p : precise_assertion) (q : precise_assertion) :
+let compute_frame_inner2 (vars : variables_environment) (model : Smtml.Model.t)
+    (p : precise_assertion) (q : precise_assertion) :
     precise_assertion * precise_assertion_leaf list =
-  let p_pspace_atoms = (probspace_of_precise_assertion ctx vars p).atoms in
-  let q_pspace_atoms = (probspace_of_precise_assertion ctx vars q).atoms in
+  let p_pspace_atoms = (probspace_of_precise_assertion vars p).atoms in
+  let q_pspace_atoms = (probspace_of_precise_assertion vars q).atoms in
   let indicators_values =
-    extract_indicators ctx model (num_atoms q_pspace_atoms)
+    extract_indicators model (num_atoms q_pspace_atoms)
       (num_atoms p_pspace_atoms)
   in
   (* For each assertion in ps, checks if it's unused *)
@@ -282,10 +299,9 @@ let compute_frame_inner2 (ctx : Z3.context) (vars : variables_environment)
 
     IMPORTANT: this algorithm is heuristics. There is no guarantee that the
     computed frame is correct, it should always be checked by other means. *)
-let compute_frame (ctx : Z3.context) (vars : variables_environment)
-    (p : precise_assertion) (q : precise_assertion) :
-    precise_assertion * precise_assertion_leaf list =
-  match compute_frame_inner1 ctx vars p q with
+let compute_frame (vars : variables_environment) (p : precise_assertion)
+    (q : precise_assertion) : precise_assertion * precise_assertion_leaf list =
+  match compute_frame_inner1 vars p q with
   | Result.Error () -> (p, [])
   | Result.Ok (model, p_prec, q_prec) ->
-      compute_frame_inner2 ctx vars model p_prec q_prec
+      compute_frame_inner2 vars model p_prec q_prec

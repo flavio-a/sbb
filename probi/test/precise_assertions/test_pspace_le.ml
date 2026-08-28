@@ -4,27 +4,27 @@ open Precise_assertions
 open Test_utils
 open Base
 
-let solver = Z3.Solver.mk_simple_solver ctx
+let solver = Smtencoding.Smt_utils.Z3Batch.create ()
 
 let print_res = function
-  | Z3.Solver.UNSATISFIABLE -> print "entails"
-  | Z3.Solver.UNKNOWN -> print "unknown"
-  | Z3.Solver.SATISFIABLE -> print "not entails"
+  | `Unsat -> print "entails"
+  | `Unknown -> print "unknown"
+  | `Sat -> print "not entails"
 
 let print_le_wrapped_vars vars p q =
   let p_pspace = make_pspace_vars vars p in
   let q_pspace = make_pspace_vars vars q in
-  Z3.Solver.push solver;
-  let res = Pspace_ordering.le ctx solver vars p_pspace q_pspace in
-  Z3.Solver.pop solver 1;
+  Smtencoding.Smt_utils.Z3Batch.push solver;
+  let res = Pspace_ordering.le solver vars p_pspace q_pspace in
+  Smtencoding.Smt_utils.Z3Batch.pop solver 1;
   print_res res
 
 let print_le_wrapped p q =
   let p_pspace = make_pspace_vars vars p in
   let q_pspace = make_pspace_p vars q in
-  Z3.Solver.push solver;
-  let res = Pspace_ordering.le ctx solver vars p_pspace q_pspace in
-  Z3.Solver.pop solver 1;
+  Smtencoding.Smt_utils.Z3Batch.push solver;
+  let res = Pspace_ordering.le solver vars p_pspace q_pspace in
+  Smtencoding.Smt_utils.Z3Batch.pop solver 1;
   print_res res
 
 (* Reflexivity *)

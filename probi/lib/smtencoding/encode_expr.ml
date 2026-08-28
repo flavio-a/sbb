@@ -44,7 +44,14 @@ let encode_typed_expr (resolve_id : annotated_identifier -> encoded_value) =
     | Binop (op, a1, a2) -> (
         match (go a1, go a2) with
         | Scalar e1, Scalar e2 -> (
-            let ty = Smtml.Expr.ty e1 in
+            (* Dispatch on the IR's own static type of the first operand,
+               not [Smtml.Expr.ty e1]: for a [Relop] node, [Expr.ty] returns
+               the *operand* type (eg. [Ty_real] for comparing two reals),
+               not [Ty_bool] -- so it misreports the type of an operand that
+               is itself the result of a nested comparison (eg.
+               [(p <= 0) && (p <= 1)]), sending it into the catch-all below
+               instead of the [And]/[Ty_bool] case. *)
+            let ty = smt_ty_of_basic a1.tau in
             match (op, ty) with
             | Plus, (Smtml.Ty.Ty_int | Smtml.Ty.Ty_real) ->
                 Scalar (Smtml.Expr.binop ty Smtml.Ty.Binop.Add e1 e2)

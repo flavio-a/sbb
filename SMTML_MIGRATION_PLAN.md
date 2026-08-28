@@ -201,15 +201,76 @@ as their own checkpoint, and told *not* to touch files outside their assigned la
    updated `probi/test/smtencoding/test_utils.ml` (dropped the `Z3.mk_context`/`ctx` threading) and
    `probi/test/smtencoding/dune` (`z3` → dropped entirely, not needed directly by the test lib).
    **Stopping here per Flavio's instruction: wait for audit before starting step 7.**
-7. **Port `precise_assertions`, group 1: `prob_space_t.ml` + `leaf_prob_space.ml` +
-   `prob_space.ml`.** Pure encoding, no solver calls. Swap `z3` → `smtml` in
-   `probi/lib/precise_assertions/dune`.
-8. **Port `precise_assertions`, group 2: `search_frame.ml` + `pspace_ordering.ml` +
-   `check_independency.ml`.** These are the files with real `Solver.push/pop/check/model`
-   calls and the timeout/params-at-create pattern. Checkpoint:
-   `dune build probi/lib/precise_assertions` should pass.
-   Update also the test helpers (`probi/test/precise_assertions/test_utils.ml`,
-   `get_inclusion_map.ml`, `test_pspace_le.ml`, `test_make_pspace.ml`) and make sure `dune runtest probi/lib/precise_assertions` also pass.
+7. **(DONE, commit pending) Port `precise_assertions`, group 1: `prob_space_t.ml` +
+   `leaf_prob_space.ml` + `prob_space.ml`.** Done together with step 8 (both were needed before
+   either would build or test, since `prob_space.ml` already calls into
+   `Check_independency.are_indep_constraint`, a group-8 file). `prob_space_t.ml`'s `Z3.Expr.expr`
+   fields become `Smtml.Expr.t` mechanically. `leaf_prob_space.ml`/`prob_space.ml` lean on step 4's
+   `equal_encoded`/`expect_scalar` at every point that used to be a plain `Z3.Boolean.mk_eq`: a
+   distribution's support value (`nth_support`) and the state expression it's compared against are
+   both `encoded_value` now (a `TPair`-typed distribution's support values are genuinely `Pair`),
+   so `make_state_in_atom_dist`/`has_model_constraint_dist` needed `equal_encoded` instead of a bare
+   equality — this is exactly the case `equal_encoded` was designed for in step 4. `mu`/probability
+   values stay always-scalar (real), so `prob_space_t.ml`'s own fields don't need to know about
+   `encoded_value` at all. Swapped `z3` → `smtml` in `probi/lib/precise_assertions/dune`.
+8. **(DONE, commit pending) Port `precise_assertions`, group 2: `search_frame.ml` +
+   `pspace_ordering.ml` + `check_independency.ml`.** These are the files with real
+   `Solver.push/pop/check/model` calls and the timeout/params-at-create pattern.
+   `check_independency.ml`/`pspace_ordering.ml` port mechanically onto `Z3Batch`/`mk_and_all` (new
+   in `smt_utils.ml`, alongside a symmetric `mk_or_all`). `search_frame.ml` needed real redesign in
+   two places:
+   - `get_random_value` (for `TPair` universal variables) used to call the now-deleted
+     `encode_pair_value`; it's now a direct, recursive `encoded_value` builder
+     (`Scalar`/`Pair`), and `randomize_universal_vars` asserts each variable's random value via
+     `equal_encoded (mk_basic_const ...) (get_random_value ...)` instead of needing a separately
+     threaded `Sort.sort`.
+   - `le_random_universals` used one persistent `Z3.Solver.solver` with `Z3.Solver.set_parameters`
+     called *twice* (a short timeout for the random-assignment probing loop, the full timeout for
+     the real check) — smtml solvers have no post-creation way to change params at all. Split into
+     two `Z3Batch.t` instances (a short-timeout "probe" solver for the retry loop, a fresh
+     full-timeout solver for the real check, re-adding the constraints the probe solver had
+     accumulated). Verified this is equivalent, not just plausible: `Solver.Batch` never commits
+     assertions permanently into the underlying Z3 solver via `assert` — every `check` call just
+     replays the batch's current in-memory assertion list to Z3 as that call's `assumptions` — so
+     re-adding the same constraints to a new `Z3Batch.t` reproduces exactly what reusing one Z3
+     solver's persistent assertion stack did.
+   - Model inspection: `Z3.Model.eval`/`get_const_interp` become `Smtml.Model.evaluate` (symbol-only
+     lookup) in `search_frame.ml`'s `extract_indicators` (which already introduces fresh indicator
+     *symbols*), but the *test* helper `get_inclusion_map.ml` evaluates raw indicator *formulas*
+     directly (no symbol involved) — smtml's `Model.t` has no Z3-`Model.eval`-style "evaluate an
+     arbitrary expression" primitive, only symbol lookup. Used `Solver`'s `get_value : t -> Expr.t
+     -> Expr.t` instead (evaluates an arbitrary expression against the solver's last model),
+     available on every solver mode including `Batch`.
+
+   **Found and fixed a real, pre-existing bug in step 5's `encode_expr.ml`** while getting these
+   tests to pass (not something this step's own code introduced): the general `Binop` case
+   dispatched on `Smtml.Expr.ty e1` to decide which SMT operator family to use (arithmetic vs.
+   boolean). This is wrong whenever `e1` is itself the result of a nested comparison — for a
+   `Relop` node, `Expr.ty` returns the *operand* type (eg. `Ty_real` for comparing two reals), not
+   `Ty_bool` — confirmed by reading `expr.ml`'s `ty` function directly. So an expression like `(p
+   >= 0) && (p <= 1)` (exactly the kind of pure fact these tests exercise) hit the catch-all
+   `Invalid_argument "Invalid type of operands"` instead of the `And`/`Ty_bool` case. Fixed by
+   dispatching on the IR's own static type (`a1.tau`) instead of re-deriving a type from the
+   already-built SMT term — added `Encode_program_states.smt_ty_of_basic : basic_var_type ->
+   Smtml.Ty.t` as the reliable source of truth, used in `encode_expr.ml` and available for any
+   future call site with the same shape of question. This bug was invisible to steps 5-6 because
+   none of the `is_invertible` characterization tests combine two comparisons under a boolean
+   connective; it surfaced immediately once `precise_assertions`' pure-fact conjunctions
+   (`p >= 0.0 && p <= 1.0`, the standard "p is a probability" side-condition threaded through
+   several `test_utils.ml` helpers) were exercised for the first time under smtml.
+
+   Checkpoint reached: `dune build probi/lib/precise_assertions` and
+   `dune runtest probi/test/precise_assertions` both pass — including `test_make_pspace.ml`, whose
+   `%expect` blocks pinned Z3's own expression-printer output (`(/ 1.0 2.0)`, `(+ 1.0 (* (- 1.0)
+   p))`, ...); smtml's printer uses a different, prefix-operator format (`0.5`, `(real.sub 1. p)`,
+   ...) with slightly weaker constant folding in one spot (a benign `* 1.` left over from an
+   `IndepProd` factor that used to cancel under Z3's simplifier). Checked every promoted value is
+   numerically identical to the pre-migration output before running `dune promote` — this is
+   exactly the kind of implementation-detail-only diff `dune promote` exists for, not a semantic
+   regression. Also dropped the now-unnecessary `solver` library dependency from
+   `probi/test/precise_assertions/dune` (nothing in that test suite actually references it; it was
+   only ever needed transitively, and step 9 isn't done yet so it wouldn't have built).
+   **Stopping here per Flavio's instruction: wait for a checkpoint audit before starting step 9.**
 9. **Port `solver/*` glue: `solve_goal_precise.ml`, `solver_search.ml`, `solver_interface.ml`,
    `solve_steps.ml`, `match_distributions.ml`.** Mostly type-signature updates
    (`Z3.context`/`Z3.Solver.solver` → whatever step 3-8 settled on, likely nothing + a

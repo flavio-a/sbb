@@ -1,6 +1,6 @@
 (library
  (name precise_assertions)
- (libraries base sexplib z3 local_config ir smtencoding)
+ (libraries base sexplib smtml local_config ir smtencoding)
  (preprocess
   (pps
    ppx_deriving.show

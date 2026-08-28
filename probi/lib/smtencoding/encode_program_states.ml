@@ -19,6 +19,11 @@ type accessors_association = (identifier, encoded_value) Hashtbl.t
 let rec leaves (ev : encoded_value) : Smtml.Expr.t list =
   match ev with Scalar e -> [ e ] | Pair (a, b) -> leaves a @ leaves b
 
+let expect_scalar (ev : encoded_value) : Smtml.Expr.t =
+  match ev with
+  | Scalar e -> e
+  | Pair _ -> invalid_arg "expect_scalar: expected a scalar encoded value"
+
 let rec equal_encoded (a : encoded_value) (b : encoded_value) : Smtml.Expr.t =
   match (a, b) with
   | Scalar a, Scalar b -> Smtml.Expr.Bool.equal a b
@@ -35,6 +40,13 @@ let rec ite_encoded (guard : Smtml.Expr.t) (a : encoded_value)
       Pair (ite_encoded guard a1 a2, ite_encoded guard b1 b2)
   | Scalar _, Pair _ | Pair _, Scalar _ ->
       invalid_arg "ite_encoded: shape mismatch"
+
+let smt_ty_of_basic (tau : basic_var_type) : Smtml.Ty.t =
+  match tau with
+  | TBoolean -> Smtml.Ty.Ty_bool
+  | TInteger | TIntegerBounded _ -> Smtml.Ty.Ty_int
+  | TReal -> Smtml.Ty.Ty_real
+  | TPair _ -> invalid_arg "smt_ty_of_basic: TPair has no single SMT sort"
 
 let rec mk_basic_const (tau : basic_var_type) (name : string) : encoded_value =
   match tau with

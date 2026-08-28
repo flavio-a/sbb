@@ -4,8 +4,6 @@ open Ast.Types
 open Ast.Syntax
 open! Base
 
-let ctx = Z3.mk_context []
-
 let syntax_vars : variables_types =
   [
     ("k", { var_type = Basic Boolean; qualifier = VarProgram });
@@ -62,7 +60,7 @@ let purep01 : assertion =
 let print = Stdio.print_string
 
 let pspace_of_precise_assertion =
-  Precise_assertions.Prob_space.probspace_of_precise_assertion ctx
+  Precise_assertions.Prob_space.probspace_of_precise_assertion
 
 let make_precise_vars vars p =
   p

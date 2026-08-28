@@ -21,17 +21,16 @@ open Precise_assertion
 open Leaf_prob_space
 open Base
 
-let mu_null_wrapper (ctx : Z3.context) (mu : prob_measure) (at : atom) :
-    Z3.Expr.expr =
-  if equal_atom at AtNull then z3_0f ctx else mu at
+let mu_null_wrapper (mu : prob_measure) (at : atom) : Smtml.Expr.t =
+  if equal_atom at AtNull then smt_0f else mu at
 
-let probspace_of_star (ctx : Z3.context) (vars : variables_environment)
+let probspace_of_star (vars : variables_environment)
     (pls : precise_assertion_leaf list) : prob_space =
   let accessors_e_vars, e_prog_vars =
-    make_vars_accessors ~prefix:"_e_st_" ctx vars
+    make_vars_accessors ~prefix:"_e_st_" vars
   in
   let pspaces : prob_space list =
-    List.map ~f:(probspace_of_precise_leaf ctx e_prog_vars) pls
+    List.map ~f:(probspace_of_precise_leaf e_prog_vars) pls
   in
   let len = List.length pspaces in
   let atoms = ASList (List.map ~f:(fun pspace -> pspace.atoms) pspaces) in
@@ -40,54 +39,57 @@ let probspace_of_star (ctx : Z3.context) (vars : variables_environment)
         ats
         |> List.map2_exn pspaces ~f:(fun pspace ->
             pspace.mk_state_in_atom accessors)
-        |> Z3.Boolean.mk_and ctx)
+        |> mk_and_all)
   in
   let mu =
     match_atom_list len (fun ats ->
-        List.map2_exn ~f:(fun pspace -> pspace.mu) pspaces ats
-        |> Z3.Arithmetic.mk_mul ctx |> z3_simplify_prob_expr)
+        List.map2_exn ~f:(fun pspace -> pspace.mu) pspaces ats |> function
+        | [] -> smt_1f
+        | e :: rest ->
+            List.fold rest ~init:e ~f:(fun acc e ->
+                Smtml.Expr.binop Smtml.Ty.Ty_real Smtml.Ty.Binop.Mul acc e)
+            |> smt_simplify_prob_expr)
   in
   let has_model_constraint accessors =
     (* Overwrite accessors in are_indep_constraint for program variables only *)
     let accessors' = update_st_vars_accessors vars accessors accessors_e_vars in
-    Z3.Boolean.mk_and ctx
-      (Check_independency.are_indep_constraint ctx accessors' e_prog_vars
-         pspaces
+    mk_and_all
+      (Check_independency.are_indep_constraint accessors' e_prog_vars pspaces
       :: List.map pspaces ~f:(fun pspace ->
-          pspace.has_model_constraint accessors'
-          |> mk_exists_expr ctx e_prog_vars))
-    |> z3_simplify_bexpr_expr ctx
+          pspace.has_model_constraint accessors' |> mk_exists_expr e_prog_vars)
+      )
+    |> smt_simplify_bexpr_expr
   in
   { atoms; mk_state_in_atom; mu; has_model_constraint }
 
-let mu_cond (ctx : Z3.context) (eta : distribution)
+let mu_cond (eta : distribution)
     (probspaces_p : (value, prob_space) List.Assoc.t) : prob_measure =
   match_atom_pair (fun v at ->
       let mu_p : prob_measure =
         (List.Assoc.find_exn probspaces_p ~equal:equal_value v).mu
       in
-      let eta_factor : Z3.Expr.expr = probability_of_outcome ctx eta v in
-      Z3.Arithmetic.mk_mul ctx [ mu_p at; eta_factor ] |> z3_simplify_prob_expr)
+      let eta_factor : Smtml.Expr.t = probability_of_outcome eta v in
+      Smtml.Expr.binop Smtml.Ty.Ty_real Smtml.Ty.Binop.Mul (mu_p at) eta_factor
+      |> smt_simplify_prob_expr)
 
 (* Conditioning has a model if, for every value v, (η(v) > 0) => has_model(P(v)) *)
-let has_model_constraint_cond (ctx : Z3.context) (eta : distribution)
+let has_model_constraint_cond (eta : distribution)
     (prob_spaces : (value, prob_space) Base.List.Assoc.t) accessors :
-    Z3.Expr.expr =
+    Smtml.Expr.t =
   prob_spaces
   |> List.map ~f:(fun (v, prob_space) ->
       let eta_v_nonnull =
-        mk_nonnull ctx (probability_of_outcome ctx eta v)
-        |> z3_simplify_bexpr_expr ctx
+        mk_nonnull (probability_of_outcome eta v) |> smt_simplify_bexpr_expr
       in
-      Z3.Boolean.mk_implies ctx eta_v_nonnull
+      Smtml.Expr.Bool.implies eta_v_nonnull
         (prob_space.has_model_constraint accessors))
-  |> Z3.Boolean.mk_and ctx
+  |> mk_and_all
 
-let probspace_of_precise_assertion (ctx : Z3.context)
-    (vars : variables_environment) : precise_assertion -> prob_space =
+let probspace_of_precise_assertion (vars : variables_environment) :
+    precise_assertion -> prob_space =
   let rec iterate_conds ({ conds; ps = pls } : precise_assertion) : prob_space =
     match conds with
-    | [] -> probspace_of_star ctx vars pls
+    | [] -> probspace_of_star vars pls
     | (eta, v_name) :: conds' ->
         let support_of_eta =
           support_of_finite_distribution eta |> Or_error.ok_exn
@@ -120,8 +122,8 @@ let probspace_of_precise_assertion (ctx : Z3.context)
               match_atom_pair (fun v at ->
                   (List.Assoc.find_exn all_pspaces v ~equal:equal_value)
                     .mk_state_in_atom accessors at));
-          mu = mu_cond ctx eta all_pspaces;
-          has_model_constraint = has_model_constraint_cond ctx eta all_pspaces;
+          mu = mu_cond eta all_pspaces;
+          has_model_constraint = has_model_constraint_cond eta all_pspaces;
         }
   in
   iterate_conds

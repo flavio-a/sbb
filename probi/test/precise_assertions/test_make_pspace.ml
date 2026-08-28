@@ -4,20 +4,22 @@ open Smtencoding.Encode_program_states
 open Precise_assertions.Atoms
 open Precise_assertions.Prob_space_t
 open Test_utils
-open Z3.Solver
 open Base
 
 let print_pspace (pspace : prob_space) : unit =
-  let solver = Z3.Solver.mk_solver ctx None in
-  let accessors, _ = make_vars_accessors ~prefix:"_u_st_" ctx vars in
-  match Z3.Solver.check solver [ pspace.has_model_constraint accessors ] with
-  | UNKNOWN -> Stdio.print_endline "SMT solver failure"
-  | UNSATISFIABLE -> Stdio.print_endline "invalid resource"
-  | SATISFIABLE ->
+  let solver = Smtencoding.Smt_utils.Z3Batch.create () in
+  let accessors, _ = make_vars_accessors ~prefix:"_u_st_" vars in
+  match
+    Smtencoding.Smt_utils.Z3Batch.check solver
+      [ pspace.has_model_constraint accessors ]
+  with
+  | `Unknown -> Stdio.print_endline "SMT solver failure"
+  | `Unsat -> Stdio.print_endline "invalid resource"
+  | `Sat ->
       all_atoms_of pspace.atoms
       |> List.iter ~f:(fun at ->
           Printf.sprintf "mu%s = %s" (show_atom at)
-            (Z3.Expr.to_string (pspace.mu at))
+            (Smtml.Expr.to_string (pspace.mu at))
           |> Stdio.print_endline)
 
 (* Probability space for a simple Dist assertion: k<1> ~ flip *)
@@ -25,44 +27,42 @@ let%expect_test _ =
   kflip |> make_pspace |> print_pspace;
   [%expect
     {|
-    mu(AtList [(AtBase 0)]) = (/ 1.0 2.0)
-    mu(AtList [(AtBase 1)]) = (/ 1.0 2.0)
-  |}]
+    mu(AtList [(AtBase 0)]) = 0.5
+    mu(AtList [(AtBase 1)]) = 0.5
+    |}]
 
 (* m<1> ~ Ber(p) *)
 let%expect_test _ =
   mber |> make_pspace |> print_pspace;
   [%expect
     {|
-    mu(AtList [(AtBase 0)]) = (+ 1.0 (* (- 1.0) p))
+    mu(AtList [(AtBase 0)]) = (real.sub 1. p)
     mu(AtList [(AtBase 1)]) = p
-  |}]
+    |}]
 
 (* Probability space for a simple Dist assertion: m<1> ~ Ber(0.7) *)
 let%expect_test _ =
   mber7 |> make_pspace |> print_pspace;
   [%expect
     {|
-    mu(AtList [(AtBase 0)]) = (/ 3.0 10.0)
-    mu(AtList [(AtBase 1)]) = (/ 7.0 10.0)
-  |}]
+    mu(AtList [(AtBase 0)]) = 0.3
+    mu(AtList [(AtBase 1)]) = 0.7
+    |}]
 
 (* Probability space for Pure assertion: |(c = k ^ m)<1>| *)
 let%expect_test _ =
   csure |> make_pspace |> print_pspace;
-  [%expect {|
-    mu(AtList [(AtBase 0)]) = 1.0
-  |}]
+  [%expect {| mu(AtList [(AtBase 0)]) = 1. |}]
 
 (* More involved example: (k<1> ~ flip) * (m<1> ~ Ber(0.7)) * |(c = k ^ m)<1>| *)
 let%expect_test _ =
   Star [ kflip; mber7; csure ] |> make_pspace |> print_pspace;
   [%expect
     {|
-    mu(AtList [(AtBase 0); (AtBase 0); (AtBase 0)]) = (/ 3.0 20.0)
-    mu(AtList [(AtBase 0); (AtBase 1); (AtBase 0)]) = (/ 7.0 20.0)
-    mu(AtList [(AtBase 1); (AtBase 0); (AtBase 0)]) = (/ 3.0 20.0)
-    mu(AtList [(AtBase 1); (AtBase 1); (AtBase 0)]) = (/ 7.0 20.0)
+    mu(AtList [(AtBase 0); (AtBase 0); (AtBase 0)]) = 0.15
+    mu(AtList [(AtBase 0); (AtBase 1); (AtBase 0)]) = 0.35
+    mu(AtList [(AtBase 1); (AtBase 0); (AtBase 0)]) = 0.15
+    mu(AtList [(AtBase 1); (AtBase 1); (AtBase 0)]) = 0.35
     |}]
 
 (* Same but symbolic: (k<1> ~ flip) * (m<1> ~ Ber(p)) * |(c = k ^ m)<1>| *)
@@ -70,10 +70,10 @@ let%expect_test _ =
   Star [ kflip; mber; csure ] |> make_pspace |> print_pspace;
   [%expect
     {|
-    mu(AtList [(AtBase 0); (AtBase 0); (AtBase 0)]) = (+ (/ 1.0 2.0) (* (- (/ 1.0 2.0)) p))
-    mu(AtList [(AtBase 0); (AtBase 1); (AtBase 0)]) = (* (/ 1.0 2.0) p)
-    mu(AtList [(AtBase 1); (AtBase 0); (AtBase 0)]) = (+ (/ 1.0 2.0) (* (- (/ 1.0 2.0)) p))
-    mu(AtList [(AtBase 1); (AtBase 1); (AtBase 0)]) = (* (/ 1.0 2.0) p)
+    mu(AtList [(AtBase 0); (AtBase 0); (AtBase 0)]) = (real.mul (real.mul 0.5 (real.sub 1. p)) 1.)
+    mu(AtList [(AtBase 0); (AtBase 1); (AtBase 0)]) = (real.mul (real.mul 0.5 p) 1.)
+    mu(AtList [(AtBase 1); (AtBase 0); (AtBase 0)]) = (real.mul (real.mul 0.5 (real.sub 1. p)) 1.)
+    mu(AtList [(AtBase 1); (AtBase 1); (AtBase 0)]) = (real.mul (real.mul 0.5 p) 1.)
     |}]
 
 (* (k<1> ~ flip) * (m<1> ~ flip) * |(k = m)<1>| *)
@@ -87,10 +87,10 @@ let%expect_test _ =
   |> make_pspace |> print_pspace;
   [%expect
     {|
-    mu(AtPair ((BooleanV false), (AtList [(AtBase 0); (AtBase 0); (AtBase 0)]))) = (+ (/ 1.0 2.0) (* (- (/ 1.0 2.0)) p))
-    mu(AtPair ((BooleanV false), (AtList [(AtBase 1); (AtBase 0); (AtBase 0)]))) = (+ (/ 1.0 2.0) (* (- (/ 1.0 2.0)) p))
-    mu(AtPair ((BooleanV true), (AtList [(AtBase 0); (AtBase 0); (AtBase 0)]))) = (* (/ 1.0 2.0) p)
-    mu(AtPair ((BooleanV true), (AtList [(AtBase 1); (AtBase 0); (AtBase 0)]))) = (* (/ 1.0 2.0) p)
+    mu(AtPair ((BooleanV false), (AtList [(AtBase 0); (AtBase 0); (AtBase 0)]))) = (real.mul 0.5 (real.sub 1. p))
+    mu(AtPair ((BooleanV false), (AtList [(AtBase 1); (AtBase 0); (AtBase 0)]))) = (real.mul 0.5 (real.sub 1. p))
+    mu(AtPair ((BooleanV true), (AtList [(AtBase 0); (AtBase 0); (AtBase 0)]))) = (real.mul 0.5 p)
+    mu(AtPair ((BooleanV true), (AtList [(AtBase 1); (AtBase 0); (AtBase 0)]))) = (real.mul 0.5 p)
     |}]
 
 (* C U(3) -> v . [0 <= v && v < 3] * |(x + y = v)<1>| * x<1> ~ U(2) *)
@@ -110,12 +110,12 @@ let%expect_test _ =
   |> make_pspace |> print_pspace;
   [%expect
     {|
-    mu(AtPair ((IntegerV 0), (AtList [(AtBase 0); (AtBase 0); (AtBase 0)]))) = (/ 1.0 6.0)
-    mu(AtPair ((IntegerV 0), (AtList [(AtBase 0); (AtBase 0); (AtBase 1)]))) = (/ 1.0 6.0)
-    mu(AtPair ((IntegerV 1), (AtList [(AtBase 0); (AtBase 0); (AtBase 0)]))) = (/ 1.0 6.0)
-    mu(AtPair ((IntegerV 1), (AtList [(AtBase 0); (AtBase 0); (AtBase 1)]))) = (/ 1.0 6.0)
-    mu(AtPair ((IntegerV 2), (AtList [(AtBase 0); (AtBase 0); (AtBase 0)]))) = (/ 1.0 6.0)
-    mu(AtPair ((IntegerV 2), (AtList [(AtBase 0); (AtBase 0); (AtBase 1)]))) = (/ 1.0 6.0)
+    mu(AtPair ((IntegerV 0), (AtList [(AtBase 0); (AtBase 0); (AtBase 0)]))) = 0.166666666667
+    mu(AtPair ((IntegerV 0), (AtList [(AtBase 0); (AtBase 0); (AtBase 1)]))) = 0.166666666667
+    mu(AtPair ((IntegerV 1), (AtList [(AtBase 0); (AtBase 0); (AtBase 0)]))) = 0.166666666667
+    mu(AtPair ((IntegerV 1), (AtList [(AtBase 0); (AtBase 0); (AtBase 1)]))) = 0.166666666667
+    mu(AtPair ((IntegerV 2), (AtList [(AtBase 0); (AtBase 0); (AtBase 0)]))) = 0.166666666667
+    mu(AtPair ((IntegerV 2), (AtList [(AtBase 0); (AtBase 0); (AtBase 1)]))) = 0.166666666667
     |}]
 
 (* Somewhat unexpected example: m<1> ~ Ber(p) * m<1> ~ Ber(p) is, in fact,
@@ -124,10 +124,10 @@ let%expect_test _ =
   Star [ mber; mber ] |> make_pspace |> print_pspace;
   [%expect
     {|
-    mu(AtList [(AtBase 0); (AtBase 0)]) = (* (+ 1.0 (* (- 1.0) p)) (+ 1.0 (* (- 1.0) p)))
-    mu(AtList [(AtBase 0); (AtBase 1)]) = (* p (+ 1.0 (* (- 1.0) p)))
-    mu(AtList [(AtBase 1); (AtBase 0)]) = (* p (+ 1.0 (* (- 1.0) p)))
-    mu(AtList [(AtBase 1); (AtBase 1)]) = (* p p)
+    mu(AtList [(AtBase 0); (AtBase 0)]) = (real.mul (real.sub 1. p) (real.sub 1. p))
+    mu(AtList [(AtBase 0); (AtBase 1)]) = (real.mul (real.sub 1. p) p)
+    mu(AtList [(AtBase 1); (AtBase 0)]) = (real.mul p (real.sub 1. p))
+    mu(AtList [(AtBase 1); (AtBase 1)]) = (real.mul p p)
     |}]
 
 (* C U(2) -> v . |(x, x) = (v, v * 2)| * |x = v|. This is unsat *)
@@ -162,9 +162,7 @@ let%expect_test _ =
         ] )
   |> make_pspace |> print_pspace;
   [%expect
-    {|
-    mu(AtPair ((IntegerV 0), (AtList [(AtBase 0); (AtBase 0)]))) = 1.0
-    |}]
+    {| mu(AtPair ((IntegerV 0), (AtList [(AtBase 0); (AtBase 0)]))) = 1. |}]
 
 (* |x = y - y| * x ~ U(5) . This is unsat *)
 let%expect_test _ =

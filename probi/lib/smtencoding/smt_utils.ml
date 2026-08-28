@@ -67,6 +67,13 @@ let mk_and_all (es : Expr.t list) : Expr.t =
   | [] -> Expr.Bool.true_
   | e :: rest -> List.fold rest ~init:e ~f:Expr.Bool.and_
 
+(** Disjunction of a (possibly empty) list of boolean expressions. Same
+    rationale as [mk_and_all]. *)
+let mk_or_all (es : Expr.t list) : Expr.t =
+  match es with
+  | [] -> Expr.Bool.false_
+  | e :: rest -> List.fold rest ~init:e ~f:Expr.Bool.or_
+
 module Z3Batch = Solver.Batch (Z3_mappings)
 (** The solver backend used throughout the codebase. Centralized here so every
     library that needs to check satisfiability (currently just

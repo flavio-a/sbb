@@ -21,7 +21,7 @@ let print_frame_inferred_vars (vars : variables_environment) (p : assertion)
   in
   let p_prec = make_precise_vars vars p' in
   let q_prec = make_precise_vars vars q in
-  let _, p_frames = compute_frame ctx vars p_prec q_prec in
+  let _, p_frames = compute_frame vars p_prec q_prec in
   Stdlib.print_endline "Frames:";
   List.iter p_frames ~f:(fun ppl ->
       show_precise_assertion_leaf ppl |> Stdlib.print_endline)

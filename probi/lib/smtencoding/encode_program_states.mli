@@ -21,6 +21,21 @@ val leaves : encoded_value -> Smtml.Expr.t list
 (** Flattens an encoded value into the list of its underlying scalar SMT terms,
     in First-then-Second order. *)
 
+val expect_scalar : encoded_value -> Smtml.Expr.t
+(** Extracts the underlying SMT term of an encoded value known to be scalar.
+    Raises on [Pair]: for use where a caller knows (from the IR-level type, e.g.
+    a value known to be [TBoolean]/[TInteger]/[TReal], not [TPair]) that the
+    encoded value can only ever be a [Scalar]. *)
+
+val smt_ty_of_basic : basic_var_type -> Smtml.Ty.t
+(** The scalar SMT sort for a basic type. Raises on [TPair], which has no single
+    SMT sort. Deliberately not derived from [Smtml.Expr.ty] on an already-built
+    term: for a [Relop] node, [Expr.ty] returns the *operand* type (eg.
+    [Ty_real] for comparing two reals), not [Ty_bool] -- so it can't be used to
+    recover "is this boolean-valued" for an expression that is itself the result
+    of a comparison. The IR's own static type is the reliable source of truth.
+*)
+
 val equal_encoded : encoded_value -> encoded_value -> Smtml.Expr.t
 (** Componentwise equality of two encoded values of the same shape. Raises if
     the two values have different shapes. *)

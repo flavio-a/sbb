@@ -29,33 +29,30 @@ open Base
 
  *)
 
-(** Encode independence of probability spaces in a Z3 expression. *)
-let are_indep_constraint (ctx : Z3.context) accessors
-    (e_st_vars : Z3.Expr.expr list) (prob_spaces : prob_space list) :
-    Z3.Expr.expr =
+(** Encode independence of probability spaces in an SMT expression. *)
+let are_indep_constraint accessors (e_st_vars : Smtml.Expr.t list)
+    (prob_spaces : prob_space list) : Smtml.Expr.t =
   (* Special case: we only check independency if there's at least two leaves *)
-  if List.length prob_spaces < 2 then Z3.Boolean.mk_true ctx
+  if List.length prob_spaces < 2 then Smtml.Expr.Bool.true_
   else
     let atom_set =
       ASList (List.map ~f:(fun { atoms; _ } -> atoms) prob_spaces)
     in
-    let make_single_atom_constraint : atom -> Z3.Expr.expr =
+    let make_single_atom_constraint : atom -> Smtml.Expr.t =
       match_atom_list (List.length prob_spaces) (fun ats ->
           ats
           |> List.mapi ~f:(fun i at_i ->
               let { mk_state_in_atom = mk_state_in_atom_i; mu = mu_i; _ } =
                 List.nth_exn prob_spaces i
               in
-              let mu_at_i_eq_0 = mk_null ctx (mu_i at_i) in
+              let mu_at_i_eq_0 = mk_null (mu_i at_i) in
               let sigma_in_at_i = mk_state_in_atom_i accessors at_i in
               (mu_at_i_eq_0, sigma_in_at_i))
           |> List.unzip
           |> fun (mu_0s, in_at_is) ->
-          let exists_notin =
-            mk_exists_expr ctx e_st_vars (Z3.Boolean.mk_and ctx in_at_is)
-          in
-          Z3.Boolean.mk_or ctx (exists_notin :: mu_0s))
+          let exists_notin = mk_exists_expr e_st_vars (mk_and_all in_at_is) in
+          mk_or_all (exists_notin :: mu_0s))
     in
     atom_set |> all_atoms_of
     |> List.map ~f:make_single_atom_constraint
-    |> Z3.Boolean.mk_and ctx
+    |> mk_and_all
