@@ -65,11 +65,11 @@ let%expect_test "poly-hash-unif: (a0 + a1*x + a2*x*x) % 19, solving for a0" =
   print_invertible e [ a1; a2; x ] a0;
   [%expect {| false |}]
 
-(* poly-hash-indep: same equation as above, but solving for x itself (~
-   unifu) instead of a0. Not actually exercised by the solver today (this
-   input is still open, see TODO.md) but a useful negative case: the a2*x*x
-   term is quadratic in x, outside the affine-candidate search used for
-   Integer-typed targets, and genuinely not a bijection in general. *)
+(* poly-hash-indep: same equation as above, but solving for x itself (~ unifu)
+   instead of a0. Not actually exercised by the solver today (this input is
+   still open, see TODO.md) but a useful negative case: the a2*x*x term is
+   quadratic in x, outside the affine-candidate search used for Integer-typed
+   targets, and genuinely not a bijection in general. *)
 let%expect_test "poly-hash-indep: (a0 + a1*x + a2*x*x) % 19, solving for x" =
   let a0 = var "a0" (TIntegerBounded 19) in
   let a1 = var "a1" (TIntegerBounded 19) in
@@ -87,20 +87,19 @@ let%expect_test "poly-hash-indep: (a0 + a1*x + a2*x*x) % 19, solving for x" =
   print_invertible e [ a0; a1; a2 ] x;
   [%expect {| false |}]
 
-(* ot-unif: |(f1c = ((c ? m1 : m0) + r1d) % 4){1}|, solving for r1d (~
-   unifn), with c, m0, m1 fixed, to transfer r1d's uniformity onto f1c.
-   Affine in r1d; the (c ? m1 : m0) term is exactly what the
-   boolean-conditioned coefficients in the affine search are meant to
-   absorb (coefficients on m0/m1 can depend on the boolean parameter c: pick
-   b=0, a_r1d=1, a_m1=-1, a_m0=0 when c, and a_m0=-1, a_m1=0 when not c), so
-   this is genuinely invertible. With the CLI's default 1s
-   [invert_functions_timeout] Z3 currently returns UNKNOWN on this quantified
-   formula (mapped to [false]) rather than finding that model in time; at 30s
-   it reliably returns SAT. We use a longer timeout here to pin the correct,
-   stable verdict rather than a timing artifact that would make this test
-   flaky across machines/backends. This does mean the *default* 1s budget can
-   currently produce a false negative for this exact shape during real proof
-   search. *)
+(* ot-unif: |(f1c = ((c ? m1 : m0) + r1d) % 4){1}|, solving for r1d (~ unifn),
+   with c, m0, m1 fixed, to transfer r1d's uniformity onto f1c. Affine in r1d;
+   the (c ? m1 : m0) term is exactly what the boolean-conditioned coefficients
+   in the affine search are meant to absorb (coefficients on m0/m1 can depend
+   on the boolean parameter c: pick b=0, a_r1d=1, a_m1=-1, a_m0=0 when c, and
+   a_m0=-1, a_m1=0 when not c), so this is genuinely invertible. With the CLI's
+   default 1s [invert_functions_timeout] Z3 currently returns UNKNOWN on this
+   quantified formula (mapped to [false]) rather than finding that model in
+   time; at 30s it reliably returns SAT. We use a longer timeout here to pin
+   the correct, stable verdict rather than a timing artifact that would make
+   this test flaky across machines/backends. This does mean the *default* 1s
+   budget can currently produce a false negative for this exact shape during
+   real proof search. *)
 let%expect_test "ot-unif: ((c ? m1 : m0) + r1d) % 4, solving for r1d" =
   let c = var "c" TBoolean in
   let m0 = var "m0" TInteger in

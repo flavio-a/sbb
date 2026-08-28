@@ -77,7 +77,8 @@ let mk_euclid_mod (e : Smtml.Expr.t) (n : int) : Smtml.Expr.t =
 (** Declares a function f that is equal to a linear function for each assignment
     of boolean parameters. Coefficients are created once from [params] and
     captured in the returned closure, so repeated calls to the closure share the
-    same coefficients. *)
+    same coefficients. The optional parameter [p] is a modulus that can be
+    applied to the linear function. *)
 let define_f_linear ?(p : int option = None)
     (params : annotated_identifier list) (x : annotated_identifier) :
     Smtml.Expr.t list -> Smtml.Expr.t =
@@ -119,9 +120,11 @@ let declare_f_inv (params : annotated_identifier list)
     (x : annotated_identifier) : Smtml.Expr.t list -> Smtml.Expr.t =
   match x.tau.var_type |> get_basic_type |> Option.value_exn with
   | TReal ->
-      (* The SMT solver is smart enough to figure out a boolean inverse *)
+      (* This will probably just always fail *)
       Smtml.Expr.app (fresh_symbol Smtml.Ty.Ty_real "f-inv")
-  | TBoolean -> Smtml.Expr.app (fresh_symbol Smtml.Ty.Ty_bool "f-inv")
+  | TBoolean ->
+      (* The SMT solver is smart enough to figure out a boolean inverse *)
+      Smtml.Expr.app (fresh_symbol Smtml.Ty.Ty_bool "f-inv")
   | TPair _ ->
       (* Never actually reachable: [mk_constraint_of_type] always fails first
          on any Pair-typed variable in [x :: params], the same as before this
@@ -156,7 +159,7 @@ let mk_f_inv_constr (e : typed_expr) (params : annotated_identifier list)
     Smtml.Expr.Bool.implies
       (mk_and_all (List.map all_vars_constrs ~f:snd))
       (Smtml.Expr.Bool.and_ f_f_inv f_inv_f)
-    |> z3_simplify_finv_expr
+    |> smt_simplify_finv_expr
   in
   (f_inv, mk_forall_expr (List.map all_vars_constrs ~f:fst) impl)
 

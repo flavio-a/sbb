@@ -35,9 +35,9 @@ let rec probability_of_outcome (mu : distribution) (v : value) : Smtml.Expr.t =
       prob_of_bernoulli p b
   | Uniform n, IntegerV v ->
       if 0 <= v && v < n then
-        Smtml.Expr.binop Smtml.Ty.Ty_real Smtml.Ty.Binop.Div z3_1f
+        Smtml.Expr.binop Smtml.Ty.Ty_real Smtml.Ty.Binop.Div smt_1f
           (mk_real_of_float (Float.of_int n))
-      else z3_0f
+      else smt_0f
   | IndepProd (mu1, mu2), PairV (v1, v2) ->
       Smtml.Expr.binop Smtml.Ty.Ty_real Smtml.Ty.Binop.Mul
         (probability_of_outcome mu1 v1)
@@ -97,7 +97,7 @@ and probability_of_outcome_marginal (mu : distribution) (idx_list : int list)
     |> List.map ~f:(probability_of_outcome mu)
   in
   match probs with
-  | [] -> z3_0f
+  | [] -> smt_0f
   | p :: rest ->
       List.fold rest ~init:p ~f:(fun acc p ->
           Smtml.Expr.binop Smtml.Ty.Ty_real Smtml.Ty.Binop.Add acc p)
@@ -106,12 +106,9 @@ and probability_of_outcome_marginal (mu : distribution) (idx_list : int list)
 let encode_distributions_eq (mu1 : distribution) (mu2 : distribution) :
     Smtml.Expr.t =
   (* For every value in the support of mu1, add a constraint *)
-  match
-    all_support (support_of_finite_distribution mu1 |> Or_error.ok_exn)
-    |> List.map ~f:(fun v ->
-        let p1 = probability_of_outcome mu1 v in
-        let p2 = probability_of_outcome mu2 v in
-        Smtml.Expr.Bool.equal p1 p2)
-  with
-  | [] -> Smtml.Expr.Bool.true_
-  | e :: rest -> List.fold rest ~init:e ~f:Smtml.Expr.Bool.and_
+  all_support (support_of_finite_distribution mu1 |> Or_error.ok_exn)
+  |> List.map ~f:(fun v ->
+      let p1 = probability_of_outcome mu1 v in
+      let p2 = probability_of_outcome mu2 v in
+      Smtml.Expr.Bool.equal p1 p2)
+  |> mk_and_all

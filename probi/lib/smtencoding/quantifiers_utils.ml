@@ -72,4 +72,4 @@ let wrap_in_exists_state ~(prefix : string) (vars : variables_environment)
         else None)
     |> List.concat
   in
-  mk_exists_expr prog_vars (z3_simplify_bexpr_expr expr)
+  mk_exists_expr prog_vars (smt_simplify_bexpr_expr expr)

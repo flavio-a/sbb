@@ -28,7 +28,7 @@ let encode_typed_expr (resolve_id : annotated_identifier -> encoded_value) =
         | Not, Scalar e -> Scalar (Smtml.Expr.Bool.not e)
         | (First | Second), Scalar _ | Not, Pair _ ->
             raise (Invalid_argument "Invalid type of operands"))
-    | Binop (op, a1, a2) when equal_expr_bin_op op Comma ->
+    | Binop (Comma, a1, a2) ->
         (* Comma is treated separately because it can work on operands of
            different (possibly pair) types: it's just tree construction, no
            SMT-level encoding needed. *)
@@ -83,7 +83,7 @@ let encode_typed_expr (resolve_id : annotated_identifier -> encoded_value) =
     | TernaryOp (ag, a1, a2) -> (
         match go ag with
         | Scalar guard -> ite_encoded guard (go a1) (go a2)
-        | Pair _ -> raise (Invalid_argument "Invalid type of operands"))
+        | Pair _ -> raise (Invalid_argument "Should not happen if typechecks"))
     | DistributionEq (mu1, mu2) -> Scalar (encode_distributions_eq mu1 mu2)
     | ProbOf (mu, v) -> Scalar (probability_of_outcome mu v)
   in

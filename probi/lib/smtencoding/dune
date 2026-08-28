@@ -1,5 +1,5 @@
 (library
  (name smtencoding)
- (libraries base smtml zarith local_config ir)
+ (libraries base smtml local_config ir)
  (preprocess
   (pps ppx_let)))
