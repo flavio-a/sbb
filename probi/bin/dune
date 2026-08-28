@@ -1,14 +1,22 @@
 (executable
  (public_name main)
  (name main)
- (libraries base mtime z3 cmdliner local_config my_parser solver))
+ (libraries
+  base
+  mtime
+  smtml
+  smtencoding
+  cmdliner
+  local_config
+  my_parser
+  solver))
 
 (executable
  (public_name solve_precise)
  (name solve_precise)
- (libraries base z3 my_parser solver precise_assertions))
+ (libraries base smtml smtencoding my_parser solver precise_assertions))
 
 (executable
  (public_name test)
  (name test)
- (libraries base z3 my_parser solver precise_assertions))
+ (libraries base smtml smtencoding my_parser solver precise_assertions))

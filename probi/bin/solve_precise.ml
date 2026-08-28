@@ -25,20 +25,22 @@ let () =
       |> Error.tag ~tag:"Q is not precise"
       |> Error.to_string_hum |> Stdlib.print_endline
   | Ok p_precise, Ok q_precise ->
-      let ctx = Z3.mk_context [] in
       let p_pspace =
-        Precise_assertions.Prob_space.probspace_of_precise_assertion ctx
+        Precise_assertions.Prob_space.probspace_of_precise_assertion
           parsed_file.variables_types p_precise
       in
       let q_pspace =
-        Precise_assertions.Prob_space.probspace_of_precise_assertion ctx
+        Precise_assertions.Prob_space.probspace_of_precise_assertion
           parsed_file.variables_types q_precise
       in
-      let solver = Z3.Solver.mk_simple_solver ctx in
+      let solver = Smtencoding.Smt_utils.Z3Batch.create () in
       let result =
-        Precise_assertions.Pspace_ordering.le ctx solver
-          parsed_file.variables_types q_pspace p_pspace
+        Precise_assertions.Pspace_ordering.le solver parsed_file.variables_types
+          q_pspace p_pspace
       in
       Stdlib.print_endline "######## After solving...";
-      Stdlib.print_endline (Z3.Solver.to_string solver);
-      result |> Z3.Solver.string_of_status |> Stdlib.print_endline
+      (match result with
+        | `Sat -> "satisfiable"
+        | `Unsat -> "unsatisfiable"
+        | `Unknown -> "unknown")
+      |> Stdlib.print_endline
