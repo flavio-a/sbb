@@ -64,16 +64,19 @@ let encode_typed_expr (resolve_id : annotated_identifier -> encoded_value) =
             | Xor, Smtml.Ty.Ty_bool ->
                 Scalar (Smtml.Expr.binop ty Smtml.Ty.Binop.Xor e1 e2)
             | Mod, Smtml.Ty.Ty_int ->
-                (* smtml's [Ty.Binop.Rem] compiles (against the Z3 backend)
-                   to [Z3.Arithmetic.Integer.mk_rem] (truncating remainder,
-                   sign follows dividend) -- there is no [Binop] reaching
-                   Z3's Euclidean [mk_mod], which is what the old code here
-                   used. This is not a regression: [Ir.Expr]'s own concrete
-                   interpreter for [Mod] already uses [Base.Int.rem]
-                   (truncating), so [Rem] here actually *fixes* a latent
-                   mismatch between the old symbolic encoding and the IR's
-                   reference semantics rather than introducing one. *)
-                Scalar (Smtml.Expr.binop ty Smtml.Ty.Binop.Rem e1 e2)
+                (* Euclidean remainder, matching [Ir.Expr]'s own reference
+                   semantics for [%] ([Base.Int.( % )]) -- smtml has no
+                   [Binop] reaching Z3's Euclidean [mk_mod] directly, so this
+                   is synthesized from the truncating [Rem] primitive (see
+                   [Smt_utils.mk_euclid_mod]). Consistency with the reference
+                   semantics matters beyond just this expression's own value:
+                   [Invert_functions] re-encodes arbitrary source expressions
+                   through this same function to build its candidate inverse
+                   [f], and its wraparound correction is inherently Euclidean
+                   ([TIntegerBounded n]'s domain is [\[0, n)]) -- a truncating
+                   [Mod] here would silently break that round-trip whenever an
+                   unbounded parameter inside the modulus goes negative. *)
+                Scalar (mk_euclid_mod e1 e2)
             | LessOrEqual, (Smtml.Ty.Ty_int | Smtml.Ty.Ty_real) ->
                 Scalar (Smtml.Expr.relop ty Smtml.Ty.Relop.Le e1 e2)
             | LessThan, (Smtml.Ty.Ty_int | Smtml.Ty.Ty_real) ->

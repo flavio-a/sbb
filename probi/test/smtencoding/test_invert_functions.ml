@@ -18,6 +18,38 @@ let%expect_test "otp-unary: k ^ m, solving for k" =
   print_invertible e [ m ] k;
   [%expect {| true |}]
 
+(* otp-unary-scale-up: |(c = (k + m) % 32){1}|, matching k ~ U(32) against
+   c ~ U(32), with m as the fixed parameter. Addition mod n is self-inverse,
+   so this is mathematically invertible (affine inverse: a=1, a_m=-1, b=0 is
+   a valid witness, hand-verified). [k] is [TIntegerBounded 32] (matching
+   [match_unif_transform]'s own construction of the solved-for variable's
+   type from [Uniform n]'s support), not unbounded [TInteger]: the latter
+   would ask an unsatisfiable question regardless of backend, since
+   [(k + m) % 32] is not injective over unbounded [k] (e.g. [k = 0] and
+   [k = 32] collide for any fixed [m]), so no [f_inv] could ever invert it
+   for *every* integer [k]. [m] stays unbounded [TInteger], matching a real
+   parameter's declared var_type (its narrower distribution, eg.
+   [Distr(Int[32])], isn't visible to this check).
+
+   Despite being mathematically true, this pins a genuine smtml capability
+   regression vs. the pre-migration Z3 code (see the "ot-indep-inspired" entry
+   in TODO.md for the full writeup): smtml has no [Ty.Binop] reaching Z3's
+   native Euclidean [mk_mod], so both [f]'s re-encoding of the source
+   expression and [f_inv]'s wraparound correction synthesize it via
+   [ite(Rem e n < 0, Rem e n + n, Rem e n)] ([Smt_utils.mk_euclid_mod]) --
+   provably correct, but once the round-trip check composes two occurrences
+   of this synthesized form, Z3 can no longer decide it: confirmed
+   [`Unknown] (not [`Unsat], so not a false rejection of the math, just
+   incompleteness) even at a 120s timeout. *)
+let%expect_test "otp-unary-scale-up: (k + m) % 32, solving for k" =
+  let k = var "k" (TIntegerBounded 32) in
+  let m = var "m" TInteger in
+  let e =
+    binop Mod TInteger (binop Plus TInteger (id_e k) (id_e m)) (vali 32)
+  in
+  print_invertible e [ m ] k;
+  [%expect {| false |}]
+
 (* multiparty-sum-bluebell-inside: |(r23 = (x2 - r21 - r22) % 101){1}|. In the
    actual proof this is solved for r21 (~ unifp), with r22 fixed as a
    parameter, to transfer r21's uniformity onto r23. Self-inverse

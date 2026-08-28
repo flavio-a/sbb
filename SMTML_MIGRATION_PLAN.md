@@ -298,19 +298,103 @@ as their own checkpoint, and told *not* to touch files outside their assigned la
    never had any Z3/smtml dependency to begin with — confirmed via grep before starting — so it
    needed no changes at all).
    **Stopping here per Flavio's instruction: wait for a checkpoint audit before starting step 10.**
-10. **Port `bin/*`: `main.ml`, `solve_precise.ml`, `test.ml`.** Solver/params construction,
-    the `parallel.enable`/`threads.max`/timeout global-param question from the architecture
-    notes above. Swap `z3` → `smtml` in all three `probi/bin/dune` stanzas. Checkpoint:
-    **`dune build` (whole project) should go green here for the first time since step 3.**
-11. **Full regression pass.** `dune runtest` (all), then
-    `probi/test/test-all-inputs.sh &> probi/test/test-all-inputs-output.txt` and
-    `git diff probi/test/test-all-inputs-output.txt` against the pre-migration baseline —
-    note there are already-uncommitted, migration-unrelated changes to that file and to
-    `test-all-inputs.sh` in the working tree (new `multiparty-sum-bluebell-wrong` case, timing
-    noise). Keep the new `multiparty-sum-bluebell-wrong`, try reverting the change to the timing noise but keep it if it's needed to make the tests pass.
-    Investigate and fix any `Solved`/`Unsolvable`
-    verdict changes (timing-only diffs are expected and fine, per the simplify-tactics note
-    above). Not a subagent task — verdict regressions need the same judgment as step 3.
+10. **(DONE, commit pending) Port `bin/*`: `main.ml`, `solve_precise.ml`, `test.ml`.** Solver/params
+    construction; `Z3.set_global_param "parallel.enable"/"parallel.threads.max"` → smtml has no
+    global-param setter, so passed through the single `create` call instead, via
+    `Smtml.Params.(default () $ (Timeout, ...) $ (Parallel, true) $ (Num_threads, 4))` — same
+    effective scope as before, since `main.ml` only ever creates one solver anyway.
+    `solve_precise.ml`/`test.ml`'s debug dump of `Z3.Solver.to_string solver`/
+    `Z3.Solver.string_of_status` has no direct smtml equivalent (`Z3Batch.get_assertions` exists
+    but is `[@deprecated]`, and dev-profile treats that as a build error); replaced with a
+    plain match on smtml's `` `Sat``/`` `Unsat``/`` `Unknown`` printed as
+    "satisfiable"/"unsatisfiable"/"unknown", dropping the raw-assertion-dump line (cosmetic
+    debug-only output, not behavior). Swapped `z3` → `smtml` (+ `smtencoding`, for the direct
+    `Smtml.Params`/`Smtencoding.Smt_utils.Z3Batch` references) in all three `probi/bin/dune`
+    stanzas. Checkpoint reached: **whole-project `dune build` is green for the first time since
+    step 3.** Smoke-tested all three binaries against `test-inputs/otp-unary` — `main` prints
+    "Solved", `solve_precise`/`test` both print "unsatisfiable" (the entailment negation being
+    checked), matching pre-migration behavior. `grep -rn 'Z3\.' probi/` now only matches
+    explanatory comments and `probi/spike_smtml/` (scheduled for removal in step 12) — no real
+    code references `Z3.*` anywhere.
+11. **(DONE, commit pending) Full regression pass.** `dune runtest` (all) passes clean.
+    `probi/test/test-all-inputs.sh &> probi/test/test-all-inputs-output.txt` diffed against the
+    pre-migration baseline surfaced two genuine `Solved` → `Unsolvable` verdict regressions
+    (`ot-indep-inspired`, `ot-unif`), both traced to the same root cause and fixed/documented —
+    see the writeup below. The pre-existing, migration-unrelated `multiparty-sum-bluebell-wrong`
+    case is kept; the pre-existing `--invert-functions-timeout=2000` flag in
+    `test-all-inputs.sh` was tried reverted (bare default 1000ms) but made things worse, so was
+    put back at its original 2000ms (needed, not sufficient — see `ot-unif` below).
+
+    **Root cause (two real bugs, found by investigating the `ot-indep-inspired` regression):**
+    1. Step 5 made `Encode_expr`'s `Mod` case use smtml's truncating `Rem` (matching, at the
+       time, `Ir.Expr`'s own truncating-`%` reference interpreter), while `invert_functions.ml`'s
+       `f_inv` wraparound correction (`define_f_linear`'s `mk_euclid_mod`, needed because
+       `TIntegerBounded n`'s domain is `[0,n)` by definition) stayed Euclidean. Before the
+       migration both were Euclidean (Z3's native `mk_mod`), so `f_x`'s re-encoding of the
+       source expression and `f_inv`'s correction were self-consistent; post-step-5 they
+       diverged, breaking the invertibility round-trip identity whenever an unbounded parameter
+       *inside* the modulus goes negative (exactly `ot-indep-inspired`'s `f0 = (m0 + ...) % 32`
+       shape, where `m0`'s *declared* type is unbounded `Int` even though its actual
+       distribution never goes negative — the check is conservative over the declared type).
+       **Fixed at the root**, not by special-casing `invert_functions.ml`: made `Ir.Expr`'s own
+       `eval_binop`'s `Mod` case use `Base.Int.( % )` (Base's Euclidean mod, always in `[0,n)`
+       for positive `n` — confirmed via `int_intf.ml`'s own doc comment) instead of `Int.rem`,
+       and made `Encode_expr`'s `Mod` match it (`Smt_utils.mk_euclid_mod`, synthesized as
+       `ite(Rem e n < 0, Rem e n + n, Rem e n)` since smtml has no `Ty.Binop` reaching Z3's
+       native `mk_mod` — confirmed by reading `z3_mappings.ml`: the native `mod_` function
+       exists in the Z3 backend but is never dispatched from `Ty.Binop.t`). This makes `%`'s
+       semantics consistent everywhere, a strictly better fix than threading a special flag
+       through just for `invert_functions.ml`.
+    2. A second, independent `Expr.ty`-misreporting bug, same family as step 7/8's `Relop` find
+       but on `Bool.ite`: `Expr.Bool.ite c r1 r2` stores `Ty_bool` (the *condition*'s type) as
+       its node's `ty` field, not the branch/value type. `define_f_linear` used
+       `Smtml.Ty.equal (Smtml.Expr.ty e) Smtml.Ty.Ty_bool` to sort actual params into
+       boolean/integer buckets — silently wrong whenever a param's actual value is itself a
+       compound `ite`-based Int term, which is exactly what happens once `f_x`/`f_inv` compose
+       during the round-trip check (now that `Mod` synthesizes an `ite` from fix 1 above; masked
+       before that fix, since `f_x`'s truncating `Rem` was a plain `Binop`, correctly typed).
+       **Fixed** by partitioning on the parameters' static IR types (already known, positionally
+       parallel to the actual-params list) instead of re-deriving type from the built SMT term —
+       same "trust the IR's own type, not smtml's per-node `ty` cache" principle as the step 7/8
+       fix.
+
+    **Residual regression, accepted and documented (not further fixed here):** with both bugs
+    fixed, the invertibility formula is provably correct (hand-verified witness), but Z3 itself
+    can no longer decide it within a practical budget once the round-trip composes two
+    `mk_euclid_mod`-synthesized (`ite`+`Rem`) expressions — confirmed `` `Unknown`` (not
+    `` `Unsat``, so not a false rejection of the math) even at 120s, vs. instant `Sat` under the
+    old native `mk_mod`. This is a genuine smtml capability gap (native Euclidean mod exists per
+    backend but isn't exposed through the portable `Ty.Binop` surface), not something fixable by
+    more OCaml-side cleverness without either reaching into backend-specific internals (fragile,
+    breaks portability) or a smarter encoding of the round-trip check (not attempted). Discussed
+    with Flavio; decision was to accept and document rather than chase further:
+    - `ot-indep-inspired`: genuinely intractable for Z3 at this shape (confirmed hung the real
+      solver, not just the isolated unit test, for 280s+ before being killed). Flipped from
+      `[x]` to `[ ]` in `TODO.md` with the full writeup, and the isolated repro is pinned as its
+      own characterization test (`test_invert_functions.ml`'s "otp-unary-scale-up" case, now
+      `TIntegerBounded 32` for the solved-for variable — matching the real call site in
+      `match_unif_transform` — asserting `false`, since even 120s doesn't resolve it). That test
+      also incidentally fixed a second, unrelated problem: as originally written by Flavio it
+      used *unbounded* `TInteger` for the solved-for variable on *both* sides, which asks a
+      mathematically unsatisfiable question regardless of backend (`(k+m)%32` isn't injective
+      over unbounded `k`) — corrected to match the real call site's type.
+    - `ot-unif`: same root cause, but here it's merely *slow*, not intractable — confirmed
+      `Solved` again at a 30s timeout (~35s wall time), matching what
+      `test_invert_functions.ml`'s own "ot-unif" case already pinned pre-migration (that test's
+      comment already documented a similar 1s-default false-negative under the old Z3 code, so
+      this shape was already timing-marginal before smtml). Left `[x]` in `TODO.md` with a note:
+      the verdict is still correct given enough budget, so this is a timing regression, not a
+      proof regression — matches Flavio's own expectation stated before starting this step
+      ("I expect step 11 may have some regression in terms of execution times, but not actual
+      results"). Not baked into `test-all-inputs.sh`'s shared timeout: tried bumping it to 40s
+      to cover this, but that made *every* genuinely-unsolvable input (eg. `ot-indep`,
+      `multiparty-sum-psl`) also burn the full 40s before correctly concluding `Unsolvable`,
+      ballooning the suite's total runtime far more than one input's timing regression is worth.
+
+    Regenerated `test-all-inputs-output.txt` after the fixes; the only remaining diff against the
+    pre-migration baseline is exactly these two documented, understood verdict changes (plus
+    normal timing noise on every other line, and the pre-existing `multiparty-sum-bluebell-wrong`
+    addition) — confirmed via `diff` with `Time taken` lines stripped.
 12. **Cleanup.** Remove `probi/spike_smtml/` (no longer needed once the real port is done and
     reviewed).
     Confirm no `open Z3`/`Z3.` references remain (`grep -rn 'Z3\.' probi/`), drop the `z3`

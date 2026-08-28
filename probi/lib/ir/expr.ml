@@ -293,7 +293,17 @@ let eval_binop (op : expr_bin_op) (e1 : typed_expr) (e2 : typed_expr) : expr =
           eval_int_op ( - );
         ]
   | Times -> first_or_e [ eval_int_op ( * ); absorb_int_op 0; neutral_int_op 1 ]
-  | Mod -> first_or_e [ eval_int_op Int.rem ]
+  | Mod ->
+      (* Euclidean remainder (always in [0, n) for a positive modulus [n]), not
+         [Int.rem]'s truncating one: this is the single source of truth for
+         what [%] means in probi, and the SMT encoding ([Encode_expr]'s [Mod]
+         case) must stay consistent with it -- in particular for
+         [Invert_functions], whose [f_inv] wraparound correction is inherently
+         Euclidean ([TIntegerBounded n]'s domain is [\[0, n)]), so [f]'s own
+         re-encoding of the source expression needs to agree or the two won't
+         round-trip whenever an unbounded parameter inside the modulus can go
+         negative. *)
+      first_or_e [ eval_int_op Int.( % ) ]
   | And ->
       first_or_e
         [ eval_bool_op ( && ); neutral_bool_op true; absorb_bool_op false ]

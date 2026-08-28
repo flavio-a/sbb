@@ -52,27 +52,13 @@ let mk_constraint_of_type (y : annotated_identifier) :
   | TReal -> (expr_y, Smtml.Expr.Bool.true_)
   | TPair _ -> failwith "Pair types in invertible matches not supported"
 
-(** [(a mod_e n)], the Euclidean remainder (always in [\[0, n)] for positive
-    [n]), built from smtml's only integer remainder primitive ([Ty.Binop.Rem],
-    which -- against the Z3 backend -- is truncating: negative for a negative
-    dividend). smtml exposes no [Binop] reaching Z3's own Euclidean [mk_mod] at
-    all (see [Encode_expr]'s [Mod] case for the same gap, encountered there for
-    a different reason). Needed here, specifically, because [define_f_linear]'s
-    candidate inverse must land back in [\[0, n)] to match [TIntegerBounded n]'s
-    invariant -- unlike [Encode_expr]'s [Mod], which intentionally keeps [Rem]'s
-    truncating semantics to match [Ir.Expr]'s own reference interpreter.
-    Standard identity: truncating remainder is already in [(-n, n)], so adding
-    [n] exactly when negative lands it in [\[0, n)]. *)
+(** [(a mod_e n)] for a literal modulus [n]: thin wrapper around
+    [Smt_utils.mk_euclid_mod] (shared with [Encode_expr]'s [Mod] case, which
+    needs the same Euclidean semantics for a different reason -- see there).
+    Needed here specifically because [define_f_linear]'s candidate inverse must
+    land back in [\[0, n)] to match [TIntegerBounded n]'s invariant. *)
 let mk_euclid_mod (e : Smtml.Expr.t) (n : int) : Smtml.Expr.t =
-  let n_expr = Smtml.Expr.value (Smtml.Value.Int (Z.of_int n)) in
-  let r = Smtml.Expr.binop Smtml.Ty.Ty_int Smtml.Ty.Binop.Rem e n_expr in
-  let r_neg =
-    Smtml.Expr.relop Smtml.Ty.Ty_int Smtml.Ty.Relop.Lt r
-      (Smtml.Expr.value (Smtml.Value.Int Z.zero))
-  in
-  Smtml.Expr.Bool.ite r_neg
-    (Smtml.Expr.binop Smtml.Ty.Ty_int Smtml.Ty.Binop.Add r n_expr)
-    r
+  mk_euclid_mod e (Smtml.Expr.value (Smtml.Value.Int (Z.of_int n)))
 
 (** Declares a function f that is equal to a linear function for each assignment
     of boolean parameters. Coefficients are created once from [params] and
@@ -88,20 +74,33 @@ let define_f_linear ?(p : int option = None)
      call-site domain from the actual argument expressions rather than
      needing it declared up front, so the Boolean params don't need to be
      collected here at all. *)
-  let params_int =
-    List.filter (x :: params) ~f:(fun y ->
-        not
-          (get_basic_type y.tau.var_type
-          |> Option.value_exn
-          |> equal_basic_var_type TBoolean))
+  let is_bool_param (y : annotated_identifier) : bool =
+    get_basic_type y.tau.var_type
+    |> Option.value_exn
+    |> equal_basic_var_type TBoolean
   in
+  let all_params = x :: params in
+  let params_int = List.filter all_params ~f:(Fn.non is_bool_param) in
   let mk_coefficient prefix = fresh_symbol Smtml.Ty.Ty_int prefix in
   let b_decl = mk_coefficient "b" in
   let a_decls = List.map params_int ~f:(fun _ -> mk_coefficient "a") in
   fun (actual_params : Smtml.Expr.t list) ->
+    (* [actual_params] is always positionally parallel to [all_params] (both
+       callers -- [f_inv_x] here and [mk_f_inv_constr] -- build it as one
+       value per entry of [x :: params], in that order), so which slot is
+       Boolean-vs-Int is read off [all_params]'s own static types, not
+       [Smtml.Expr.ty] on the actual term: a param's actual value here can
+       itself be a compound Int-valued term built from [Bool.ite] (eg. when
+       [f_x]/[f_inv_x] are composed with each other during the round-trip
+       checks below), and [Expr.ty] on a [Bool.ite] node returns [Ty_bool]
+       unconditionally (its *condition*'s type, not the branch/value type it
+       actually evaluates to) -- the same misreporting-on-compound-nodes
+       pattern as [Relop] (see [Encode_program_states.smt_ty_of_basic]'s
+       docstring), just a different node kind tripping over it here. *)
     let actual_params_bool, actual_params_int =
-      List.partition_tf actual_params ~f:(fun e ->
-          Smtml.Ty.equal (Smtml.Expr.ty e) Smtml.Ty.Ty_bool)
+      List.zip_exn all_params actual_params
+      |> List.partition_tf ~f:(fun (y, _) -> is_bool_param y)
+      |> fun (bs, is) -> (List.map bs ~f:snd, List.map is ~f:snd)
     in
     let apply_to_bool sym = Smtml.Expr.app sym actual_params_bool in
     let b = apply_to_bool b_decl in

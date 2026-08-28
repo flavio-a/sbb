@@ -14,6 +14,20 @@ let mk_between_0_1 e : Expr.t =
 let mk_null e : Expr.t = Expr.Bool.equal smt_0f e
 let mk_nonnull e : Expr.t = Expr.Bool.distinct smt_0f e
 
+(** [mk_euclid_mod e n] is [e mod n], the Euclidean remainder (always in
+    [\[0, n)] for a positive [n]) -- matches [Ir.Expr]'s own reference semantics
+    for [%] ([Base.Int.( % )]), and is what probi's [Mod] operator always means.
+    Built from smtml's only integer remainder primitive ([Ty.Binop.Rem], which
+    -- against the Z3 backend -- is truncating, negative for a negative
+    dividend): standard identity, truncating remainder is already in [(-n, n)],
+    so adding [n] exactly when negative lands it in [\[0, n)]. *)
+let mk_euclid_mod (e : Expr.t) (n : Expr.t) : Expr.t =
+  let r = Expr.binop Ty.Ty_int Ty.Binop.Rem e n in
+  let r_neg =
+    Expr.relop Ty.Ty_int Ty.Relop.Lt r (Expr.value (Value.Int Z.zero))
+  in
+  Expr.Bool.ite r_neg (Expr.binop Ty.Ty_int Ty.Binop.Add r n) r
+
 (** Conjunction of a (possibly empty) list of boolean expressions.
     [Expr.Bool.and_] is only binary, so this folds; used anywhere a
     variable-length list of constraints needs to become one formula (quantifier

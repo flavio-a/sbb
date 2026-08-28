@@ -89,14 +89,54 @@
 - [x] [multiparty-sum-psl](test-inputs/multiparty-sum-psl)
 - [ ] [multiparty-sum-bluebell](test-inputs/multiparty-sum-bluebell): distributions push-forward with functions (the body of the conditioning it can prove)
 - [x] [ot-indep](test-inputs/ot-indep): invalid
-- [x] [ot-indep-inspired](test-inputs/ot-indep-inspired): match otp + instantiation through existentials
+- [ ] [ot-indep-inspired](test-inputs/ot-indep-inspired): match otp + instantiation through existentials.
+  Regressed by the smtml migration (was [x] under Z3): needs
+  `Invert_functions.is_invertible` to prove `(m0 + ...) % 32` invertible in a
+  bounded var with an *unbounded* Int parameter (`m0`) inside the modulus.
+  This requires Euclidean `%` throughout (`f`'s own re-encoding of the source
+  expression *and* `f_inv`'s wraparound correction), which is mathematically
+  correct (hand-verified: `a=1, a_m=-1, b=0` is a valid witness) but smtml has
+  no `Ty.Binop` reaching Z3's native `mk_mod` -- only the truncating `Rem` --
+  so `Encode_expr`/`Invert_functions` both synthesize Euclidean mod via
+  `ite(Rem e n < 0, Rem e n + n, Rem e n)` (`Smt_utils.mk_euclid_mod`). That
+  synthesized form is provably equivalent but empirically much harder for
+  Z3's nonlinear-arithmetic/quantifier-instantiation heuristics once two
+  occurrences compose (exactly what the round-trip check needs): confirmed
+  `` `Unknown`` (not `` `Unsat``, so not a false rejection of the math, just
+  incompleteness) even at a 120s timeout, well past what's practical as a
+  real solver budget. See
+  `probi/test/smtencoding/test_invert_functions.ml`'s
+  "otp-unary-scale-up: (k + m) % 32, solving for k" test, which pins this
+  exact shape and its `Unknown`/`false` verdict. Fixing this for real needs
+  either smtml exposing its already-implemented-per-backend `mod_` (see
+  `z3_mappings.ml`) through the public `Ty.Binop` API, or a smarter SMT
+  encoding of the round-trip check that avoids composing two synthesized
+  Euclidean mods -- neither attempted here.
 - [ ] [ot-indep-inspired2](test-inputs/ot-indep-inspired2): delayed change of variable
 - [ ] [ot-indep-fixed](test-inputs/ot-indep-fixed): this is actually the hardest input by far (I'm not even sure how to solve it on paper without going down to the model)
 - [ ] [otp-binary](test-inputs/otp-binary): invalid and idk if it can be fixed
 - [x] [otp-unary](test-inputs/otp-unary): basic
 - [x] [otp-unary-scale-out](test-inputs/otp-unary-scale-out): basic (performance: conditionals instantiation)
 - [x] [otp-unary-scale-up](test-inputs/otp-unary-scale-up): basic (performance: conditionals instantiation)
-- [x] [ot-unif](test-inputs/ot-unif): either frame inference or match_uniform_transform
+- [x] [ot-unif](test-inputs/ot-unif): either frame inference or match_uniform_transform.
+  At the smtml migration's default test-suite budget
+  (`--invert-functions-timeout=2000`, same as pre-migration), this now
+  regresses to `Unsolvable: SMTFailure` -- same root cause as
+  ot-indep-inspired above (composing two `Smt_utils.mk_euclid_mod`-synthesized
+  Euclidean mods is harder for Z3 to decide than the old native `mk_mod`
+  was), but here the query is *just* slow rather than genuinely intractable:
+  it reliably returns `Solved` again at a 30s timeout (confirmed directly,
+  ~35s wall time), matching
+  `probi/test/smtencoding/test_invert_functions.ml`'s "ot-unif" test, which
+  already pinned a 30s timeout for this exact shape before this migration
+  (its own comment already documented a similar 1s-default false-negative
+  under the old Z3 code). Left at `[x]` since the verdict itself is still
+  correct given enough budget -- purely a timing regression, not a proof
+  regression. Not baked into `test-all-inputs.sh`'s timeout: bumping that
+  script's shared timeout enough to cover this pushes every *genuinely*
+  unsolvable case (eg. ot-indep, multiparty-sum-psl) to also burn the full
+  budget before giving up, ballooning the whole suite's runtime far more than
+  it's worth for one input.
 - [ ] [pir-indep](test-inputs/pir-indep): matching existential otp through marginals
 - [x] [pir-unif](test-inputs/pir-unif): split ∧ and solve precise
 - [x] [von-neumann-extractor](test-inputs/von-neumann-extractor): matching existential
