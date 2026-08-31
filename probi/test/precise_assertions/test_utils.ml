@@ -19,10 +19,10 @@ let syntax_vars : variables_types =
 
 let flip : distribution = BernoulliF 0.5
 
-(** \e1 e2 -> |(e1 = e2){1}| *)
+(** \e1 e2 -> [|(e1 = e2){1}|] *)
 let sure_eq e1 e2 = Sure (Binop (Equal, e1, e2), 1)
 
-(** \x y z -> |(x = y ^ z){1}| *)
+(** \x y z -> [|(x = y ^ z){1}|] *)
 let sure_xor x y z = Sure (Binop (Equal, Id x, Binop (Xor, Id y, Id z)), 1)
 
 (** k<1> ~ flip *)
@@ -37,7 +37,7 @@ let mber7 : assertion = Dist ((Id "m", 1), BernoulliF 0.7)
 (** m<1> ~ flip *)
 let mflip : assertion = Dist ((Id "m", 1), flip)
 
-(** |(c = k ^ m){1}| *)
+(** [|(c = k ^ m){1}|] *)
 let csure : assertion = sure_xor "c" "k" "m"
 
 (** c<1> ~ flip *)
@@ -46,13 +46,13 @@ let cflip : assertion = Dist ((Id "c", 1), flip)
 (** c<1> ~ Ber(0.6) *)
 let cber6 : assertion = Dist ((Id "c", 1), BernoulliF 0.6)
 
-(** |(k = m){1}| *)
+(** [|(k = m){1}|] *)
 let kmequal : assertion = sure_eq (Id "k") (Id "m")
 
-(** |(m = mv){1}| *)
+(** [|(m = mv){1}|] *)
 let mvequal : assertion = sure_eq (Id "m") (Id "mv")
 
-(** \[(p = 0) \/ p = 1\] *)
+(** [[(p = 0) \/ p = 1]] *)
 let purep01 : assertion =
   Pure
     (Binop (Or, Binop (Equal, Id "p", ValR 0.0), Binop (Equal, Id "p", ValR 1.0)))
