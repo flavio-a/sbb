@@ -395,13 +395,38 @@ as their own checkpoint, and told *not* to touch files outside their assigned la
     pre-migration baseline is exactly these two documented, understood verdict changes (plus
     normal timing noise on every other line, and the pre-existing `multiparty-sum-bluebell-wrong`
     addition) — confirmed via `diff` with `Time taken` lines stripped.
-12. **Cleanup.** Remove `probi/spike_smtml/` (no longer needed once the real port is done and
-    reviewed).
-    Confirm no `open Z3`/`Z3.` references remain (`grep -rn 'Z3\.' probi/`), drop the `z3`
-    `depends` entry from `dune-project`/`probi.opam` if nothing needs it directly any more
-    (smtml likely still pulls it in transitively as its default backend — check
-    `opam list` before assuming it can go). Update `TODO.md`/`CLAUDE.md` to drop the
-    now-resolved z3-4.16/GCC-13 build note and the "migration underway" framing.
+12. **Cleanup. (DONE, commit pending)** Removed `probi/spike_smtml/` (`git rm -r`) — its exploratory
+    spikes (fresh uninterpreted symbols, forall/exists, `App`, solver + model read) were only ever
+    meant to de-risk the real `invert_functions.ml` port before committing to it, and every finding
+    they produced is already folded into the real code.
+
+    Confirmed no live `Z3.*` references remain: `grep -rn 'Z3\.' probi/` (after the removal) matches
+    only three explanatory comments (`invert_functions.ml`, `encode_program_states.mli`,
+    `search_frame.ml`) contrasting old Z3-API behavior with the new smtml code next to it — no
+    `open Z3` or executable `Z3.*` calls anywhere.
+
+    Checked whether the `z3` `depends` entry in `dune-project`/`probi.opam` could be dropped:
+    `opam show smtml -f depopts` lists `z3` only as a *depopt* (one of several interchangeable
+    backends — `alt-ergo-lib`, `bitwuzla-cxx`, `colibri2`, `cvc5`, `z3`), not a hard dependency, and
+    smtml's own `libraries` stanza is just `smtml` (no separate `smtml.z3` findlib sub-library) —
+    `Z3_mappings` is a module inside the main `smtml` library, built from `z3_mappings.default.ml`
+    only when smtml's own build detects the `z3` opam package installed (otherwise a `nop` stub with
+    `assert false` bodies is used instead, e.g. `mod_` in `bitwuzla_mappings.default.ml`). Since
+    `Smt_utils.Z3Batch = Solver.Batch (Z3_mappings)` is used unconditionally throughout probi, a
+    fresh `opam install .` without `z3` in `probi.opam`'s `depends` could in principle resolve a
+    smtml build with only the `nop` backend selected, compiling fine (same module signature) but
+    failing every solver call at runtime. Kept the `z3` dependency in both `dune-project` and
+    `probi.opam` — it's still load-bearing, just indirectly (pins which backend smtml itself picks),
+    not because probi's own code calls into the `z3` findlib package directly.
+
+    Checked `CLAUDE.md`/`TODO.md`/`README.md` for a stale "migration underway" framing or the old
+    z3-4.16/GCC-13 build note: neither ever leaked into those files (`CLAUDE.md`'s Z3 mentions are
+    just the accurate architecture description — Z3 is still the actual backend in use, only reached
+    through smtml now; `README.md`'s "packages needed by z3" setup note is still accurate for the
+    same reason) — nothing to change there. The GCC-13 build note lives only in this plan document's
+    own step 3, which is a dated log entry and correctly stays as history.
+
+    Final verification: `dune build` and `dune runtest --force` both clean.
 
 ## Testing strategy
 
