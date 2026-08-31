@@ -273,7 +273,8 @@ let eval_unop (op : expr_un_op) (e' : typed_expr) : expr =
       | ValB b -> ValB (not b)
       | Unop (Not, e'') -> e''.expr
       | _ -> e)
-  | First | Second -> e
+  | First -> ( match e'.expr with Binop (Comma, e1, _) -> e1.expr | _ -> e)
+  | Second -> ( match e'.expr with Binop (Comma, _, e2) -> e2.expr | _ -> e)
 
 (* Evaluates a binop if the operands are know enough *)
 let eval_binop (op : expr_bin_op) (e1 : typed_expr) (e2 : typed_expr) : expr =
@@ -370,6 +371,37 @@ let eval_binop (op : expr_bin_op) (e1 : typed_expr) (e2 : typed_expr) : expr =
 let simplify_expr (e : typed_expr) : typed_expr =
   let rec go e =
     let wrap_in_tau e1 = { expr = e1; tau = e.tau } in
+    (* Splits a pair-typed [e1 rel e2] into [combine_op] of [leaf_op] between
+       corresponding components (eg. [Equal]/[And] for equality, by De Morgan
+       [NotEqual]/[Or] for disequality), recursing through [go] so nested
+       pairs (ie. tuples) fully flatten in one pass. Falls back to
+       [eval_binop fallback_op] on non-pair types. [e1] and [e2] must already
+       be simplified. *)
+    let split_pair_relation (combine_op : expr_bin_op) (op : expr_bin_op)
+        (e1 : typed_expr) (e2 : typed_expr) : typed_expr =
+      match e1.tau with
+      | TPair (tau1, tau2) ->
+          let proj_first (x : typed_expr) : typed_expr =
+            { expr = Unop (First, x); tau = tau1 }
+          in
+          let proj_second (x : typed_expr) : typed_expr =
+            { expr = Unop (Second, x); tau = tau2 }
+          in
+          let leaf (a : typed_expr) (b : typed_expr) : typed_expr =
+            { expr = Binop (op, a, b); tau = TBoolean }
+          in
+          go
+            {
+              expr =
+                Binop
+                  ( combine_op,
+                    leaf (proj_first e1) (proj_first e2),
+                    leaf (proj_second e1) (proj_second e2) );
+              tau = TBoolean;
+            }
+      | TBoolean | TIntegerBounded _ | TInteger | TReal ->
+          eval_binop op e1 e2 |> wrap_in_tau
+    in
     match e.expr with
     | Id _ | ValI _ | ValB _ | ValR _ -> e
     | Unop (Not, { expr = ValB b; tau = TBoolean }) ->
@@ -377,6 +409,10 @@ let simplify_expr (e : typed_expr) : typed_expr =
     | Unop (op, e1) ->
         let e1 = go e1 in
         eval_unop op e1 |> wrap_in_tau
+    | Binop (Equal, e1, e2) -> split_pair_relation And Equal (go e1) (go e2)
+    | Binop (NotEqual, e1, e2) ->
+        (* TODO I think the `go` recrsive calls are redundant in the TPair case of eval, will check later *)
+        split_pair_relation Or NotEqual (go e1) (go e2)
     | Binop (op, e1, e2) ->
         let e1 = go e1 in
         let e2 = go e2 in

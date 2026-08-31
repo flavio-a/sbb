@@ -54,7 +54,7 @@
 - [x] remove variables starting from `Q` and constructing the set of "reachable" variables from there
 - [ ] better existential matching through marginals constraints
   - [ ] arbitrary length tuples, normalize tuples of tuples
-  - [ ] split pair equalities
+  - [x] split pair equalities
   - [ ] match distribution/equality of pairs against separate `fst` and `snd`
   - [x] implement `P ⊢ |E<i>| * Q` iff `P ⊢ |E<i>|` and `P * |E<i>| ⊢ Q`, but with constraints on evars
 - [ ] introduce delayed variable changes in `P` when consuming `own(x)`.
@@ -84,7 +84,7 @@
 Two big steps
 1. better equality with pairs/tuples
   - [ ] arbitrary length tuples, normalize tuples of tuples
-  - [ ] split tuples equalities, eg. `(x1, x2) = (v1, v2)` into `(x1 = v1) /\ (x2 = v2)`
+  - [x] split tuples equalities, eg. `(x1, x2) = (v1, v2)` into `(x1 = v1) /\ (x2 = v2)`
   - [ ] match distribution/equality of pairs against separate `fst` and `snd`
 2. match a distribution through a function (backtracking step?)
   - example: `(x1, x2, x3) ~ mu123` should match `(x1, x2 + x3 % 101) ~ ?mu`
