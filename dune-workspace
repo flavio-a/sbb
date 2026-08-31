@@ -3,13 +3,3 @@
  (opam
   (switch default)
   (merlin)))
-
-; ocaml-compiler.5.5.0 (and its prerelease/+introcaml variants) generates its
-; install script with a %{build-id}% substitution that this dune version's
-; opam-file translator doesn't understand yet (see is_valid_package_variable_name
-; in dune's src/dune_pkg/lock_pkg.ml), which aborts `dune pkg lock` outright.
-; Cap below it so the solver picks an unaffected version instead.
-(lock_dir
- (constraints
-  (ocaml-compiler
-   (< 5.4.2))))
