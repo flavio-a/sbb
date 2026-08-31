@@ -1,7 +1,18 @@
 #! /usr/bin/bash
 
+# Force a fixed collation order for the glob below, independent of the
+# invoking shell's locale (otherwise e.g. "ot-unif" vs "otp-*" sorts
+# differently between an interactive shell and a script run non-interactively).
+export LC_ALL=C
+
+first=true
 for file in test-inputs/*; do
     if [[ ! $file == "test-inputs/temp" ]]; then
+        if [[ $first == true ]]; then
+            first=false
+        else
+            echo ""
+        fi
         echo "======================== $file ============================"
         echo ""
         # if [[ $file == "test-inputs/ot-unif" || $file == "test-inputs/ot-indep" ]]; then
@@ -10,6 +21,5 @@ for file in test-inputs/*; do
         else
             dune exec main -- --print-steps=false "$file"
         fi
-        echo ""
     fi
 done
