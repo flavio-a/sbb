@@ -21,7 +21,8 @@
  (description "A longer description")
  (depends
   ocaml
-  menhir
+  (menhir
+   (>= 20180523))
   (z3
    (>= 4.15))
   base

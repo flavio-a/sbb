@@ -11,7 +11,7 @@ bug-reports: "https://github.com/flavio-a/probi/issues"
 depends: [
   "dune" {>= "3.20"}
   "ocaml"
-  "menhir"
+  "menhir" {>= "20180523"}
   "z3" {>= "4.15"}
   "base"
   "ppx_expect"

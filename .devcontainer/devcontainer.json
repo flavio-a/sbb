@@ -1,6 +1,6 @@
 {
     "name": "probabilistic-biabd",
-    "image": "mcr.microsoft.com/devcontainers/base:jammy",
+    "image": "mcr.microsoft.com/devcontainers/base:debian-13",
     "features": {
         "ghcr.io/devcontainers-extra/features/ocaml-opam:1": {},
         "ghcr.io/devcontainers-extra/features/pre-commit:2": {}
