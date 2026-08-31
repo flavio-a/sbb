@@ -130,7 +130,7 @@ expr:
     { Syntax.Binop (Syntax.GreaterOrEqual, a1, a2) }
   | a1 = expr ">" a2 = expr
     { Syntax.Binop (Syntax.GreaterThan, a1, a2) }
-  | "(" a1 = expr "," a2 = expr ")"
+  | a1 = expr "," a2 = expr
     { Syntax.Binop (Syntax.Comma, a1, a2) }
   | FST "(" a = expr ")"
     { Syntax.Unop (Syntax.First, a) }
@@ -160,8 +160,10 @@ expr:
     { Syntax.IntegerBounded n }
   | REAL_T
     { Syntax.Real }
-  | t1 = syntax_type_base COMMA t2 = syntax_type_base
+  | t1 = syntax_type_base "," t2 = syntax_type_base
     { Syntax.Pair (t1, t2) }
+  | "(" t = syntax_type_base ")"
+    { t }
 
 %public syntax_type:
   | syntax_type_base

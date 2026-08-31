@@ -9,7 +9,7 @@
   - [x] remove existential quantifiers in the premise
     - [x] move universal constraints to the premise
   - [x] simplify expressions
-  - [ ] split *-conjuncts on (program) variables
+  - [ ] split *-conjuncts on (program and existential) variables
   - [x] remove more variables (eg. universal that are equal to something?)
   - [ ] TODO encode `eta(v) != 0` => `P(v) ⊢ Q(v)` (currently proves for all `v` period, including null-prob ones)
 - [ ] evars
@@ -28,14 +28,14 @@
   - [x] conditional instantiation but carry existential unifications across cases
     - [x] make sure the unification doesn't depend on the condition variable
       - the unification can't contain the condition variable because it's been erased
-  - [ ] eager conditioning to solve `?` guards?
+  - NOT DOING: eager conditioning to solve `?` guards
     - this is probably equivalent to adding (separate) ownership of the conditioned variable, which is very strong
   - [ ] incorporate frame inference
     - [x] can definitely use it before sending to SMT-solver with no consequence
-    - [ ] can I use it during the search when `Q` is a *-disjunct?
+    - NOT DOING: can I use it during the search when `Q` is a *-disjunct?
       - unlikely because syntactic frame inference is too weak
       - however, if `Q = Q_1 * Q_2` and `Q_2` is not precise, solving first `P ⊢ Q_1` and then using frame inference to get to `Q_2` may work
-  - [ ] prove pure/sure facts in `Q` independently and add them in `P` for the rest
+  - [x] prove pure/sure facts in `Q` independently and add them in `P` for the rest
     - basically code `P ⊢ |E<i>| * Q` iff `P ⊢ |E<i>|` and `P * |E<i>| ⊢ Q`
     - how does this interact with existentials? I have to force a unique resolution (which is bad because one side may not have enough information to resolve the existential)
   - [ ] add a (backtracking) step that tries to match `e ~ mu` with `e' ~ mu'` when there exists a function `f`  not necessarily invertible such that `e = f(e')`
@@ -55,7 +55,7 @@
 - [ ] better existential matching through marginals constraints
   - [ ] arbitrary length tuples, normalize tuples of tuples
   - [ ] split pair equalities
-  - [ ] match distribution of pairs against separate distributions for `fst` and `snd`
+  - [ ] match distribution/equality of pairs against separate `fst` and `snd`
   - [x] implement `P ⊢ |E<i>| * Q` iff `P ⊢ |E<i>|` and `P * |E<i>| ⊢ Q`, but with constraints on evars
 - [ ] introduce delayed variable changes in `P` when consuming `own(x)`.
   * when I have `own(x) * P ⊢ own(x) * Q` with `P : precise` but `Q` not precise, I can apply any variable change in `P` that depends on `x` being deterministic _before_ consuming the resource `own(x)`. Of course I want to delay this variable change. To do so, I need:
@@ -70,19 +70,27 @@
   - [x] support in ast and parser
   - [x] support in SMT and make leaf prob_space (is there anything to do?)
   - [x] typecheck of expr in assertions (after support in ast)
-
-- [ ] complex distributions
-  - [ ] more primitive distributions
-  - [ ] define the language
-  - [ ] typechecking
-
 - [x] constant value distributed as delta
   - [x] delta of concrete values
   - [x] delta of variable (should do some typechecking/more refined types)
 
 - [x] support for mixed expressions (aexpr/bexpr nested) in the parser
 - [ ] remove indexes
-- [ ] use smtlib
+- [ ] use smtlib (blocked, see branch `smtml`)
+
+- [ ] make `test-inputs/temp/multiparty-sum-bluebell-conditioning-match` work
+
+## Plan for multiparty-sum-bluebell-conditioning-match
+Two big steps
+1. better equality with pairs/tuples
+  - [ ] arbitrary length tuples, normalize tuples of tuples
+  - [ ] split tuples equalities, eg. `(x1, x2) = (v1, v2)` into `(x1 = v1) /\ (x2 = v2)`
+  - [ ] match distribution/equality of pairs against separate `fst` and `snd`
+2. match a distribution through a function (backtracking step?)
+  - example: `(x1, x2, x3) ~ mu123` should match `(x1, x2 + x3 % 101) ~ ?mu`
+  - [ ] this requires finding that `(x1, x2 + x3 % p)` is a function of `(x1, x2, x3)`
+  - [ ] this also requires unifying `?mu` with `mu123 >= \(x1, x2, x3) -> (x1, x2 + x3 % 101)`. In particular, I need a syntax to express that.
+    - CANDIDATE: `Bind("x", mu, expr["x"])`. This is the distribution of `expr` when `"x"` is bound to the output of `mu`. Standard monadic bind.
 
 # Test inputs
 - [x] [conditional-indep](test-inputs/conditional-indep): conditionals instantiation
