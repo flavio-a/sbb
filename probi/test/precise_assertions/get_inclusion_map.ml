@@ -43,9 +43,13 @@ let get_inclusion_map (ctx : Z3.context) (vars : Ir.Types.variables_environment)
         in
         (* This was SAT, so either there is one containing atom or the
            probability is 0 *)
-        List.hd indicators_true |> Option.map ~f:fst
-        |> Option.map ~f:(List.nth_exn atoms_p1)
-        |> fun at1 -> (at2, at1)
+        match indicators_true with
+        | [] -> (at2, None)
+        | [ (i1, _) ] -> (at2, Some (List.nth_exn atoms_p1 i1))
+        | _ ->
+            failwith
+              (Printf.sprintf "model with more than 1 containing atom for %s"
+                 (show_atom at2))
       in
       inclusion_map.indicators |> List.map ~f:get_containing_atom |> fun at ->
       Some at
