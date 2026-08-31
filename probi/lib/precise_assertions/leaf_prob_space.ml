@@ -25,12 +25,12 @@ let make_state_in_atom_dist (ctx : Z3.context) (e : typed_expr)
   match supp with
   | FSBoolean _ ->
       match_atom_bool (fun b ->
-          Z3.Boolean.mk_eq ctx e (Z3.Boolean.mk_val ctx b))
+          equal_encoded ctx e (Scalar (Z3.Boolean.mk_val ctx b)))
   | FSInteger _ | FSPair _ ->
       let size = size_support supp in
       match_atom_finite size (fun i ->
-          let v_rhs = nth_support supp i |> encode_program_value ctx |> fst in
-          Z3.Boolean.mk_eq ctx e v_rhs)
+          let v_rhs = nth_support supp i |> encode_program_value ctx in
+          equal_encoded ctx e v_rhs)
 
 (* Note: currently doesn't work for boolean support, work in progress *)
 let mu_dist (ctx : Z3.context) (mu : distribution) : atom -> Z3.Expr.expr =
@@ -49,9 +49,9 @@ let has_model_constraint_dist (ctx : Z3.context) (e : typed_expr)
   all_supp
   |> List.map ~f:(fun v ->
       let e = encode_typed_expr_accessors ctx accessors e in
-      let v_rhs = encode_program_value ctx v |> fst in
+      let v_rhs = encode_program_value ctx v in
       let prob_null = mk_null ctx (probability_of_outcome ctx mu v) in
-      let atom_nonempty = Z3.Boolean.mk_eq ctx e v_rhs in
+      let atom_nonempty = equal_encoded ctx e v_rhs in
       Z3.Boolean.mk_or ctx [ prob_null; atom_nonempty ]
       |> mk_exists_expr ctx prog_vars)
   |> Z3.Boolean.mk_and ctx
@@ -60,7 +60,9 @@ let probspace_of_precise_leaf (ctx : Z3.context) (prog_vars : Z3.Expr.expr list)
     (pl : precise_assertion_leaf) : prob_space =
   match pl with
   | PrecisePure b | PreciseSure b ->
-      let b_encoder accessors = encode_typed_expr_accessors ctx accessors b in
+      let b_encoder accessors =
+        encode_typed_expr_accessors ctx accessors b |> as_scalar
+      in
       {
         atoms = ASFinite 1;
         mk_state_in_atom = Fn.compose match_atom_singleton b_encoder;

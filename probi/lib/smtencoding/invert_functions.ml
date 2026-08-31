@@ -16,11 +16,9 @@ open Base
 let mk_func_of_expr (ctx : Z3.context) (e : typed_expr) : Z3.Expr.expr =
   (* Encodes the expression using variables names *)
   encode_typed_expr ctx
-    (fun x ->
-      Z3.Expr.mk_const_s ctx x.id
-        (get_variable_sort ctx x.tau.var_type |> Option.value_exn))
+    (fun x -> mk_var_const ctx x.tau.var_type x.id |> Option.value_exn)
     e
-  |> fst
+  |> as_scalar
 
 (** Given an annotated identifier, returns the Z3 sort of the variable as well
     as some constraint to force the value in the domain. *)
@@ -92,14 +90,16 @@ let define_f_linear ?(p : int option = None) (ctx : Z3.context)
 let declare_f_inv (ctx : Z3.context) (params : annotated_identifier list)
     (x : annotated_identifier) : Z3.Expr.expr list -> Z3.Expr.expr =
   match x.tau.var_type |> get_basic_type |> Option.value_exn with
-  | TReal | TPair _ (* We don't really support these two *) | TBoolean ->
+  | TPair _ -> failwith "Pair types in invertible matches not supported"
+  | (TReal | TBoolean) as tau_x ->
       (* The SMT solver is smart enough to figure out a boolan inverse *)
-      let sort_x = get_variable_sort ctx x.tau.var_type |> Option.value_exn in
+      let sort_x = mk_basic_sort ctx tau_x in
       let f_inv =
         Z3.FuncDecl.mk_fresh_func_decl ctx "f-inv"
           (sort_x
           :: List.map params ~f:(fun y ->
-              get_variable_sort ctx y.tau.var_type |> Option.value_exn))
+              mk_basic_sort ctx
+                (y.tau.var_type |> get_basic_type |> Option.value_exn)))
           sort_x
       in
       Z3.FuncDecl.apply f_inv
@@ -113,7 +113,9 @@ let mk_f_inv_constr (ctx : Z3.context) (e : typed_expr)
     (Z3.Expr.expr list -> Z3.Expr.expr) * Z3.Expr.expr =
   (* f must return the same sort as x *)
   let f = mk_func_of_expr ctx e in
-  let sort_x = get_variable_sort ctx x.tau.var_type |> Option.value_exn in
+  let sort_x =
+    mk_basic_sort ctx (x.tau.var_type |> get_basic_type |> Option.value_exn)
+  in
   let f_inv = declare_f_inv ctx params x in
   let expr_x = Z3.Expr.mk_const_s ctx x.id sort_x in
   let all_vars_constrs =

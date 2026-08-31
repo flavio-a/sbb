@@ -56,13 +56,14 @@ let wrap_in_universal_vars (ctx : context) (vars : variables_environment)
     (expr : Expr.expr) : Expr.expr =
   let u_vars, u_constrs =
     List.filter_map vars ~f:(fun (v, tau) ->
-        match tau with
-        | { var_type = TBasic var_type; qualifier = VarUniversal } ->
-            let var_sort = mk_basic_sort ctx var_type in
-            Some ([ Expr.mk_const_s ctx v var_sort ], Boolean.mk_true ctx)
-        | { var_type = TDistribution var_type; qualifier = VarUniversal } ->
-            Some (universal_distribution_to_vars ctx v var_type)
-        | _ -> None)
+        Option.some_if
+          (equal_var_qualifier VarUniversal tau.qualifier)
+          (match tau.var_type with
+          | TBasic var_type ->
+              (* TODO: to understand if I should include constraints for, eg. bounded integers *)
+              (leaves (mk_basic_const ctx var_type v), Boolean.mk_true ctx)
+          | TDistribution var_type ->
+              universal_distribution_to_vars ctx v var_type))
     |> List.unzip
     |> fun (u_vars, u_constrs) ->
     (List.concat u_vars, Boolean.mk_and ctx u_constrs)
@@ -79,8 +80,8 @@ let wrap_in_exists_state ~(prefix : string) (ctx : context)
   let prog_vars =
     List.filter_map vars ~f:(fun (v, t) ->
         if is_program_variable_type t then
-          let var_sort = get_variable_sort ctx t.var_type |> Option.value_exn in
-          Some (Expr.mk_const_s ctx (prefix ^ v) var_sort)
+          mk_var_const ctx t.var_type (prefix ^ v) |> Option.map ~f:leaves
         else None)
+    |> List.concat
   in
   mk_exists_expr ctx prog_vars (z3_simplify_bexpr_expr ctx expr)

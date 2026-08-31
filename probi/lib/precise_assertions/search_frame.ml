@@ -22,25 +22,21 @@ open Base
 open Base.Result.Let_syntax
 
 let rec get_random_value (ctx : Z3.context) (tau : basic_var_type) :
-    Z3.Expr.expr * Z3.Sort.sort =
+    encoded_value =
   match tau with
-  | TBoolean -> (Random.bool () |> Z3.Boolean.mk_val ctx, Z3.Boolean.mk_sort ctx)
+  | TBoolean -> Scalar (Random.bool () |> Z3.Boolean.mk_val ctx)
   | TIntegerBounded n ->
-      ( Random.int n |> Z3.Arithmetic.Integer.mk_numeral_i ctx,
-        Z3.Arithmetic.Integer.mk_sort ctx )
+      Scalar (Random.int n |> Z3.Arithmetic.Integer.mk_numeral_i ctx)
   | TInteger ->
-      ( Random.int 256 + 5321 |> Z3.Arithmetic.Integer.mk_numeral_i ctx,
-        Z3.Arithmetic.Integer.mk_sort ctx )
+      Scalar (Random.int 256 + 5321 |> Z3.Arithmetic.Integer.mk_numeral_i ctx)
   | TReal ->
       (* We expect floats to be probabilities in disguise *)
-      ( Random.float_range 0.05 1.0
+      Scalar
+        (Random.float_range 0.05 1.0
         |> Float.to_string
-        |> Z3.Arithmetic.Real.mk_numeral_s ctx,
-        Z3.Arithmetic.Real.mk_sort ctx )
+        |> Z3.Arithmetic.Real.mk_numeral_s ctx)
   | TPair (tau1, tau2) ->
-      let vs1 = get_random_value ctx tau1 in
-      let vs2 = get_random_value ctx tau2 in
-      encode_pair_value ctx vs1 vs2
+      Pair (get_random_value ctx tau1, get_random_value ctx tau2)
 
 let get_random_distribution_probs (ctx : Z3.context)
     (prob_vars : Z3.Expr.expr list) : Z3.Expr.expr list =
@@ -74,8 +70,9 @@ let randomize_universal_vars (ctx : Z3.context) (vars : variables_environment) :
     List.filter_map vars ~f:(fun (x, tau) ->
         match tau with
         | { var_type = TBasic var_type; qualifier = VarUniversal } ->
-            let v, sort = get_random_value ctx var_type in
-            Some [ Z3.Boolean.mk_eq ctx (Z3.Expr.mk_const_s ctx x sort) v ]
+            let v = get_random_value ctx var_type in
+            let ev = mk_basic_const ctx var_type x in
+            Some [ equal_encoded ctx ev v ]
         | { var_type = TDistribution var_type; qualifier = VarUniversal } ->
             let prob_vars, _ = universal_distribution_to_vars ctx x var_type in
             let prob_vals = get_random_distribution_probs ctx prob_vars in

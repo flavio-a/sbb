@@ -5,97 +5,102 @@ open Ir.Types
 open Ir.Program_states
 open Base
 
-type accessors_association = (identifier, Z3.Expr.expr) Hashtbl.t
-type pair_names = { sort : string; fst : string; snd : string; mkpair : string }
+(** A probi value encoded for the SMT solver. Mirrors [basic_var_type]'s shape:
+    either a single SMT term, or a pair of two (recursively) encoded values.
+    Z3's OCaml bindings have no polymorphic/generic datatype sort (only the
+    monomorphic [Z3.Datatype] API, which needs a name per pair-of-sorts and
+    doesn't compose well with quantification over individual leaves), so a
+    [TPair] isn't a single fused SMT term - it's an OCaml-level tree instead. *)
+type encoded_value =
+  | Scalar of Z3.Expr.expr
+  | Pair of encoded_value * encoded_value
 
-let get_pair_names (sort1 : Z3.Sort.sort) (sort2 : Z3.Sort.sort) : pair_names =
-  let wrap (name : string) : string =
-    "#S_" ^ name ^ Z3.Sort.to_string sort1 ^ Z3.Sort.to_string sort2
-  in
-  {
-    sort = wrap "Pair";
-    fst = wrap "fst";
-    snd = wrap "snd";
-    mkpair = wrap "mkpair";
-  }
+type accessors_association = (identifier, encoded_value) Hashtbl.t
 
-(** Create the sort of pairs given the types to put in it
+let rec leaves (ev : encoded_value) : Z3.Expr.expr list =
+  match ev with Scalar e -> [ e ] | Pair (a, b) -> leaves a @ leaves b
 
-    TODO: polymorphic datatypes were added in the Ocaml bindings in z3-4.15.5
-    but that's not yet on opam *)
-let make_pair_sort (ctx : Z3.context) (sort1 : Z3.Sort.sort)
-    (sort2 : Z3.Sort.sort) : Z3.Sort.sort =
-  let pair_names = get_pair_names sort1 sort2 in
-  let sort_symbol = Z3.Symbol.mk_string ctx pair_names.sort in
-  let fst_symbol = Z3.Symbol.mk_string ctx pair_names.fst in
-  let snd_symbol = Z3.Symbol.mk_string ctx pair_names.snd in
-  Z3.Datatype.mk_sort ctx sort_symbol
-    [
-      Z3.Datatype.mk_constructor_s ctx pair_names.mkpair sort_symbol
-        [ fst_symbol; snd_symbol ] [ Some sort1; Some sort2 ] [ 1; 1 ];
-    ]
+let rec equal_encoded (ctx : Z3.context) (a : encoded_value) (b : encoded_value)
+    : Z3.Expr.expr =
+  match (a, b) with
+  | Scalar a, Scalar b -> Z3.Boolean.mk_eq ctx a b
+  | Pair (a1, a2), Pair (b1, b2) ->
+      Z3.Boolean.mk_and ctx [ equal_encoded ctx a1 b1; equal_encoded ctx a2 b2 ]
+  | Scalar _, Pair _ | Pair _, Scalar _ ->
+      invalid_arg "equal_encoded: shape mismatch"
 
-let rec mk_basic_sort (ctx : Z3.context) (tau : basic_var_type) : Z3.Sort.sort =
+let rec ite_encoded (ctx : Z3.context) (guard : Z3.Expr.expr)
+    (a : encoded_value) (b : encoded_value) : encoded_value =
+  match (a, b) with
+  | Scalar a, Scalar b -> Scalar (Z3.Boolean.mk_ite ctx guard a b)
+  | Pair (a1, a2), Pair (b1, b2) ->
+      Pair (ite_encoded ctx guard a1 b1, ite_encoded ctx guard a2 b2)
+  | Scalar _, Pair _ | Pair _, Scalar _ ->
+      invalid_arg "ite_encoded: shape mismatch"
+
+let as_scalar (ev : encoded_value) : Z3.Expr.expr =
+  match ev with
+  | Scalar e -> e
+  | Pair _ -> invalid_arg "as_scalar: expected a scalar encoded value"
+
+(** Sort of a scalar (non-pair) basic type. Raises on [TPair]: pairs have no
+    single SMT sort any more, see {!encoded_value}. *)
+let mk_basic_sort (ctx : Z3.context) (tau : basic_var_type) : Z3.Sort.sort =
   match tau with
   | TBoolean -> Z3.Boolean.mk_sort ctx
   | TInteger -> Z3.Arithmetic.Integer.mk_sort ctx
   | TIntegerBounded _ -> Z3.Arithmetic.Integer.mk_sort ctx
   | TReal -> Z3.Arithmetic.Real.mk_sort ctx
+  | TPair _ -> invalid_arg "mk_basic_sort: not a scalar type"
+
+let rec mk_basic_const (ctx : Z3.context) (tau : basic_var_type) (name : string)
+    : encoded_value =
+  match tau with
   | TPair (tau1, tau2) ->
-      let sort1 = mk_basic_sort ctx tau1 in
-      let sort2 = mk_basic_sort ctx tau2 in
-      make_pair_sort ctx sort1 sort2
+      Pair
+        ( mk_basic_const ctx tau1 (name ^ ".0"),
+          mk_basic_const ctx tau2 (name ^ ".1") )
+  | (TBoolean | TInteger | TIntegerBounded _ | TReal) as tau ->
+      Scalar (Z3.Expr.mk_const_s ctx name (mk_basic_sort ctx tau))
 
-let encode_pair_value (ctx : Z3.context) (e1, s1) (e2, s2) :
-    Z3.Expr.expr * Z3.Sort.sort =
-  let pair_sort = make_pair_sort ctx s1 s2 in
-  let mkpair = Z3.Datatype.get_constructors pair_sort |> List.hd_exn in
-  (Z3.FuncDecl.apply mkpair [ e1; e2 ], pair_sort)
-
-let rec encode_program_value (ctx : Z3.context) (v : value) :
-    Z3.Expr.expr * Z3.Sort.sort =
-  match v with
-  | BooleanV b -> (Z3.Boolean.mk_val ctx b, Z3.Boolean.mk_sort ctx)
-  | IntegerV n ->
-      ( Z3.Arithmetic.Integer.mk_numeral_i ctx n,
-        Z3.Arithmetic.Integer.mk_sort ctx )
-  | RealV x -> (mk_real_of_float ctx x, Z3.Arithmetic.Real.mk_sort ctx)
-  | PairV (v1, v2) ->
-      let es1 = encode_program_value ctx v1 in
-      let es2 = encode_program_value ctx v2 in
-      encode_pair_value ctx es1 es2
-
-let get_variable_sort (ctx : Z3.context) (v_type : var_type) :
-    Z3.Sort.sort option =
+let mk_var_const (ctx : Z3.context) (v_type : var_type) (name : string) :
+    encoded_value option =
   match v_type with
   | TDistribution _ -> None
-  | TBasic tau -> Some (mk_basic_sort ctx tau)
+  | TBasic tau -> Some (mk_basic_const ctx tau name)
 
-(** Returns a list of accessors (Z3 expr) to variables. Return an association
-    identifier -> Z3 expression and a list of the expressions that make up the
-    program state. [prefix] is added to program variables. *)
+let rec encode_program_value (ctx : Z3.context) (v : value) : encoded_value =
+  match v with
+  | BooleanV b -> Scalar (Z3.Boolean.mk_val ctx b)
+  | IntegerV n -> Scalar (Z3.Arithmetic.Integer.mk_numeral_i ctx n)
+  | RealV x -> Scalar (mk_real_of_float ctx x)
+  | PairV (v1, v2) ->
+      Pair (encode_program_value ctx v1, encode_program_value ctx v2)
+
+(** Returns a list of accessors to variables. Return an association identifier
+    -> encoded value and a list of the scalar SMT terms that make up the program
+    state. [prefix] is added to program variables. *)
 let make_vars_accessors ~(prefix : string) (ctx : Z3.context)
     (vars : variables_environment) : accessors_association * Z3.Expr.expr list =
-  let vars_with_sort =
+  let vars_with_const =
     List.filter_map vars ~f:(fun (v, t) ->
         get_basic_type t.var_type
         |> Option.map ~f:(fun tau_out ->
             let is_program_var = is_program_variable_type t in
-            let var_sort = mk_basic_sort ctx tau_out in
             let var_name = if is_program_var then prefix ^ v else v in
-            let var_expr = Z3.Expr.mk_const_s ctx var_name var_sort in
-            (v, (var_sort, var_expr, is_program_var))))
+            let var_const = mk_basic_const ctx tau_out var_name in
+            (v, (var_const, is_program_var))))
   in
   let association =
     Hashtbl.of_alist_exn ~growth_allowed:false
-      ~size:(List.length vars_with_sort)
+      ~size:(List.length vars_with_const)
       (module String)
-      vars_with_sort
-    |> Hashtbl.map ~f:(fun (_, var_expr, _) -> var_expr)
+      vars_with_const
+    |> Hashtbl.map ~f:(fun (var_const, _) -> var_const)
   in
   ( association,
-    List.filter_map vars_with_sort ~f:(fun (_, (_, expr, is_program_var)) ->
-        Option.some_if is_program_var expr) )
+    List.concat_map vars_with_const ~f:(fun (_, (ev, is_program_var)) ->
+        if is_program_var then leaves ev else []) )
 
 (** Overwrites accessors to state variables in [accessors] taking them from
     [accessors_st_vars]. *)
