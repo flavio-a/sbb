@@ -14,7 +14,20 @@ open Test_utils
 let%expect_test "otp-unary: k ^ m, solving for k" =
   let k = var "k" TBoolean in
   let m = var "m" TBoolean in
-  let e = binop Xor TBoolean (id_e k) (id_e m) in
+  let e = binop Xor (id_e k) (id_e m) in
+  print_invertible e [ m ] k;
+  [%expect {| true |}]
+
+(* otp-unary-scale-up: |(c = (k + m) % 32){1}|, matching k ~ U(32) against
+   c ~ U(32), with m as the fixed parameter. Addition mod n is self-inverse,
+   so this is mathematically invertible.
+
+   Despite being mathematically true, this caused a regression in smtml (see
+   related branch). *)
+let%expect_test "otp-unary-scale-up: (k + m) % 32, solving for k" =
+  let k = var "k" (TIntegerBounded 32) in
+  let m = var "m" TInteger in
+  let e = binop Mod (binop Plus (id_e k) (id_e m)) (vali 32) in
   print_invertible e [ m ] k;
   [%expect {| true |}]
 
@@ -28,10 +41,8 @@ let%expect_test
   let r21 = var "r21" (TIntegerBounded 101) in
   let r22 = var "r22" (TIntegerBounded 101) in
   let e =
-    binop Mod TInteger
-      (binop Minus TInteger
-         (binop Minus TInteger (id_e x2) (id_e r21))
-         (id_e r22))
+    binop Mod
+      (binop Minus (binop Minus (id_e x2) (id_e r21)) (id_e r22))
       (vali 101)
   in
   print_invertible e [ x2; r22 ] r21;
@@ -54,12 +65,10 @@ let%expect_test "poly-hash-unif: (a0 + a1*x + a2*x*x) % 19, solving for a0" =
   let a2 = var "a2" (TIntegerBounded 19) in
   let x = var ~qualifier:VarUniversal "x" (TIntegerBounded 16) in
   let e =
-    binop Mod TInteger
-      (binop Plus TInteger
-         (binop Plus TInteger (id_e a0)
-            (binop Times TInteger (id_e a1) (id_e x)))
-         (binop Times TInteger (id_e a2)
-            (binop Times TInteger (id_e x) (id_e x))))
+    binop Mod
+      (binop Plus
+         (binop Plus (id_e a0) (binop Times (id_e a1) (id_e x)))
+         (binop Times (id_e a2) (binop Times (id_e x) (id_e x))))
       (vali 19)
   in
   print_invertible e [ a1; a2; x ] a0;
@@ -76,12 +85,10 @@ let%expect_test "poly-hash-indep: (a0 + a1*x + a2*x*x) % 19, solving for x" =
   let a2 = var "a2" (TIntegerBounded 19) in
   let x = var ~qualifier:VarUniversal "x" (TIntegerBounded 16) in
   let e =
-    binop Mod TInteger
-      (binop Plus TInteger
-         (binop Plus TInteger (id_e a0)
-            (binop Times TInteger (id_e a1) (id_e x)))
-         (binop Times TInteger (id_e a2)
-            (binop Times TInteger (id_e x) (id_e x))))
+    binop Mod
+      (binop Plus
+         (binop Plus (id_e a0) (binop Times (id_e a1) (id_e x)))
+         (binop Times (id_e a2) (binop Times (id_e x) (id_e x))))
       (vali 19)
   in
   print_invertible e [ a0; a1; a2 ] x;
@@ -107,10 +114,8 @@ let%expect_test "ot-unif: ((c ? m1 : m0) + r1d) % 4, solving for r1d" =
   let m1 = var "m1" TInteger in
   let r1d = var "r1d" (TIntegerBounded 4) in
   let e =
-    binop Mod TInteger
-      (binop Plus TInteger
-         (ternary TInteger (id_e c) (id_e m1) (id_e m0))
-         (id_e r1d))
+    binop Mod
+      (binop Plus (ternary TInteger (id_e c) (id_e m1) (id_e m0)) (id_e r1d))
       (vali 4)
   in
   print_invertible ~timeout_ms:30000 e [ c; m0; m1 ] r1d;

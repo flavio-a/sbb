@@ -58,55 +58,6 @@ let convert_binop (op : ASyntax.aexpr_bin_op) : expr_bin_op =
   | ASyntax.GreaterOrEqual -> GreaterOrEqual
   | ASyntax.GreaterThan -> GreaterThan *)
 
-let are_same_type (t1 : basic_var_type) (t2 : basic_var_type) : unit Or_error.t
-    =
-  if not (is_same_type t1 t2) then
-    errorf "Sub-expressions have different types (%s and %s)"
-      (show_basic_var_type t1) (show_basic_var_type t2)
-  else return ()
-
-(** Given an operation and the types of the two operands, computes the type of
-    the result *)
-let get_unop_result_type (op : expr_un_op) (t : basic_var_type) :
-    basic_var_type Or_error.t =
-  match (op, t) with
-  | Not, TBoolean -> return TBoolean
-  | First, TPair (tau, _) -> return tau
-  | Second, TPair (_, tau) -> return tau
-  | _ ->
-      errorf "Can apply %s to type %s" (show_expr_un_op op)
-        (show_basic_var_type t)
-
-(** Given an operation and the types of the two operands, computes the type of
-    the result *)
-let get_binop_result_type (op : expr_bin_op) (t1 : basic_var_type)
-    (t2 : basic_var_type) : basic_var_type Or_error.t =
-  let check_binop (allowed_types : basic_var_type list option) (op : string)
-      (t1 : basic_var_type) (t2 : basic_var_type) =
-    let%bind _ = are_same_type t1 t2 in
-    match allowed_types with
-    | None -> return t1
-    | Some a_types ->
-        if List.mem ~equal:is_same_type a_types t1 then return t1
-        else
-          errorf "Trying to %s sub-expressions of type %s" op
-            (show_basic_var_type t1)
-  in
-  match op with
-  | Plus -> check_binop (Some [ TInteger; TReal ]) "sum" t1 t2
-  | Minus -> check_binop (Some [ TInteger; TReal ]) "subtract" t1 t2
-  | Times -> check_binop (Some [ TInteger; TReal ]) "multiply" t1 t2
-  | Mod -> check_binop (Some [ TInteger ]) "modulus" t1 t2
-  | Xor -> check_binop (Some [ TBoolean ]) "xor" t1 t2
-  | Or -> check_binop (Some [ TBoolean ]) "or" t1 t2
-  | And -> check_binop (Some [ TBoolean ]) "and" t1 t2
-  | Equal -> check_binop None "equality" t1 t2 >>| Fn.const TBoolean
-  | NotEqual -> check_binop None "inequality" t1 t2 >>| Fn.const TBoolean
-  | LessOrEqual | LessThan | GreaterOrEqual | GreaterThan ->
-      check_binop (Some [ TInteger; TReal ]) "comparison" t1 t2
-      >>| Fn.const TBoolean
-  | Comma -> return (TPair (t1, t2))
-
 (** Check that an arithmetic expression is correctly defined given some variable
     typings, and convert it to IR. *)
 let convert_aexpr ?(disallowed_qualifiers : var_qualifier list = [])

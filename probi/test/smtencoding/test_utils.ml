@@ -17,7 +17,11 @@ let id_e (x : annotated_identifier) : typed_expr =
   { expr = Id x; tau = get_basic_type x.tau.var_type |> Option.value_exn }
 
 let vali (n : int) : typed_expr = { expr = ValI n; tau = TInteger }
-let binop op tau e1 e2 : typed_expr = { expr = Binop (op, e1, e2); tau }
+
+let binop op (e1 : typed_expr) (e2 : typed_expr) : typed_expr =
+  let tau = get_binop_result_type op e1.tau e2.tau |> Or_error.ok_exn in
+  { expr = Binop (op, e1, e2); tau }
+
 let ternary tau eg e1 e2 : typed_expr = { expr = TernaryOp (eg, e1, e2); tau }
 
 let print_invertible ?timeout_ms (e : typed_expr)

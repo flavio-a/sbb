@@ -42,6 +42,20 @@ type expr =
 
 and typed_expr = { expr : expr; tau : basic_var_type } [@@deriving eq, show]
 
+val are_same_type : basic_var_type -> basic_var_type -> unit Or_error.t
+(** Checks that two types are the same (see [Types.is_same_type]), failing with
+    an explanatory error otherwise *)
+
+val get_unop_result_type :
+  expr_un_op -> basic_var_type -> basic_var_type Or_error.t
+(** Given an operation and the type of the operand, computes the type of the
+    result *)
+
+val get_binop_result_type :
+  expr_bin_op -> basic_var_type -> basic_var_type -> basic_var_type Or_error.t
+(** Given an operation and the types of the two operands, computes the type of
+    the result *)
+
 val is_id : typed_expr -> annotated_identifier option
 val is_valb : typed_expr -> bool option
 val is_equality : typed_expr -> (typed_expr * typed_expr) option
