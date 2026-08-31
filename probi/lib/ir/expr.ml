@@ -293,7 +293,7 @@ let eval_binop (op : expr_bin_op) (e1 : typed_expr) (e2 : typed_expr) : expr =
           eval_int_op ( - );
         ]
   | Times -> first_or_e [ eval_int_op ( * ); absorb_int_op 0; neutral_int_op 1 ]
-  | Mod -> first_or_e [ eval_int_op Int.rem ]
+  | Mod -> first_or_e [ eval_int_op Int.( % ) ]
   | And ->
       first_or_e
         [ eval_bool_op ( && ); neutral_bool_op true; absorb_bool_op false ]
