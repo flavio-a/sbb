@@ -4,8 +4,9 @@ open Ir.Distribution
 open Ir.Expr
 open Ir.Assertions
 open Ir.Transformations
-open Unifiers
 open State_t
+open Unifiers
+open Match_uniform_transfer
 open Base
 open Base.Option.Let_syntax
 
@@ -280,3 +281,53 @@ and find_matching_distr_pair_split ~(evar_split_budget : int) (p0 : assertion)
       | Marginal _ ) )
   | TPair _, Id _ ->
       None
+
+(** Looks for something that can play the role of [e ~ µ] from the goal. Tries,
+    in order (from cheapest to most expensive):
+    + [e] is a constant expression (see {!constant_expr_distribution}): no
+      search in [p] is needed, and nothing is consumed from it.
+    + direct syntactic equality with some [e1 ~ µ1] in [p].
+    + the UNIF-TRANS rule: [e] matches [e1 ~ µ1] in [p] when [µ1] is uniform and
+      [e] is an invertible function of [e1].
+
+    Arguments:
+    - [ctx] is the Z3 context, needed by UNIF-TRANS to check invertibility.
+    - [lambda] is Λ, the goal's list of quantified identifiers (order matters);
+      used both to recognize constant expressions and to reject unifiers that
+      would depend on a variable quantified after the existential they
+      instantiate.
+    - [gamma] is Γ, the pure/sure context, used by UNIF-TRANS to check that the
+      variables an invertible function depends on are already determined.
+    - [p] is the premise P to search.
+    - [e] and [mu] are the expression and distribution from the goal [e ~ mu].
+
+    Returns [None] if no match is found, or if every candidate's unifiers fail
+    the [lambda]-dependency check. Otherwise, returns:
+    - the matching piece of [p], either a [Dist] leaf or a [Conditioning] whose
+      list of expressions contains a match for [e] (wrapped as a [distr_match])
+      -- in the constant-expression case, a [DMDist (e, µ_e)] is implicitly
+      created in [p] as a sure-assertion and then via SURE-UNIT;
+    - the rest of [p]'s *-conjuncts, ie. everything not used in the match;
+    - the [unifier list] needed to instantiate existential variables so that the
+      match holds. *)
+let find_matching_distr ~(match_precise : bool) (ctx : Z3.context)
+    (lambda : quantified_identifier list) (gamma : typed_expr list)
+    (p : assertion) (e : typed_expr) (mu : distribution) :
+    (distr_match * assertion list * unifier list) option =
+  (* Printf.sprintf "looking for a match for %s ~ %s" (show_typed_expr e)
+    (show_distribution mu)
+  |> Stdlib.print_endline; *)
+  let constant_match =
+    let%bind mu_e = constant_expr_distribution lambda e in
+    let%bind unifiers = unify_distrs mu_e mu in
+    checks_all_unifiers_deps lambda (DMDist (e, mu_e), [ p ], unifiers)
+  in
+  match constant_match with
+  | Some _ -> constant_match
+  | None ->
+      find_matching_distr_equality
+        ~matches:(fun e1 mu1 ->
+          are_expr_equal e1 e
+          || match_uniform_transform ~match_precise ctx lambda gamma p e1 mu1 e)
+        ~evar_split_budget:1 p e mu
+      >>= checks_all_unifiers_deps lambda

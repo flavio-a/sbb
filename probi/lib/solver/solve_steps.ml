@@ -9,7 +9,6 @@ open Ir.Transformations
 open Unifiers
 open State_t
 open Match_distributions
-open Match_uniform_transfer
 open Step_output_monad
 open Step_output_monad.S.Let_syntax
 open Base
