@@ -229,6 +229,23 @@ type matches_function = typed_expr -> distribution -> bool
 (** Parameters are E1 and µ1 respectively. It must return true if [E1 ~ µ1] in P
     matches [E ~ µ] in Q *)
 
+(** Decides whether two expressions e1 and e2 are equal. *)
+let rec are_expr_equal (e1 : typed_expr) (e2 : typed_expr) : bool =
+  (* Syntactic equality *)
+  (* TODO implementation can be improved *)
+  equal_typed_expr e1 e2
+  ||
+  (* Pair equality *)
+  match e1.tau with
+  | TPair (tau1, tau2) ->
+      let proj (op : expr_un_op) (tau : basic_var_type) (e : typed_expr) :
+          typed_expr =
+        { expr = Unop (op, e); tau } |> simplify_expr
+      in
+      are_expr_equal (proj First tau1 e1) (proj First tau1 e2)
+      && are_expr_equal (proj Second tau2 e1) (proj Second tau2 e2)
+  | TBoolean | TIntegerBounded _ | TInteger | TReal -> false
+
 (** Given expression E and distribution µ, looks for a matching [E ~ µ] in
     assertion P0.
 
@@ -243,9 +260,9 @@ type matches_function = typed_expr -> distribution -> bool
     Note that, in the case of E = f(E1), the matching assertion is [E ~ µ] even
     though it doesn't appear in P. This is implicitly adding a "change of
     variable" in P between E and E1, that is sound when P is precise. *)
-let find_matching_distr_equality ~(matches : matches_function) (p0 : assertion)
-    (e : typed_expr) (mu : distribution) :
-    (distr_match * assertion list * unifier list) option =
+let rec find_matching_distr_equality ~(matches : matches_function)
+    ~(evar_split_budget : int) (p0 : assertion) (e : typed_expr)
+    (mu : distribution) : (distr_match * assertion list * unifier list) option =
   let e = recompute_types e in
   let rec go (p : assertion) =
     match p.p with
@@ -270,12 +287,149 @@ let find_matching_distr_equality ~(matches : matches_function) (p0 : assertion)
         let%bind p', ps'', unifiers = res in
         return (p', ps'' @ ps', unifiers)
   in
-  go (simplify_and_star p0)
+  Option.first_some
+    (go (simplify_and_star p0))
+    (find_matching_distr_pair_split ~evar_split_budget p0 e mu)
 
-(** Decides whether two expressions e1 and e2 are equal in the context. *)
-let are_expr_equal (e1 : typed_expr) (e2 : typed_expr) : bool =
-  (* TODO implementation can be improved *)
-  equal_typed_expr e1 e2
+(** Fallback for {!find_matching_distr_equality}: when [e] is pair-typed and no
+    single *-conjunct of [p0] matches the whole pair, tries to match [fst e] and
+    [snd e] independently and recombine.
+
+    Fires in two cases:
+    - [mu = IndepProd (mu1, mu2)] is already ground: [mu] asserts independence
+      of its two components by construction, so matching [fst e ~ mu1] and
+      [snd e ~ mu2] separately is exactly as strong as matching [e ~ mu] whole.
+    - [mu] is an unresolved existential variable, and [evar_split_budget > 0]:
+      [fst e]/[snd e] are matched against two fresh existential distributions,
+      and on success [mu] is instantiated to the [IndepProd] of whatever they
+      matched (see [evar_split_budget] below for why this is gated).
+
+    Deliberately NOT handled at all: a [Marginal] shape. Marginals of two
+    coordinates of a correlated joint distribution aren't generally independent,
+    so splitting a match for it into two independent sub-matches the way
+    [IndepProd] allows would be unsound.
+
+    [evar_split_budget] guards the existential-[mu] case specifically. It was
+    tried unconditionally once and caused [test-inputs/ot-indep-fixed] to hang:
+    resolving [mu := IndepProd (mu1', mu2')] applies that unifier everywhere,
+    which can recreate a shape the existing "merge [x1 ~ mu1 ∧ x2 ~ mu2] into
+    [(x1, x2) ~ mu12]" normalizing step (`merge_and_dist`) merges again under a
+    freshly-derived name, oscillating with the very step that produced [mu] in
+    the first place -- and [solver_search.go] has no fuel counter or
+    progress-must-shrink check to catch that, so each round's (non-free) cost
+    (C-UNIT-R/C-FRAME/C-CONS, potentially newly exposing small-domain
+    conditionings to instantiation) compounds. This is bounded, not eliminated,
+    by depth-limiting: every recursive call made from inside this function's own
+    [find_both] passes [~evar_split_budget:(evar_split_budget - 1)], so a chain
+    of nested pair-splits can resolve at most [evar_split_budget] bare
+    existentials before refusing further ones. Ground [IndepProd] nesting itself
+    stays unbounded (it's structurally decreasing and evar-free, so it was never
+    the risk) -- only entering the existential-[mu] branch spends budget.
+
+    Both call sites of {!find_matching_distr_equality} outside this module's own
+    recursion currently pass [~evar_split_budget:1] -- NOT because depth 1 is
+    known to be exactly the right amount (it isn't: a doubly-nested existential
+    pair, needing depth 2, shows up for real in
+    [test-inputs/temp/ot-indep-fixed-half-1-1] and depth 1 doesn't solve it) but
+    because depth 2 was empirically tried and found unsafe: it's not really
+    about the {i intended} recursion in this function at all, but about a
+    SEPARATE top-level entry point -- [match_unif_transform_check_determinism]
+    below calls {!find_matching_distr_equality} fresh (with a full budget again)
+    for every candidate UNIF-TRANS y_vec check, and at depth 2 each of those
+    fresh searches got expensive enough (recursing one level into pair-split
+    itself) that many of them together reproduced the same kind of hang, even
+    though the immediate repro problem ([ot-indep-fixed-half-1-1]) is much
+    smaller than the original ([ot-indep-fixed]) hang. So depth 1 is the largest
+    value confirmed empirically safe here, not a value chosen for its own sake
+    -- this is a real, un-eliminated limitation, not just an unproven residual
+    risk.
+
+    The two sub-searches are threaded (the second searches only the leftover of
+    the first) so the same *-conjunct of [p0] can't be consumed by both. Both
+    halves must match a plain [Dist] leaf (not a [Conditioning]) -- there's no
+    single sound [distr_match] to build out of a [Conditioning] half combined
+    with anything else.
+
+    Note this deliberately doesn't reuse the caller's [matches] predicate --
+    that one is built to test candidates against the whole (outer) [e], not
+    against [fst e]/[snd e], so it would never fire correctly here. Instead each
+    half is matched by plain {!are_expr_equal} against its own projection; in
+    particular this means UNIF-TRANS isn't tried for either half (there's no
+    [ctx]/[lambda]/[gamma] available at this layer to do so). *)
+and find_matching_distr_pair_split ~(evar_split_budget : int) (p0 : assertion)
+    (e : typed_expr) (mu : distribution) :
+    (distr_match * assertion list * unifier list) option =
+  let find_both (e1 : typed_expr) (mu1_target : distribution) (e2 : typed_expr)
+      (mu2_target : distribution) :
+      (distribution * distribution * assertion list * unifier list) option =
+    let%bind dm1, rest1, u1 =
+      find_matching_distr_equality
+        ~matches:(fun e1' _ -> are_expr_equal e1' e1)
+        ~evar_split_budget:(evar_split_budget - 1) p0 e1 mu1_target
+    in
+    let%bind mu1' =
+      match dm1 with DMDist (_, mu1') -> Some mu1' | DMConditioning _ -> None
+    in
+    let%bind dm2, rest2, u2 =
+      find_matching_distr_equality
+        ~matches:(fun e2' _ -> are_expr_equal e2' e2)
+        ~evar_split_budget:(evar_split_budget - 1) (Star rest1 |> aoat) e2
+        mu2_target
+    in
+    let%bind mu2' =
+      match dm2 with DMDist (_, mu2') -> Some mu2' | DMConditioning _ -> None
+    in
+    return (mu1', mu2', rest2, u1 @ u2)
+  in
+  match (e.tau, mu) with
+  | TPair (tau1, tau2), IndepProd (mu1, mu2) ->
+      let proj (op : expr_un_op) (tau : basic_var_type) : typed_expr =
+        { expr = Unop (op, e); tau } |> simplify_expr
+      in
+      let%bind mu1', mu2', rest, unifiers =
+        find_both (proj First tau1) mu1 (proj Second tau2) mu2
+      in
+      return (DMDist (e, IndepProd (mu1', mu2')), rest, unifiers)
+  | TPair (tau1, tau2), Id x
+    when evar_split_budget > 0 && is_existential_variable x.tau ->
+      let proj (op : expr_un_op) (tau : basic_var_type) : typed_expr =
+        { expr = Unop (op, e); tau } |> simplify_expr
+      in
+      let fresh_mu_var (tau : basic_var_type) : identifier * distribution =
+        let id = fresh_name ~prefix:"!mu_pair" (fv_distribution mu) in
+        ( id,
+          Id
+            {
+              id;
+              idx = None;
+              tau = { var_type = TDistribution tau; qualifier = VarExistential };
+            } )
+      in
+      let id1, mu1_var = fresh_mu_var tau1 in
+      let id2, mu2_var = fresh_mu_var tau2 in
+      let%bind mu1', mu2', rest, unifiers =
+        find_both (proj First tau1) mu1_var (proj Second tau2) mu2_var
+      in
+      (* [id1]/[id2] are purely internal search targets, never referenced
+         anywhere outside this branch -- drop their (no-op) bindings rather
+         than leak them into the solver's unifier list. *)
+      let unifiers =
+        List.filter unifiers ~f:(fun u ->
+            let id = evar_of_unifier u in
+            (not (equal_identifier id id1)) && not (equal_identifier id id2))
+      in
+      return
+        ( DMDist (e, IndepProd (mu1', mu2')),
+          rest,
+          UEDistr (x, IndepProd (mu1', mu2')) :: unifiers )
+  | ( (TBoolean | TIntegerBounded _ | TInteger | TReal),
+      ( BernoulliF _ | BernoulliI _ | Uniform _ | DeltaV _ | DeltaI _
+      | Marginal _ | Id _ | IndepProd _ ) )
+  | ( TPair _,
+      ( BernoulliF _ | BernoulliI _ | Uniform _ | DeltaV _ | DeltaI _
+      | Marginal _ ) )
+  | TPair _, Id _ ->
+      None
 
 (* ========================================================================== *)
 
@@ -323,7 +477,7 @@ let match_unif_transform_check_determinism (lambda : quantified_identifier list)
     let x : typed_expr = { expr = Id x; tau = tau_x } in
     find_matching_distr_equality
       ~matches:(fun e1 _ -> are_expr_equal x e1)
-      p x mux
+      ~evar_split_budget:1 p x mux
     |> Option.is_some
   in
   let is_deterministic =
@@ -433,5 +587,5 @@ let find_matching_distr (ctx : Z3.context) (lambda : quantified_identifier list)
         ~matches:(fun e1 mu1 ->
           are_expr_equal e1 e
           || match_unif_transform ctx lambda gamma p e1 mu1 e)
-        p e mu
+        ~evar_split_budget:1 p e mu
       >>= checks_all_unifiers_deps lambda

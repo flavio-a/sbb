@@ -56,6 +56,27 @@
   - [ ] arbitrary length tuples, normalize tuples of tuples
   - [x] split pair equalities
   - [ ] match distribution/equality of pairs against separate `fst` and `snd`
+    - [x] extend `find_matching_distr_pair_split` to an unresolved existential
+      `mu` (matching each half against a fresh existential and instantiating
+      `mu` to their `IndepProd` is sound in isolation, but unconditionally
+      caused a search blow-up on `ot-indep-fixed` -- fixed by threading an
+      `evar_split_budget : int` through `find_matching_distr_equality`,
+      spent by one per nested existential-driven split, currently set to `1`
+      at both of its call sites)
+      - [ ] `evar_split_budget = 1` is confirmed empirically safe (full
+        corpus regression clean, `ot-indep-fixed` still fails in ~0ms rather
+        than hanging) but is NOT enough depth for real cases --
+        `test-inputs/temp/ot-indep-fixed-half-1-1` needs budget 2 to fully
+        solve, and budget 2 was tried and found unsafe (it reproduces a
+        smaller-scale version of the same hang, driven by
+        `match_unif_transform_check_determinism` re-entering
+        `find_matching_distr_equality` at full budget for every UNIF-TRANS
+        candidate it checks, not by nesting inside
+        `find_matching_distr_pair_split`'s own recursion). Actually fixing
+        this needs either breaking the `merge_and_dist` ↔ pair-split
+        oscillation directly (rather than just bounding it), or giving
+        `match_unif_transform_check_determinism`'s search its own tighter
+        budget separate from the two genuine top-level entry points.
   - [x] implement `P ⊢ |E<i>| * Q` iff `P ⊢ |E<i>|` and `P * |E<i>| ⊢ Q`, but with constraints on evars
 - [ ] introduce delayed variable changes in `P` when consuming `own(x)`.
   * when I have `own(x) * P ⊢ own(x) * Q` with `P : precise` but `Q` not precise, I can apply any variable change in `P` that depends on `x` being deterministic _before_ consuming the resource `own(x)`. Of course I want to delay this variable change. To do so, I need:
