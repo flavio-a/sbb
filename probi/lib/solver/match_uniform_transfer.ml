@@ -80,7 +80,7 @@ let match_unif_transform_check_f_inv (ctx : Z3.context) (e1' : typed_expr)
     In other words, it matches [e2] if
     - [e2 = f(e1)] for some invertible f, and
     - [e1 ~ U(n)] *)
-let match_unif_transform (ctx : Z3.context)
+let match_uniform_transform ~match_precise:_a (ctx : Z3.context)
     (lambda : quantified_identifier list) (gamma : typed_expr list)
     (p : assertion) (e1 : typed_expr) (mu1 : distribution) (e2 : typed_expr) :
     bool =
@@ -148,9 +148,10 @@ let match_unif_transform (ctx : Z3.context)
     - the rest of [p]'s *-conjuncts, ie. everything not used in the match;
     - the [unifier list] needed to instantiate existential variables so that the
       match holds. *)
-let find_matching_distr (ctx : Z3.context) (lambda : quantified_identifier list)
-    (gamma : typed_expr list) (p : assertion) (e : typed_expr)
-    (mu : distribution) : (distr_match * assertion list * unifier list) option =
+let find_matching_distr ~(match_precise : bool) (ctx : Z3.context)
+    (lambda : quantified_identifier list) (gamma : typed_expr list)
+    (p : assertion) (e : typed_expr) (mu : distribution) :
+    (distr_match * assertion list * unifier list) option =
   (* Printf.sprintf "looking for a match for %s ~ %s" (show_typed_expr e)
     (show_distribution mu)
   |> Stdlib.print_endline; *)
@@ -165,6 +166,6 @@ let find_matching_distr (ctx : Z3.context) (lambda : quantified_identifier list)
       find_matching_distr_equality
         ~matches:(fun e1 mu1 ->
           are_expr_equal e1 e
-          || match_unif_transform ctx lambda gamma p e1 mu1 e)
+          || match_uniform_transform ~match_precise ctx lambda gamma p e1 mu1 e)
         ~evar_split_budget:1 p e mu
       >>= checks_all_unifiers_deps lambda

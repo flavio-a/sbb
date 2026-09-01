@@ -118,3 +118,6 @@ val subst_var_distribution :
     This fails is the variable appears in the distribution and the replacement
     expression is not a value because distributions can't contain expressions.
 *)
+
+val are_expr_equal : typed_expr -> typed_expr -> bool
+(** Decides whether two expressions e1 and e2 are equal, syntactically. *)

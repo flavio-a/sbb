@@ -127,7 +127,7 @@ let make_step_q_inner (ctx : Z3.context) (params : step_inner_param) :
                { prog_vars; lambda; gamma; p; qs = replace_at qs q_out; idx } ))
   | Dist (e, mu) -> (
       (* Tries to find a matching distribution *)
-      match find_matching_distr ctx lambda gamma p e mu with
+      match find_matching_distr ~match_precise:true ctx lambda gamma p e mu with
       | None ->
           (* Not found: goes on *)
           return (SIContinue (false, params))
@@ -143,11 +143,12 @@ let make_step_q_inner (ctx : Z3.context) (params : step_inner_param) :
           let q'_cond = c_unit_r e mu' v' in
           conditioning_helper_inner_q prog_vars lambda gamma qs q'_cond idx p
             p_match ps' unifiers)
-  | Conditioning { eta; v = _; exprs; p = _ } -> (
+  | Conditioning { eta; v = _; exprs; p = p' } -> (
       (* Q' is a conditioning: looks for a matching distribution in P *)
       match
         List.find_map exprs ~f:(fun e ->
-            find_matching_distr ctx lambda gamma p e eta)
+            find_matching_distr ~match_precise:p'.precise ctx lambda gamma p e
+              eta)
       with
       | None ->
           (* Not found: goes on *)
@@ -200,7 +201,7 @@ let make_step_q (ctx : Z3.context) (state : goal) : goal step_stmonad =
   | Pure _ | Sure _ -> fail QNotStep
   | Dist (e, mu) -> (
       (* Tries to find a matching distribution: if found, the goal is solved *)
-      match find_matching_distr ctx lambda gamma p e mu with
+      match find_matching_distr ~match_precise:true ctx lambda gamma p e mu with
       | Some (_, _, unifiers) ->
           (* If found, the goal is solved, but store unifiers in the state *)
           let%bind () = modify_unifiers (fun us -> unifiers @ us) in
@@ -234,11 +235,12 @@ let make_step_q (ctx : Z3.context) (state : goal) : goal step_stmonad =
       in
       let new_lambda = lambda @ [ QIExistential (x', tau_x) ] in
       return { prog_vars; lambda = new_lambda; gamma; p; q = q' }
-  | Conditioning { eta; v; exprs; p = _q' } -> (
+  | Conditioning { eta; v; exprs; p = q' } -> (
       (* Q is a conditioning: looks for a matching distribution in P and applies C-CONS *)
       match
         List.find_map exprs ~f:(fun e ->
-            find_matching_distr ctx lambda gamma p e eta)
+            find_matching_distr ~match_precise:q'.precise ctx lambda gamma p e
+              eta)
       with
       | Some (p_match, ps', unifiers) ->
           (* Found: store unifiers in state and unifies. *)

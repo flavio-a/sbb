@@ -147,7 +147,8 @@ let rec split_and (b : typed_expr) : typed_expr list =
 (* Given two identifiers, sort them in a way that makes the one on the left be
    defined in terms of the one on the right.
 
-   Existential variables should always be defined in terms of something else, then program variables, then conditioning and universal variables. *)
+   Existential variables should always be defined in terms of something else,
+   then program variables, then conditioning and universal variables. *)
 let le_identifiers_kind (x1 : annotated_identifier) (x2 : annotated_identifier)
     : bool =
   let comp = compare_var_qualifier x1.tau.qualifier x2.tau.qualifier in
@@ -357,7 +358,12 @@ let eval_binop (op : expr_bin_op) (e1 : typed_expr) (e2 : typed_expr) : expr =
   | LessThan -> eval_int_comp_op ( < )
   | GreaterOrEqual -> eval_int_comp_op ( >= )
   | GreaterThan -> eval_int_comp_op ( > )
-  | Comma -> e
+  | Comma -> (
+      (* (fst p, snd p) = p *)
+      match (e1.expr, e2.expr) with
+      | Unop (First, e1'), Unop (Second, e2') ->
+          if equal_typed_expr e1' e2' then e1'.expr else e
+      | _ -> e)
 
 (** Simplify expressions in various ways.
 
@@ -710,3 +716,7 @@ let subst_var_distribution (x : annotated_identifier) (subst : typed_expr)
     in
     replace_var_distribution x v mu
   else return mu
+
+(** Decides whether two expressions e1 and e2 are equal, syntactically. *)
+let are_expr_equal (e1 : typed_expr) (e2 : typed_expr) : bool =
+  equal_typed_expr (simplify_expr e1) (simplify_expr e2)

@@ -40,6 +40,15 @@ let%expect_test "fst of non-literal pair is unchanged" =
   { expr = Unop (First, p); tau = TInteger } |> simplify_expr |> print_expr;
   [%expect {| fst(p) |}]
 
+(* (fst p, snd p) simplifies to p *)
+let%expect_test "pair of fst, snd is simplified" =
+  let p = mk_id "p" (TPair (TInteger, TInteger)) in
+  let fstp = { expr = Unop (First, p); tau = TInteger } in
+  let sndp = { expr = Unop (Second, p); tau = TInteger } in
+  { expr = Binop (Comma, fstp, sndp); tau = p.tau }
+  |> simplify_expr |> print_expr;
+  [%expect {| p |}]
+
 let v1 = mk_id "v1" TInteger
 let v2 = mk_id "v2" TInteger
 let v3 = mk_id "v3" TInteger

@@ -120,6 +120,6 @@ let rec is_same_type (tau1 : basic_var_type) (tau2 : basic_var_type) : bool =
   | TReal, TReal -> true
   | TReal, _ -> false
   | TPair (tau11, tau12), TPair (tau21, tau22) ->
-      (* TODO: ignore pairing structure *)
+      (* TODO: ignore pairing nesting *)
       is_same_type tau11 tau21 && is_same_type tau12 tau22
   | TPair _, _ -> false

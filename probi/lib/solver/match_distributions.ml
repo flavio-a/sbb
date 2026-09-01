@@ -96,25 +96,8 @@ type matches_function = typed_expr -> distribution -> bool
 (** Parameters are E1 and µ1 respectively. It must return true if [E1 ~ µ1] in P
     matches [E ~ µ] in Q *)
 
-(** Decides whether two expressions e1 and e2 are equal. *)
-let rec are_expr_equal (e1 : typed_expr) (e2 : typed_expr) : bool =
-  (* Syntactic equality *)
-  (* TODO implementation can be improved *)
-  equal_typed_expr e1 e2
-  ||
-  (* Pair equality *)
-  match e1.tau with
-  | TPair (tau1, tau2) ->
-      let proj (op : expr_un_op) (tau : basic_var_type) (e : typed_expr) :
-          typed_expr =
-        { expr = Unop (op, e); tau } |> simplify_expr
-      in
-      are_expr_equal (proj First tau1 e1) (proj First tau1 e2)
-      && are_expr_equal (proj Second tau2 e1) (proj Second tau2 e2)
-  | TBoolean | TIntegerBounded _ | TInteger | TReal -> false
-
-(** Given expression E and distribution µ, looks for a matching [E ~ µ] in
-    assertion P0.
+(** Given expression [E] and distribution [µ], looks for a "matching assertion"
+    in assertion [P0].
 
     - the simple [E ~ µ] matches.
     - a conditional [C µ -> v . |v = E|] matches.
@@ -131,6 +114,7 @@ let rec find_matching_distr_equality ~(matches : matches_function)
     ~(evar_split_budget : int) (p0 : assertion) (e : typed_expr)
     (mu : distribution) : (distr_match * assertion list * unifier list) option =
   let e = recompute_types e in
+  let p0 = simplify_and_star p0 in
   let rec go (p : assertion) =
     match p.p with
     | Pure _ | Sure _ | Relational _ -> None
@@ -154,8 +138,7 @@ let rec find_matching_distr_equality ~(matches : matches_function)
         let%bind p', ps'', unifiers = res in
         return (p', ps'' @ ps', unifiers)
   in
-  Option.first_some
-    (go (simplify_and_star p0))
+  Option.first_some (go p0)
     (find_matching_distr_pair_split ~evar_split_budget p0 e mu)
 
 (** Fallback for {!find_matching_distr_equality}: when [e] is pair-typed and no
@@ -231,7 +214,7 @@ and find_matching_distr_pair_split ~(evar_split_budget : int) (p0 : assertion)
       (distribution * distribution * assertion list * unifier list) option =
     let%bind dm1, rest1, u1 =
       find_matching_distr_equality
-        ~matches:(fun e1' _ -> are_expr_equal e1' e1)
+        ~matches:(fun e1' _ -> are_expr_equal e1 e1')
         ~evar_split_budget:(evar_split_budget - 1) p0 e1 mu1_target
     in
     let%bind mu1' =
@@ -239,7 +222,7 @@ and find_matching_distr_pair_split ~(evar_split_budget : int) (p0 : assertion)
     in
     let%bind dm2, rest2, u2 =
       find_matching_distr_equality
-        ~matches:(fun e2' _ -> are_expr_equal e2' e2)
+        ~matches:(fun e2' _ -> are_expr_equal e2 e2')
         ~evar_split_budget:(evar_split_budget - 1) (Star rest1 |> aoat) e2
         mu2_target
     in
