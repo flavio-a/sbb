@@ -3,6 +3,7 @@
 open Ir.Types
 open Ir.Program_states
 open Ir.Distribution
+open Encode_program_states
 open Smt_utils
 open Base
 
@@ -41,10 +42,7 @@ let rec probability_of_outcome (ctx : Z3.context) (mu : distribution)
         [ probability_of_outcome ctx mu1 v1; probability_of_outcome ctx mu2 v2 ]
   | Marginal (mu, idx_list), v ->
       probability_of_outcome_marginal ctx mu idx_list v
-  (* Spelled out rather than left to the catch-all below, so that this reads as
-     "not written yet" instead of "not in the support". *)
-  | Bind (_, _, _), _ ->
-      raise (Failure "Can't yet compute the probability of a Bind")
+  | Bind (x, mu, e), v -> probability_of_outcome_bind ctx x mu e v
   | Id { id; tau; idx = _ }, v -> (
       match tau with
       | { var_type = TDistribution tau_output; qualifier = VarUniversal } ->
@@ -62,6 +60,40 @@ let rec probability_of_outcome (ctx : Z3.context) (mu : distribution)
       raise
         (Failure
            "Can't compute the probability of a value that is not in the support")
+
+(** The probability that a push-forward [Bind (x, mu, e)] takes value [v].
+
+    Summing over the preimage: [P(v) = Σ_{w ∈ supp(mu)} [e[x := w] = v] · mu(w)]
+
+    Each guard is decided in OCaml first, and only becomes a Z3 [ite] when it
+    cannot be. When the body is closed in [x] -- which is the common case, and
+    exactly the shape a push-forward match produces -- every guard settles here
+    and the result is a plain sum of the [mu(w)] over the preimage, with no
+    symbolic guard reaching the solver at all. That matters: this sum has one
+    term per element of [supp(mu)], so leaving the guards symbolic would grow
+    the encoding fast (see the blow-up recorded in TODO.md). *)
+and probability_of_outcome_bind (ctx : Z3.context) (x : identifier)
+    (mu : distribution) (e : Ir.Expr_gen.pure_expr) (v : value) : Z3.Expr.expr =
+  let supp = support_of_finite_distribution mu |> Or_error.ok_exn in
+  let terms =
+    all_support supp
+    |> List.filter_map ~f:(fun w ->
+        let e_w = subst_bind_body x e w |> Or_error.ok_exn in
+        let weight = probability_of_outcome ctx mu w in
+        match Ir.Expr_gen.value_of_typed_expr e_w with
+        (* Decided here: the term is either mu(w) or nothing at all. Dropping
+           it outright is what keeps the sum down to the preimage. *)
+        | Some v' -> Option.some_if (equal_value v' v) weight
+        (* The body still has free variables, so the guard has to go to Z3. *)
+        | None ->
+            let guard =
+              equal_encoded ctx
+                (Encode_expr_gen.encode_pure_expr ctx e_w)
+                (encode_program_value ctx v)
+            in
+            Some (Z3.Boolean.mk_ite ctx guard weight (z3_0f ctx)))
+  in
+  if List.is_empty terms then z3_0f ctx else Z3.Arithmetic.mk_add ctx terms
 
 and probability_of_outcome_marginal (ctx : Z3.context) (mu : distribution)
     (idx_list : int list) (v : value) : Z3.Expr.expr =

@@ -254,15 +254,17 @@ let nth_support (supp : finite_distribution_support) :
 
     [Expr_gen.replace_var_pure_expr] already ends in a simplification pass, so
     this evaluates as much as the expression simplifier can. *)
-let eval_bind_body (x : identifier) (e : Expr_gen.pure_expr) (v : value) :
-    value option =
+let subst_bind_body (x : identifier) (e : Expr_gen.pure_expr) (v : value) :
+    Expr_gen.pure_expr Or_error.t =
   match binder_annotation x e with
   (* The binder does not occur: the body is constant in x. *)
-  | None -> Expr_gen.value_of_typed_expr (Expr_gen.simplify_expr_pure e)
-  | Some x_annot ->
-      Expr_gen.replace_var_pure_expr x_annot v e
-      |> Result.ok
-      |> Option.bind ~f:Expr_gen.value_of_typed_expr
+  | None -> return (Expr_gen.simplify_expr_pure e)
+  | Some x_annot -> Expr_gen.replace_var_pure_expr x_annot v e
+
+let eval_bind_body (x : identifier) (e : Expr_gen.pure_expr) (v : value) :
+    value option =
+  subst_bind_body x e v |> Result.ok
+  |> Option.bind ~f:Expr_gen.value_of_typed_expr
 
 (** The support containing exactly the given values, or [None] when the shape
     cannot be expressed.

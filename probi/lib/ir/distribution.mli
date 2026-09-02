@@ -55,11 +55,17 @@ val mk_bind :
 
     It also α-renames [x] if it would shadow a free variable of [mu]. *)
 
+val subst_bind_body :
+  identifier -> Expr_gen.pure_expr -> value -> Expr_gen.pure_expr Or_error.t
+(** [subst_bind_body x e v] substitutes [v] for the bound variable of a [Bind]
+    body and simplifies. The result still mentions whatever other free variables
+    [e] had. *)
+
 val eval_bind_body : identifier -> Expr_gen.pure_expr -> value -> value option
-(** [eval_bind_body x e v] evaluates a [Bind] body at one value of the bound
-    variable, or returns [None] when it cannot be reduced to a value -- either
-    because [e] mentions free variables besides [x], or because the substitution
-    failed. [None] means "unknown", never "impossible". *)
+(** [eval_bind_body x e v] is {!subst_bind_body} followed by reading a value off
+    the result, or [None] when it does not reduce to one -- either because [e]
+    mentions free variables besides [x], or because the substitution failed.
+    [None] means "unknown", never "impossible". *)
 
 type finite_distribution_support =
   | FSBoolean of (bool * bool)
