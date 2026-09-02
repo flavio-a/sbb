@@ -34,6 +34,12 @@ probi/test/test-all-inputs.sh &> probi/test/test-all-inputs-output.txt
 git diff probi/test/test-all-inputs-output.txt
 ```
 
+One-shot check for result changes (timing changes ignored) on any file in `test-inputs/`:
+
+```sh
+probi/test/check-no-regression.sh
+```
+
 Formatting is enforced by `dune fmt` and
 run automatically by the local pre-commit hook.
 There is no separate lint step; `dune build` surfaces type errors and `.mli` mismatches.
@@ -162,8 +168,10 @@ proved/still open and why).
   assuming a test input "should" already succeed — several are intentionally-open research
   questions, e.g. `ot-indep-fixed`, `otp-binary`). Update it when you add/fix a rule or resolve a
   test input, rather than tracking that state elsewhere.
-- Almost every `.ml` module under `probi/lib/ir/` has a matching `.mli` — treat the `.mli` as the
-  intended public contract for that module; keep both in sync when changing signatures.
+- keep top-level bullet points in `TODO.md` short and concise. Detailed explanations of design
+  decision can go either in module/function docstring, or in sub-points
+- Whenever an `.ml` module has a matching `.mli`, treat the `.mli` as the intended
+  public contract for that module; keep both in sync when changing signatures.
 - `Local_config.get()` header comment notes it was "Generated with Claude Sonnet 4.6" — it's
   fine to keep extending this file the same way (single global config record + cmdliner term).
 - New solver rules belong in `solver/steps_spec/` (one file per rule) and get wired into either

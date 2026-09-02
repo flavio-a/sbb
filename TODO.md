@@ -1,7 +1,7 @@
 # Current timeline
 - [x] best-effort ∧-elimination
   - [x] transform `|.| ∧ P` -> `|.| * P`
-  - [x] transform `x1 ~ mu1 ∧ x2 ~ mu2` -> `(x1, x2) ~ mu12` with the right constraints on `mu12`
+  - [x] transform `x1 ~ µ1 ∧ x2 ~ µ2` -> `(x1, x2) ~ µ12` with the right constraints on `µ12`
     - [x] add and existential quantifier around the new distribution
   - [x] top-level ∧ on the rhs becomes two goals (rule)
 - [ ] normalizing (invertible) rules
@@ -9,14 +9,14 @@
   - [x] remove existential quantifiers in the premise
     - [x] move universal constraints to the premise
   - [x] simplify expressions
-  - [ ] split *-conjuncts on (program and existential) variables
+  - NOT DOING: split *-conjuncts on (program and existential) variables
   - [x] remove more variables (eg. universal that are equal to something?)
-  - [ ] TODO encode `eta(v) != 0` => `P(v) ⊢ Q(v)` (currently proves for all `v` period, including null-prob ones)
+  - [ ] encode `eta(v) != 0` => `P(v) ⊢ Q(v)` (currently proves for all `v` period, including null-prob ones)
 - [ ] evars
   - [x] matching
     - [ ] improve `Solver.Assertions_utils.are_expr_equal`
     - [x] as-rewrite
-    - [ ] magic for product distributions and marginals
+    - [x] magic for product distributions and marginals
     - [x] change of variable for uniform distributions (match `z ~ U(n)` to `x ~ U(n)` with the side condition `|z = (x + y) % n|` and `y` deterministic)
   - [x] unification
 - solver
@@ -38,7 +38,7 @@
   - [x] prove pure/sure facts in `Q` independently and add them in `P` for the rest
     - basically code `P ⊢ |E<i>| * Q` iff `P ⊢ |E<i>|` and `P * |E<i>| ⊢ Q`
     - how does this interact with existentials? I have to force a unique resolution (which is bad because one side may not have enough information to resolve the existential)
-  - [ ] add a (backtracking) step that tries to match `e ~ mu` with `e' ~ mu'` when there exists a function `f`  not necessarily invertible such that `e = f(e')`
+  - [ ] add a (backtracking) step that tries to match `e ~ µ` with `e' ~ µ'` when there exists a function `f`  not necessarily invertible such that `e = f(e')`
 - [x] frame inference
   - [x] le with randomized universal variables
   - [x] search for irrelevant *-disjuncts in P
@@ -47,33 +47,28 @@
 - [x] move non-program variables from `parsed_file.variables_types` to `lambda` (so all remaining variables in `parsed_file.variables_types` are program variables)
   - [x] implement this change in the types
 - [x] existential through conditioning: allow to instantiate a conditioning through an existential, but enforce the same unification across all instantiations
-- [x] implement `marginal(mu)[i] = mu'` as a kind of distribution itself and not as something special in `expr`
-  - [x] add `marginal(mu)[i]` in `distribution`
+- [x] implement `marginal(µ)[i] = µ'` as a kind of distribution itself and not as something special in `expr`
+  - [x] add `marginal(µ)[i]` in `distribution`
   - [x] add an `EqualDistributions` kind of `expr`
-  - [x] add rewriting for `EqualDistributions`
+  - [ ] add rewriting for `EqualDistributions`
 - [x] remove variables starting from `Q` and constructing the set of "reachable" variables from there
 - [ ] better existential matching through marginals constraints
   - [ ] arbitrary length tuples, normalize tuples of tuples
   - [x] split pair equalities
   - [x] match distribution/equality of pairs against separate `fst` and `snd`
     - `find_matching_distr_pair_split` extends to an unresolved existential
-      `mu`: each half is matched against a fresh existential and, on success,
-      `mu` is instantiated to their `IndepProd`. This needs no fuel/budget --
-      the recursion is structurally decreasing on the searched expression's
-      TYPE (the split only fires on a `TPair` type, and both halves target
-      its strict-subterm component types), not on the expression itself, so
-      depth is bounded by the pair-nesting depth of the type alone.
+      `µ`: each half is matched against a fresh existential and, on success,
+      `µ` is instantiated to their `IndepProd`.
     - each half is searched with the caller's own matcher (not bare syntactic
       equality), re-instantiated at that half's projection, so UNIF-TRANS
       applies to the halves too.
   - [x] implement `P ⊢ |E<i>| * Q` iff `P ⊢ |E<i>|` and `P * |E<i>| ⊢ Q`, but with constraints on evars
-- [ ] `solve_goal_precise` can hang (not time out) on a precise goal of quite
-  modest size. Repro: `P = m0 ~ mu0 * m1 ~ mu1 * d ~ Ber(0.5) * r0 ~ U(32) * r1 ~ U(32)`
-  (with `mu0, mu1 : Distr(Int[32])` universal) `⊢ ((r1, r0), ¬d) ~ U(32) ⊗ U(32) ⊗ Ber(0.5)`
-  runs for minutes with no output. `-t 500` does not help, so the cost is in
-  prob-space/Z3-term construction, not in the `Z3.Solver.check` that honours
-  the timeout. Needs either a size guard before encoding, or a wall-clock
-  budget around the whole of `solve_goal_precise`.
+  - [ ] match `fst` and `snd` against conditionings, not only plain `E ~ µ`
+    - I think this is needed for (and enough to solve) `pir-indep`
+    - this requires merging two conditionings, so it must be guarded by precision checks
+- [ ] `solve_goal_precise` can hang (not time out) on a precise goal of modest size.
+  - Repro: with `mu0, mu1 : Distr(Int[32])` universal, `P = m0 ~ mu0 * m1 ~ mu1 * d ~ Ber(0.5) * r0 ~ U(32) * r1 ~ U(32) ⊢ ((r1, r0), ¬d) ~ U(32) ⊗ U(32) ⊗ Ber(0.5)` runs for minutes with no output
+  - needs either a size guard before encoding, or a wall-clock budget around the whole of `solve_goal_precise`.
 - [ ] introduce delayed variable changes in `P` when consuming `own(x)`.
   * when I have `own(x) * P ⊢ own(x) * Q` with `P : precise` but `Q` not precise, I can apply any variable change in `P` that depends on `x` being deterministic _before_ consuming the resource `own(x)`. Of course I want to delay this variable change. To do so, I need:
   - [ ] to remember that I can still use `own(x)` for a variable change (easy)
@@ -82,6 +77,7 @@
 - [x] use unique global counter to make sure fresh names are fresh even comparing to stuff that existed previously/will exist in the future
 - [x] `precise_assertions.make_precise_assertion`: TODO rename bound variables on conds to avoid captures
 - [ ] better substitution: currently if `false = ¬d`, `¬d` doesn't get replaced by `false`. Ideally I should observe that `false = ¬d` can be rewritten as `d = true`
+- [ ] add a split in gamma for `e1 /\ e2` to become two separate entries
 
 - [x] extend types: bounded integers
   - [x] support in ast and parser
@@ -102,12 +98,43 @@ Two big steps
 1. better equality with pairs/tuples
   - [ ] arbitrary length tuples, normalize tuples of tuples
   - [x] split tuples equalities, eg. `(x1, x2) = (v1, v2)` into `(x1 = v1) /\ (x2 = v2)`
-  - [ ] match distribution/equality of pairs against separate `fst` and `snd`
+  - [x] match distribution/equality of pairs against separate `fst` and `snd`
 2. match a distribution through a function (backtracking step?)
-  - example: `(x1, x2, x3) ~ mu123` should match `(x1, x2 + x3 % 101) ~ ?mu`
+  - example: `(x1, x2, x3) ~ µ123` should match `(x1, x2 + x3 % 101) ~ ?µ`
   - [ ] this requires finding that `(x1, x2 + x3 % p)` is a function of `(x1, x2, x3)`
-  - [ ] this also requires unifying `?mu` with `mu123 >= \(x1, x2, x3) -> (x1, x2 + x3 % 101)`. In particular, I need a syntax to express that.
-    - CANDIDATE: `Bind("x", mu, expr["x"])`. This is the distribution of `expr` when `"x"` is bound to the output of `mu`. Standard monadic bind.
+  - [ ] this also requires unifying `?µ` with `µ123 >= \(x1, x2, x3) -> (x1, x2 + x3 % 101)`. In particular, I need a syntax to express that.
+    - CANDIDATE: `Bind("x", µ, expr["x"])`. This is the distribution of `expr` when `"x"` is bound to the output of `µ`. Standard monadic bind.
+
+# Known soundness gaps in `sure_q` (need a bigger refactor)
+
+Both are about the `ExistsDefEq` branch of `Steps_spec.Sure_q.sure_q`, which
+discharges a pure goal `[?x = R]` by substituting `?x := R` everywhere and
+dropping the obligation as vacuous. Neither is triggered by the current corpus:
+found while tracing `test-inputs/temp/ot-indep-fixed-half-1-1`, where the three
+`[marginal(#mu)[i] = mu_own@i]` constraints produced by `merge_and_dist` are
+eliminated this way (correctly, in that case) and the `mu_own@i` are then
+dropped from `Λ` by `remove_variables`.
+
+- [ ] `ExistsDefEq` does not check the order of `Λ` before substituting
+  - `?x := R` is applied with no check that every free variable of `R` is
+    quantified *before* `?x` in `Λ`.
+  - benign in the trace above only because `mu_own@0..2` and `#mu` are a
+    contiguous block of `∃` (which commute), even though `#mu` comes later.
+  - unsound as soon as a `∀` or a `C v <- η` sits between `?x` and an evar
+    occurring in `R`: the earlier evar then secretly depends on a variable
+    chosen after it.
+  - fix needs a real scope discipline on `Λ` (or hoisting the evar), not a
+    local guard.
+- [ ] the witness chosen by `ExistsDefEq` is never recorded in `step_info`
+  - normalizing steps have type `goal -> step_output` and carry no
+    `step_info`, so `?x := R` never reaches `info.unifiers`.
+  - `instantiate_conditioning_var` relies on unifiers for evars above the
+    conditioning being forced equal across all instantiation branches; an evar
+    resolved by `sure_q` inside a branch bypasses that check entirely.
+  - to confirm: build an input where an evar above a `C` is resolved by
+    `sure_q` differently in two branches.
+  - fix needs normalizing steps to thread `step_info` (i.e. `step` becomes
+    `goal -> step_output step_stmonad` or similar).
 
 # Test inputs
 - [x] [conditional-indep](test-inputs/conditional-indep): conditionals instantiation
