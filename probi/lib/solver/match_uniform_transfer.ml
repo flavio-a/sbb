@@ -29,6 +29,10 @@ let rec check_mu_uniform (mu : distribution) : basic_var_type option =
       let%bind tau_2 = check_mu_uniform mu2 in
       return (TPair (tau_1, tau_2))
   | Marginal (_mu, _idx_list) -> None (* TODO not supported yet *)
+  (* TODO approximation: a push-forward of a uniform is uniform exactly when
+     the body is a bijection on the support, which Invert_functions can already
+     decide. *)
+  | Bind (_, _, _) -> None
   | Id _ -> None (* TODO approximation *)
 
 (** Checks if [E] is owned in [P]. Simplified search.

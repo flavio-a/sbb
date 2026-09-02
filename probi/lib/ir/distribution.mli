@@ -13,8 +13,47 @@ type distribution =
   | DeltaI of annotated_identifier
   | IndepProd of distribution * distribution
   | Marginal of distribution * int list
+  | Bind of identifier * distribution * Expr_gen.pure_expr
+      (** [Bind (x, mu, e)] is the distribution of [e] when [x] is bound to the
+          output of [mu]: monadic bind, ie. the push-forward of [mu] along
+          [fun x -> e].
+
+          This is the only binder in [distribution], and [equal_distribution] is
+          α-aware on it accordingly.
+
+          The body is an {!Expr_gen.pure_expr}, so it cannot mention another
+          distribution: distributions stay first order, and evaluating one never
+          recurses back into distribution evaluation.
+
+          Pattern-match on this constructor freely, but build one with
+          {!mk_bind}, which enforces the invariants the rest of this module
+          assumes. *)
   | Id of annotated_identifier
-[@@deriving eq, show]
+[@@deriving show]
+
+val equal_distribution : distribution -> distribution -> bool
+(** Equality of distributions, α-aware on {!Bind}: two binds that differ only in
+    the name of their bound variable are equal. *)
+
+val mk_bind :
+  identifier -> distribution -> Expr_gen.pure_expr -> distribution Or_error.t
+(** [mk_bind x mu e] builds [Bind (x, mu, e)], checking that
+
+    - every occurrence of [x] in [e] is qualified [VarBind] and typed as [mu]'s
+      output;
+    - [e] mentions no program variable. A distribution's probabilities must not
+      depend on the program state, and concretely [Smtencoding] has no state
+      accessors to encode one with ([prob_measure] is [atom -> Z3.Expr.expr]).
+      Quantified variables are fine: they encode by bare name, matching how
+      [Encode_program_states.make_vars_accessors] names them.
+
+    It also α-renames [x] if it would shadow a free variable of [mu]. *)
+
+val eval_bind_body : identifier -> Expr_gen.pure_expr -> value -> value option
+(** [eval_bind_body x e v] evaluates a [Bind] body at one value of the bound
+    variable, or returns [None] when it cannot be reduced to a value -- either
+    because [e] mentions free variables besides [x], or because the substitution
+    failed. [None] means "unknown", never "impossible". *)
 
 type finite_distribution_support =
   | FSBoolean of (bool * bool)

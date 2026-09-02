@@ -94,7 +94,7 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
           | DeltaV (BooleanV b) ->
               Option.some_if (Float.equal p2 (if b then 1.0 else 0.0)) []
           | BernoulliI _ | Uniform _ | DeltaV _ | DeltaI _ | IndepProd _
-          | Marginal _ | Id _ ->
+          | Marginal _ | Bind _ | Id _ ->
               None)
       | BernoulliI x2 -> (
           if is_existential_variable x2.tau then
@@ -104,7 +104,9 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
             | BernoulliI x1 -> [ UEBasicI (x2, x1) ] |> return
             | DeltaV (BooleanV b) ->
                 [ UEBasicV (x2, RealV (if b then 1.0 else 0.0)) ] |> return
-            | Uniform _ | DeltaV _ | DeltaI _ | IndepProd _ | Marginal _ -> None
+            | Uniform _ | DeltaV _ | DeltaI _ | IndepProd _ | Marginal _
+            | Bind _ ->
+                None
             | Id _ -> None
           else
             (* Else it still matches itself *)
@@ -112,13 +114,13 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
             | BernoulliI x1 ->
                 Option.some_if (equal_annotated_identifier x1 x2) []
             | BernoulliF _ | Uniform _ | DeltaV _ | DeltaI _ | IndepProd _
-            | Marginal _ | Id _ ->
+            | Marginal _ | Bind _ | Id _ ->
                 None)
       | Uniform n2 -> (
           match mu1 with
           | Uniform n1 -> Option.some_if (Int.equal n1 n2) []
           | BernoulliF _ | BernoulliI _ | DeltaV _ | DeltaI _ | IndepProd _
-          | Marginal _ ->
+          | Marginal _ | Bind _ ->
               None
           | Id _ -> None)
       | DeltaV v2 -> (
@@ -130,7 +132,7 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
               | IntegerV _ | RealV _ | PairV (_, _) -> None)
           | DeltaV v1 -> Option.some_if (equal_value v1 v2) []
           | DeltaI _ (* TODO *) | Uniform _ (* TODO *) | IndepProd _ (* TODO *)
-          | BernoulliI _ | Marginal _ | Id _ ->
+          | BernoulliI _ | Marginal _ | Bind _ | Id _ ->
               None)
       | DeltaI x2 -> (
           if is_existential_variable x2.tau then
@@ -139,14 +141,14 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
             | DeltaV v -> [ UEBasicV (x2, v) ] |> return
             | DeltaI x1 -> [ UEBasicI (x2, x1) ] |> return
             | BernoulliF _ | BernoulliI _ -> None (* TODO *)
-            | Uniform _ | IndepProd _ | Marginal _ -> None
+            | Uniform _ | IndepProd _ | Marginal _ | Bind _ -> None
             | Id _ -> None
           else
             (* Else it still matches itself *)
             match mu1 with
             | DeltaI x1 -> Option.some_if (equal_annotated_identifier x1 x2) []
             | BernoulliF _ | BernoulliI _ | Uniform _ | DeltaV _ | IndepProd _
-            | Marginal _ | Id _ ->
+            | Marginal _ | Bind _ | Id _ ->
                 None)
       | IndepProd (mu21, mu22) -> (
           match mu1 with
@@ -163,7 +165,11 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
               in
               go mu1' mu2'
           | DeltaV _ (* TODO *) | DeltaI _ (* TODO *) | Id _ -> None
-          | BernoulliF _ | BernoulliI _ | Uniform _ | IndepProd _ -> None)
+          | BernoulliF _ | BernoulliI _ | Uniform _ | IndepProd _ | Bind _ ->
+              None)
+      (* A Bind in the goal is not unified against anything yet: see the
+         Bind-vs-Bind case added on top of this. *)
+      | Bind _ -> None
       | Id x2 -> (
           if is_existential_variable x2.tau then
             (* If x2 is an existential variable, just instantiate it *)
@@ -173,7 +179,7 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
             match mu1 with
             | Id x1 -> Option.some_if (equal_annotated_identifier x1 x2) []
             | BernoulliF _ | BernoulliI _ | DeltaV _ | DeltaI _ | IndepProd _
-            | Marginal _ | Uniform _ ->
+            | Marginal _ | Bind _ | Uniform _ ->
                 None)
     in
     go mu1 mu2

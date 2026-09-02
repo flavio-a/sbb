@@ -41,6 +41,10 @@ let rec probability_of_outcome (ctx : Z3.context) (mu : distribution)
         [ probability_of_outcome ctx mu1 v1; probability_of_outcome ctx mu2 v2 ]
   | Marginal (mu, idx_list), v ->
       probability_of_outcome_marginal ctx mu idx_list v
+  (* Spelled out rather than left to the catch-all below, so that this reads as
+     "not written yet" instead of "not in the support". *)
+  | Bind (_, _, _), _ ->
+      raise (Failure "Can't yet compute the probability of a Bind")
   | Id { id; tau; idx = _ }, v -> (
       match tau with
       | { var_type = TDistribution tau_output; qualifier = VarUniversal } ->
