@@ -31,20 +31,14 @@ let pair (a : typed_expr) (b : typed_expr) : typed_expr =
   { expr = Binop (Comma, a, b); tau = TPair (a.tau, b.tau) }
 
 (* ========================================================================== *)
-(* find_matching_distr_equality: pair-split fallback *)
+(* find_matching_distr: pair-split fallback *)
 
 let x1 = mk_id "x1" TBoolean
 let x2 = mk_id "x2" (TIntegerBounded 10)
 let pair12 = pair x1 x2
 let flip = BernoulliF 0.5
 let unif10 = Uniform 10
-
-(* Matches whatever expression the current search level is targeting, the same
-   way find_matching_distr's top-level builder does, minus UNIF-TRANS (which
-   needs a Z3 [ctx]; exercised in the find_matching_distr tests below). *)
-let matches_e (target : typed_expr) (e1 : typed_expr) (_ : distribution) : bool
-    =
-  are_expr_equal e1 target
+let ctx = Z3.mk_context []
 
 let string_of_distr_match (dm : distr_match) : string =
   match dm with
@@ -73,7 +67,7 @@ let print_result (result : (distr_match * assertion list * unifier list) option)
 let%expect_test "pair-split matches a ground IndepProd against separate P facts"
     =
   let p0 = Star [ aoat (Dist (x1, flip)); aoat (Dist (x2, unif10)) ] |> aoat in
-  find_matching_distr_equality ~make_matches:matches_e p0 pair12
+  find_matching_distr ~match_precise:true ctx [] [] p0 pair12
     (IndepProd (flip, unif10))
   |> print_result;
   [%expect
@@ -87,7 +81,7 @@ let%expect_test
     "pair-split instantiates an unresolved existential mu to the matched \
      IndepProd" =
   let p0 = Star [ aoat (Dist (x1, flip)); aoat (Dist (x2, unif10)) ] |> aoat in
-  find_matching_distr_equality ~make_matches:matches_e p0 pair12
+  find_matching_distr ~match_precise:true ctx [] [] p0 pair12
     (mk_dist_evar "?mu" (TPair (TBoolean, TIntegerBounded 10)))
   |> print_result;
   [%expect
@@ -117,7 +111,7 @@ let%expect_test "a doubly-nested existential pair is split all the way down" =
     |> aoat
   in
   let e_nested = pair x1 (pair x2 x3) in
-  find_matching_distr_equality ~make_matches:matches_e p0 e_nested
+  find_matching_distr ~match_precise:true ctx [] [] p0 e_nested
     (mk_dist_evar "?mu_outer" e_nested.tau)
   |> print_result;
   [%expect
@@ -129,7 +123,7 @@ let%expect_test "a doubly-nested existential pair is split all the way down" =
 
 let%expect_test "pair-split fails if only one component is owned by P" =
   let p0 = aoat (Dist (x1, flip)) in
-  find_matching_distr_equality ~make_matches:matches_e p0 pair12
+  find_matching_distr ~match_precise:true ctx [] [] p0 pair12
     (IndepProd (flip, unif10))
   |> print_result;
   [%expect {| None |}]
@@ -146,7 +140,7 @@ let%expect_test "pair-split leaves unrelated *-conjuncts in the leftover" =
       ]
     |> aoat
   in
-  find_matching_distr_equality ~make_matches:matches_e p0 pair12
+  find_matching_distr ~match_precise:true ctx [] [] p0 pair12
     (IndepProd (flip, unif10))
   |> print_result;
   [%expect
@@ -158,8 +152,6 @@ let%expect_test "pair-split leaves unrelated *-conjuncts in the leftover" =
 
 (* ========================================================================== *)
 (* find_matching_distr: UNIF-TRANS reaches inside a pair-split half *)
-
-let ctx = Z3.mk_context []
 
 (* The half of a pair-split is searched with the caller's matching policy, not
    with bare syntactic equality, so UNIF-TRANS applies to it: P owns d, and the
@@ -177,5 +169,55 @@ let%expect_test "a pair-split half is matched through UNIF-TRANS" =
     {|
     DMDist ((x2{1} , ¬(d{1})), U(10) ⊗ Ber(0.50))
     rest:
+    unifiers: []
+    |}]
+
+(* ========================================================================== *)
+(* find_matching_distr: change of variable but not precise *)
+
+let k = mk_id "k" TBoolean
+let m = mk_id "m" TBoolean
+let xor k m = { expr = Binop (Xor, k, m); tau = TBoolean }
+
+let v : typed_expr =
+  {
+    expr =
+      Id
+        {
+          id = "v";
+          idx = None;
+          tau = { var_type = TBasic TBoolean; qualifier = VarConditioning };
+        };
+    tau = TBoolean;
+  }
+
+let ber25 = BernoulliF 0.25
+
+(* When looking for a match with UNIF-TRANS a change of variable may be needed.
+   It can always happen with a quantified variable, but not with a owned
+   variable when the distribution being matched is not precise (eg. a
+   conditioning). *)
+let%expect_test "UNIF-TRANS not precise, program variable" =
+  let p0 = Star [ aoat (Dist (k, flip)); aoat (Dist (m, ber25)) ] |> aoat in
+  find_matching_distr ~match_precise:false ctx
+    [ Solver.State_t.QIConditioning ("v", ber25) ]
+    [] p0 (xor k m) flip
+  |> print_result;
+  [%expect {| None |}]
+
+(* When looking for a match with UNIF-TRANS a change of variable may be needed.
+   It can always happen with a quantified variable, but not with a owned
+   variable when the distribution being matched is not precise (eg. a
+   conditioning). *)
+let%expect_test "UNIF-TRANS not precise, universal variable" =
+  let p0 = Star [ aoat (Dist (k, flip)); aoat (Dist (m, ber25)) ] |> aoat in
+  find_matching_distr ~match_precise:false ctx
+    [ Solver.State_t.QIConditioning ("v", ber25) ]
+    [] p0 (xor k v) flip
+  |> print_result;
+  [%expect
+    {|
+    DMDist ((k{1} ⊕ v), Ber(0.50))
+    rest: m{1} ~ Ber(0.25)
     unifiers: []
     |}]

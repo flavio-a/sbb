@@ -10,6 +10,22 @@ open Match_uniform_transfer
 open Base
 open Base.Option.Let_syntax
 
+(** The piece of the premise [P] found to justify a goal [e ~ mu], as returned
+    by {!find_matching_distr} and {!find_matching_distr_equality}. *)
+type distr_match =
+  | DMDist of typed_expr * distribution
+      (** A plain [e1 ~ mu1] leaf of [P] justifying the goal: either a [Dist]
+          leaf found directly in [P], or one implicitly derived (constant
+          expression, change of variable via UNIF-TRANS, or a pair-split
+          recombination) -- see {!find_matching_distr}. *)
+  | DMConditioning of decorated_conditioning
+      (** A [Conditioning] node of [P] whose list of expressions contains a
+          match for the goal's expression. *)
+
+type matches_function = typed_expr -> distribution -> bool
+(** Parameters are E1 and µ1 respectively. It must return true if [E1 ~ µ1] in P
+    matches [E ~ µ] in Q *)
+
 (* ========================================================================== *)
 (* Constant expressions *)
 
@@ -74,28 +90,7 @@ let constant_expr_distribution (lambda : quantified_identifier list)
   go e
 
 (* ========================================================================== *)
-(* find_match_distr, parametric on the matching of expressions *)
-
-(* Returns an evaluation of f that returns Some, and returns None if there is no
-   such element. Also returns the rest of the list. *)
-let find_map_and_rest ~(f : 'a -> 'b option) : 'a list -> 'b option * 'a list =
-  let rec go (acc : 'a list) (xs : 'a list) =
-    match xs with
-    | [] -> (None, List.rev acc)
-    | x :: xs -> (
-        match f x with
-        | None -> go (x :: acc) xs
-        | Some v -> (Some v, List.rev_append acc xs))
-  in
-  go []
-
-type distr_match =
-  | DMDist of typed_expr * distribution
-  | DMConditioning of decorated_conditioning
-
-type matches_function = typed_expr -> distribution -> bool
-(** Parameters are E1 and µ1 respectively. It must return true if [E1 ~ µ1] in P
-    matches [E ~ µ] in Q *)
+(* Constant expressions *)
 
 type matcher_builder = typed_expr -> matches_function
 (** Builds the {!matches_function} for one *target* expression E.
@@ -108,55 +103,15 @@ type matcher_builder = typed_expr -> matches_function
     equality, UNIF-TRANS, ...) against its own target, instead of degrading to
     bare syntactic equality on the halves. *)
 
-(** Given expression [E] and distribution [µ], looks for a "matching assertion"
-    in assertion [P0].
-
-    - the simple [E ~ µ] matches.
-    - a conditional [C µ -> v . |v = E|] matches.
-    - if µ1 is uniform, [E1 ~ µ1] matches if there is an invertible function f
-      such that E = f(E1).
-
-    Returns a matching assertion, the rest of *-conjuncts in P and the
-    unification needed.
-
-    Note that, in the case of E = f(E1), the matching assertion is [E ~ µ] even
-    though it doesn't appear in P. This is implicitly adding a "change of
-    variable" in P between E and E1.
-
-    [make_matches] is instantiated at [e] here, and threaded (not instantiated)
-    into {!find_matching_distr_pair_split} so it can be re-instantiated at each
-    projection. See {!matcher_builder}. *)
-let rec find_matching_distr_equality ~(make_matches : matcher_builder)
-    (p0 : assertion) (e : typed_expr) (mu : distribution) :
-    (distr_match * assertion list * unifier list) option =
-  let e = recompute_types e in
-  let matches = make_matches e in
-  let p0 = simplify_and_star p0 in
-  let rec go (p : assertion) =
-    match p.p with
-    | Pure _ | Sure _ | Relational _ -> None
-    | And _ -> None
-    | Exist (_, _, _) -> None
-    | Dist (e1, mu1) ->
-        let e1 = recompute_types e1 in
-        let%bind () = Option.some_if (matches e1 mu1) () in
-        let%bind unifiers = unify_distrs mu1 mu in
-        return (DMDist (e, mu1), [], unifiers)
-    | Conditioning { eta; v; exprs; p } ->
-        (* First, look for an expression that matches E *)
-        (* TODO add match_unif_transform here too? *)
-        let%bind _ = List.find exprs ~f:(fun e1 -> matches e1 eta) in
-        (* If there is one, checks if mu and eta are unifiable *)
-        let%bind unifiers = unify_distrs eta mu in
-        return (DMConditioning { eta; v; exprs; p }, [], unifiers)
-    | Star ps ->
-        (* Goes through ps and gets a match *)
-        let res, ps' = find_map_and_rest ps ~f:go in
-        let%bind p', ps'', unifiers = res in
-        return (p', ps'' @ ps', unifiers)
-  in
-  Option.first_some (go p0)
-    (find_matching_distr_pair_split ~make_matches p0 e mu)
+type equality_matcher =
+  make_matches:matcher_builder ->
+  assertion ->
+  typed_expr ->
+  distribution ->
+  (distr_match * assertion list * unifier list) option
+(** The type of {!find_matching_distr_equality}, threaded into
+    {!find_matching_distr_pair_split} as a parameter (rather than called by
+    name) so the two functions don't need to be mutually recursive. *)
 
 (** Fallback for {!find_matching_distr_equality}: when [e] is pair-typed and no
     single *-conjunct of [p0] matches the whole pair, tries to match [fst e] and
@@ -175,13 +130,12 @@ let rec find_matching_distr_equality ~(make_matches : matcher_builder)
     so splitting a match for it into two independent sub-matches the way
     [IndepProd] allows would be unsound.
 
-    This recursion needs no fuel/budget to terminate: it is structurally
-    decreasing on [e]'s type (not [e] itself) -- the split only fires when
-    [e.tau] is [TPair (tau1, tau2)], and both sub-searches ({!find_both}) target
-    expressions typed [tau1]/[tau2], strict subterms of it, so depth is bounded
-    by the pair-nesting depth of [e.tau]. It is NOT decreasing on the
-    expression: [fst q] is bigger than [q] when [q] isn't already a literal
-    pair.
+    This recursion is structurally decreasing on [e]'s type and thus terminating
+    -- the split only fires when [e.tau] is [TPair (tau1, tau2)], and both
+    sub-searches ({!find_both}) target expressions typed [tau1]/[tau2], strict
+    subterms of it, so depth is bounded by the pair-nesting depth of [e.tau]. It
+    is NOT decreasing on the expression itself: [fst q] is bigger than [q] when
+    [q] isn't already a literal pair.
 
     The two sub-searches are threaded (the second searches only the leftover of
     the first) so the same *-conjunct of [p0] can't be consumed by both. Both
@@ -205,9 +159,10 @@ let rec find_matching_distr_equality ~(make_matches : matcher_builder)
     seeing a conjunct that the first half has already taken is not
     double-spending. Only the [p0] threading above, which is what actually
     consumes, needs to shrink. *)
-and find_matching_distr_pair_split ~(make_matches : matcher_builder)
-    (p0 : assertion) (e : typed_expr) (mu : distribution) :
-    (distr_match * assertion list * unifier list) option =
+let find_matching_distr_pair_split
+    ~(find_matching_distr_equality : equality_matcher)
+    ~(make_matches : matcher_builder) (p0 : assertion) (e : typed_expr)
+    (mu : distribution) : (distr_match * assertion list * unifier list) option =
   let find_both (e1 : typed_expr) (mu1_target : distribution) (e2 : typed_expr)
       (mu2_target : distribution) :
       (distribution * distribution * assertion list * unifier list) option =
@@ -269,37 +224,78 @@ and find_matching_distr_pair_split ~(make_matches : matcher_builder)
           UEDistr (x, IndepProd (mu1', mu2')) :: unifiers )
   | _ -> None
 
-(** Looks for something that can play the role of [e ~ µ] from the goal. Tries,
-    in order (from cheapest to most expensive):
-    + [e] is a constant expression (see {!constant_expr_distribution}): no
-      search in [p] is needed, and nothing is consumed from it.
-    + direct syntactic equality with some [e1 ~ µ1] in [p].
-    + the UNIF-TRANS rule: [e] matches [e1 ~ µ1] in [p] when [µ1] is uniform and
-      [e] is an invertible function of [e1].
-    + failing all of the above on a pair-typed [e], the pair-split fallback (see
-      {!find_matching_distr_pair_split}), which retries the two halves
-      separately with these same rules.
+(* ========================================================================== *)
+(* find_match_distr, parametric on the matching of expressions *)
 
-    Arguments:
-    - [ctx] is the Z3 context, needed by UNIF-TRANS to check invertibility.
-    - [lambda] is Λ, the goal's list of quantified identifiers (order matters);
-      used both to recognize constant expressions and to reject unifiers that
-      would depend on a variable quantified after the existential they
-      instantiate.
-    - [gamma] is Γ, the pure/sure context, used by UNIF-TRANS to check that the
-      variables an invertible function depends on are already determined.
-    - [p] is the premise P to search.
-    - [e] and [mu] are the expression and distribution from the goal [e ~ mu].
+(* Returns an evaluation of f that returns Some, and returns None if there is no
+   such element. Also returns the rest of the list. *)
+let find_map_and_rest ~(f : 'a -> 'b option) : 'a list -> 'b option * 'a list =
+  let rec go (acc : 'a list) (xs : 'a list) =
+    match xs with
+    | [] -> (None, List.rev acc)
+    | x :: xs -> (
+        match f x with
+        | None -> go (x :: acc) xs
+        | Some v -> (Some v, List.rev_append acc xs))
+  in
+  go []
 
-    Returns [None] if no match is found, or if every candidate's unifiers fail
-    the [lambda]-dependency check. Otherwise, returns:
-    - the matching piece of [p], either a [Dist] leaf or a [Conditioning] whose
-      list of expressions contains a match for [e] (wrapped as a [distr_match])
-      -- in the constant-expression case, a [DMDist (e, µ_e)] is implicitly
-      created in [p] as a sure-assertion and then via SURE-UNIT;
-    - the rest of [p]'s *-conjuncts, ie. everything not used in the match;
-    - the [unifier list] needed to instantiate existential variables so that the
-      match holds. *)
+(** Given expression [E] and distribution [µ], looks for a "matching assertion"
+    in assertion [P0].
+
+    - the simple [E ~ µ] matches.
+    - a conditional [C µ -> v . |v = E|] matches.
+    - if µ1 is uniform, [E1 ~ µ1] matches if there is an invertible function f
+      such that E = f(E1).
+
+    Returns a matching assertion, the rest of *-conjuncts in P and the
+    unification needed.
+
+    Note that, in the case of E = f(E1), the matching assertion is [E ~ µ] even
+    though it doesn't appear in P. This is implicitly adding a "change of
+    variable" in P between E and E1.
+
+    [make_matches] is instantiated at [e] here, and threaded (not instantiated)
+    into {!find_matching_distr_pair_split} so it can be re-instantiated at each
+    projection. See {!matcher_builder}.
+
+    Not exposed in the [.mli]: every external caller goes through
+    {!find_matching_distr}, which also handles constant expressions and
+    dependency-checks the resulting unifiers. *)
+let rec find_matching_distr_equality ~(make_matches : matcher_builder)
+    (p0 : assertion) (e : typed_expr) (mu : distribution) :
+    (distr_match * assertion list * unifier list) option =
+  let e = recompute_types e in
+  let matches = make_matches e in
+  let p0 = simplify_and_star p0 in
+  let rec go (p : assertion) =
+    match p.p with
+    | Pure _ | Sure _ | Relational _ -> None
+    | And _ -> None
+    | Exist (_, _, _) -> None
+    | Dist (e1, mu1) ->
+        let e1 = recompute_types e1 in
+        let%bind () = Option.some_if (matches e1 mu1) () in
+        let%bind unifiers = unify_distrs mu1 mu in
+        return (DMDist (e, mu1), [], unifiers)
+    | Conditioning { eta; v; exprs; p } ->
+        (* First, look for an expression that matches E *)
+        (* TODO add match_unif_transform here too? *)
+        let%bind _ = List.find exprs ~f:(fun e1 -> matches e1 eta) in
+        (* If there is one, checks if mu and eta are unifiable *)
+        let%bind unifiers = unify_distrs eta mu in
+        return (DMConditioning { eta; v; exprs; p }, [], unifiers)
+    | Star ps ->
+        (* Goes through ps and gets a match *)
+        let res, ps' = find_map_and_rest ps ~f:go in
+        let%bind p', ps'', unifiers = res in
+        return (p', ps'' @ ps', unifiers)
+  in
+  Option.first_some (go p0)
+    (find_matching_distr_pair_split ~find_matching_distr_equality ~make_matches
+       p0 e mu)
+
+(** See the [.mli] for documentation. *)
 let find_matching_distr ~(match_precise : bool) (ctx : Z3.context)
     (lambda : quantified_identifier list) (gamma : typed_expr list)
     (p : assertion) (e : typed_expr) (mu : distribution) :
