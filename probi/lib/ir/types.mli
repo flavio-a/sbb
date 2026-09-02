@@ -11,8 +11,16 @@ type basic_var_type =
 type var_type = TBasic of basic_var_type | TDistribution of basic_var_type
 [@@deriving eq, show]
 
-(** Qualifier for variables *)
+(** Qualifier for variables.
+
+    The declaration order matters: [compare_var_qualifier] drives
+    [Expr_gen.le_identifiers_kind], which decides which side of an equality is
+    the definiendum, later constructors being defined in terms of earlier ones.
+    [VarBind] qualifies the variable bound by a [Distribution.Bind] -- local to
+    that distribution's body, and never the left-hand side of a definitional
+    equality -- so it sits at the least-definable end. *)
 type var_qualifier =
+  | VarBind
   | VarConditioning
   | VarUniversal
   | VarProgram
@@ -48,6 +56,12 @@ val is_program_variable_type : annotated_var_type -> bool
 val get_identifier_idx : int option -> int
 val is_universal_variable : annotated_var_type -> bool
 val is_existential_variable : annotated_var_type -> bool
+
+val is_bind_variable : annotated_var_type -> bool
+(** Whether this is the variable bound by a [Distribution.Bind]. Such a variable
+    is local to that distribution's body: it never appears in the solver's
+    [lambda], nor in a [gamma] equality. *)
+
 val is_program_variable : annotated_var_type definitions -> identifier -> bool
 
 val le_annotated_identifier_notype :

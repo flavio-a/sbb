@@ -32,8 +32,16 @@ type var_type =
           fprintf fmt ")"]
 [@@deriving eq, show { with_path = false }]
 
-(* Order here is important for ord *)
+(* Order here is important for ord: `compare_var_qualifier` drives
+   `Expr_gen.le_identifiers_kind`, which decides which side of an equality is
+   the definiendum. Later constructors get defined in terms of earlier ones.
+
+   `VarBind` therefore comes first, at the least-definable end: it qualifies the
+   variable bound by a `Distribution.Bind`, which is local to that
+   distribution's body and must never become the left-hand side of a
+   definitional equality. *)
 type var_qualifier =
+  | VarBind
   | VarConditioning
   | VarUniversal
   | VarProgram
@@ -87,6 +95,9 @@ let is_universal_variable (v : annotated_var_type) : bool =
 
 let is_existential_variable (v : annotated_var_type) : bool =
   equal_var_qualifier VarExistential v.qualifier
+
+let is_bind_variable (v : annotated_var_type) : bool =
+  equal_var_qualifier VarBind v.qualifier
 
 let is_program_variable (context : annotated_var_type definitions)
     (id : identifier) : bool =
