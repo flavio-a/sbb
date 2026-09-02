@@ -118,9 +118,14 @@ let%expect_test "support of a Bind is the exact image when the body is closed" =
 
 let%expect_test "the image can be strictly smaller than the body's type" =
   (* x * 2 over 0..9 hits only the even numbers, though its type is Int[20] *)
-  bind_exn "x" (Uniform 10) (times2 "x") |> print_support;
+  let mu = bind_exn "x" (Uniform 10) (times2 "x") in
+  mu |> output_type_of_distribution |> show_basic_var_type |> print_endline;
+  mu |> print_support;
   [%expect
-    {| (IntegerV 0), (IntegerV 2), (IntegerV 4), (IntegerV 6), (IntegerV 8), (IntegerV 10), (IntegerV 12), (IntegerV 14), (IntegerV 16), (IntegerV 18) |}]
+    {|
+    Int[20]
+    (IntegerV 0), (IntegerV 2), (IntegerV 4), (IntegerV 6), (IntegerV 8), (IntegerV 10), (IntegerV 12), (IntegerV 14), (IntegerV 16), (IntegerV 18)
+    |}]
 
 let%expect_test "a boolean body whose image is a single value" =
   let body = binop LessThan TBoolean (bvar "x" tau10) (int_lit 100) in

@@ -9,6 +9,9 @@ type value =
   | PairV of value * value
 [@@deriving show { with_path = false }, eq, ord, sexp]
 
+let is_booleanv v : bool option =
+  match v with BooleanV b -> Some b | _ -> None
+
 let rec get_type (v : value) : basic_var_type =
   match v with
   | BooleanV _ -> TBoolean

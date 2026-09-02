@@ -5,6 +5,7 @@ type value =
   | PairV of value * value
 [@@deriving show, eq, ord, sexp]
 
+val is_booleanv : value -> bool option
 val get_type : value -> Types.basic_var_type
 
 val flatten_values : value -> value list

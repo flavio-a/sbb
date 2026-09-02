@@ -192,7 +192,7 @@ let support_of_distribution_type (tau : var_type) : distribution_support =
   | TDistribution TReal -> Infinite RealI
   | _ -> raise (Invalid_argument "Didn't this type check???")
 
-(** Support of a finite distribution type (best-effor over-approximation) *)
+(** Support of a finite distribution type (best-effort over-approximation) *)
 let rec support_of_finite_distribution_type (tau : basic_var_type) :
     finite_distribution_support Or_error.t =
   match tau with
@@ -281,7 +281,10 @@ let rec support_of_values (tau : basic_var_type) (vs : value list) :
         List.exists vs ~f:(fun v ->
             match v with BooleanV b' -> Bool.equal b b' | _ -> false)
       in
-      return (FSBoolean (has false, has true))
+      let all_boolv =
+        List.for_all ~f:(fun v -> is_booleanv v |> Option.is_some) vs
+      in
+      Option.some_if all_boolv (FSBoolean (has false, has true))
   | TIntegerBounded _ | TInteger ->
       let ints =
         List.filter_map vs ~f:(function IntegerV n -> Some n | _ -> None)
@@ -308,12 +311,14 @@ let rec support_of_values (tau : basic_var_type) (vs : value list) :
 (** Support of a distribution *)
 let support_of_distribution (mu : distribution) : distribution_support =
   match mu with
-  | BernoulliF p -> Finite (FSBoolean (Float.( > ) p 0.0, Float.( < ) p 1.0))
+  (* Ber(p) puts mass p on true, so false is in the support iff p < 1 and true
+     iff p > 0 -- in that order, per FSBoolean's first-is-false convention. *)
+  | BernoulliF p -> Finite (FSBoolean (Float.( < ) p 1.0, Float.( > ) p 0.0))
   | BernoulliI _ -> Finite (FSBoolean (true, true))
   | Uniform n -> Finite (FSInteger (List.init n ~f:Fn.id))
   | DeltaV v -> Finite (support_of_delta v)
   | DeltaI x -> (
-      (* TODO this may be too coarse, could bit us later *)
+      (* TODO this may be too coarse, could bite us later *)
       let tau =
         get_basic_type x.tau.var_type
         |> Option.value_exn ~message:"Shouldn't happen if it typechecks"
@@ -347,7 +352,8 @@ let support_of_distribution (mu : distribution) : distribution_support =
 let rec support_of_finite_distribution (mu : distribution) :
     finite_distribution_support Or_error.t =
   match mu with
-  | BernoulliF p -> return (FSBoolean (Float.( > ) p 0.0, Float.( < ) p 1.0))
+  (* See the same case in support_of_distribution for the ordering. *)
+  | BernoulliF p -> return (FSBoolean (Float.( < ) p 1.0, Float.( > ) p 0.0))
   | BernoulliI _ -> return (FSBoolean (true, true))
   | Uniform n -> return (FSInteger (List.init n ~f:Fn.id))
   | DeltaV v -> return (support_of_delta v)

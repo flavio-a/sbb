@@ -69,6 +69,14 @@
 - [ ] `solve_goal_precise` can hang (not time out) on a precise goal of modest size.
   - Repro: with `mu0, mu1 : Distr(Int[32])` universal, `P = m0 ~ mu0 * m1 ~ mu1 * d ~ Ber(0.5) * r0 ~ U(32) * r1 ~ U(32) ⊢ ((r1, r0), ¬d) ~ U(32) ⊗ U(32) ⊗ Ber(0.5)` runs for minutes with no output
   - needs either a size guard before encoding, or a wall-clock budget around the whole of `solve_goal_precise`.
+- [ ] nothing rejects a distribution with empty support, e.g. `U(0)`
+  - `all_support` of it is `[]`, so the induced `prob_space` has no atoms and
+    total mass 0 instead of 1 — silently, since the machinery only guards
+    against zero-*probability* atoms, not absent ones
+  - `Distribution.support_of_values` inherits this: on an empty list it answers
+    `FSBoolean (false, false)` / `FSInteger []` rather than failing
+  - probably wants rejecting at construction (`U(n)` with `n <= 0`) rather than
+    patching each consumer
 - [ ] introduce delayed variable changes in `P` when consuming `own(x)`.
   * when I have `own(x) * P ⊢ own(x) * Q` with `P : precise` but `Q` not precise, I can apply any variable change in `P` that depends on `x` being deterministic _before_ consuming the resource `own(x)`. Of course I want to delay this variable change. To do so, I need:
   - [ ] to remember that I can still use `own(x)` for a variable change (easy)
