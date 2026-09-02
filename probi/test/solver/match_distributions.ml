@@ -91,7 +91,7 @@ let print_result (result : (distr_match * assertion list * unifier list) option)
 let%expect_test "pair-split matches a ground IndepProd against separate P facts"
     =
   let p0 = Star [ aoat (Dist (x1, mu1)); aoat (Dist (x2, mu2)) ] |> aoat in
-  find_matching_distr_equality ~make_matches:matches_e ~evar_split_budget:1 p0 e
+  find_matching_distr_equality ~make_matches:matches_e p0 e
     (IndepProd (mu1, mu2))
   |> print_result;
   [%expect
@@ -105,7 +105,7 @@ let%expect_test
     "pair-split instantiates an unresolved existential mu to the matched \
      IndepProd" =
   let p0 = Star [ aoat (Dist (x1, mu1)); aoat (Dist (x2, mu2)) ] |> aoat in
-  find_matching_distr_equality ~make_matches:matches_e ~evar_split_budget:1 p0 e
+  find_matching_distr_equality ~make_matches:matches_e p0 e
     (mk_dist_evar "?mu" (TPair (TBoolean, TIntegerBounded 10)))
   |> print_result;
   [%expect
@@ -115,30 +115,16 @@ let%expect_test
     unifiers: [?mu := Ber(0.50) ⊗ U(10)]
     |}]
 
-(* [evar_split_budget:0] refuses to resolve a bare existential mu -- this is
-   how the top-level [~evar_split_budget:1] call sites bound the depth of
-   existential-driven splitting: passing [false] models being already nested
-   inside another pair-split's own sub-search. *)
-let%expect_test "evar_split_budget:0 refuses an unresolved existential mu" =
-  let p0 = Star [ aoat (Dist (x1, mu1)); aoat (Dist (x2, mu2)) ] |> aoat in
-  find_matching_distr_equality ~make_matches:matches_e ~evar_split_budget:0 p0 e
-    (mk_dist_evar "?mu" (TPair (TBoolean, TIntegerBounded 10)))
-  |> print_result;
-  [%expect {| None |}]
-
-(* The depth limit in practice: P owns x1, x2 and x3 all separately, and the
-   goal is a doubly-nested existential pair (x1, (x2, x3)) ~ ?mu. Resolving
-   this needs TWO levels of existential-driven splitting (one for the outer
-   pair, one for (x2, x3) once fst/snd projections reach it) -- but every
-   recursive search find_matching_distr_pair_split does internally passes
-   ~evar_split_budget:0, so the second level is refused and the whole match
-   fails, even though P could in principle supply everything. This is the
-   documented residual limitation from bounding the merge_and_dist ↔
-   pair-split oscillation (see the comment on find_matching_distr_pair_split)
-   -- not a case this implementation is expected to solve. *)
-let%expect_test
-    "depth limit: a doubly-nested existential pair is not split two levels deep"
-    =
+(* P owns x1, x2 and x3 all separately, and the goal is a doubly-nested
+   existential pair (x1, (x2, x3)) ~ ?mu_outer. Resolving this needs TWO
+   levels of existential-driven splitting (one for the outer pair, one for
+   (x2, x3) once fst/snd projections reach it) -- and since the recursion is
+   structurally decreasing on the TYPE of the searched expression rather than
+   on the expression itself (see the comment on
+   find_matching_distr_pair_split), there is no budget capping how many
+   levels it can go, so both levels fire and the whole match succeeds:
+   ?mu_outer resolves to the IndepProd of all three, with nothing left over. *)
+let%expect_test "a doubly-nested existential pair is split all the way down" =
   let x3 = mk_id "x3" TBoolean in
   let mu3 = BernoulliF 0.25 in
   let p0 =
@@ -146,16 +132,19 @@ let%expect_test
     |> aoat
   in
   let e_nested = pair x1 (pair x2 x3) in
-  find_matching_distr_equality
-    ~make_matches:(fun _ e1 _ -> are_expr_equal e1 e_nested)
-    ~evar_split_budget:1 p0 e_nested
+  find_matching_distr_equality ~make_matches:matches_e p0 e_nested
     (mk_dist_evar "?mu_outer" e_nested.tau)
   |> print_result;
-  [%expect {| None |}]
+  [%expect
+    {|
+    DMDist ((x1{1} , (x2{1} , x3{1})), Ber(0.50) ⊗ U(10) ⊗ Ber(0.25))
+    rest:
+    unifiers: [?mu_outer := Ber(0.50) ⊗ U(10) ⊗ Ber(0.25)]
+    |}]
 
 let%expect_test "pair-split fails if only one component is owned by P" =
   let p0 = aoat (Dist (x1, mu1)) in
-  find_matching_distr_equality ~make_matches:matches_e ~evar_split_budget:1 p0 e
+  find_matching_distr_equality ~make_matches:matches_e p0 e
     (IndepProd (mu1, mu2))
   |> print_result;
   [%expect {| None |}]
@@ -172,7 +161,7 @@ let%expect_test "pair-split leaves unrelated *-conjuncts in the leftover" =
       ]
     |> aoat
   in
-  find_matching_distr_equality ~make_matches:matches_e ~evar_split_budget:1 p0 e
+  find_matching_distr_equality ~make_matches:matches_e p0 e
     (IndepProd (mu1, mu2))
   |> print_result;
   [%expect
