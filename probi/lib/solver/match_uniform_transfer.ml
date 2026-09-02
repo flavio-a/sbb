@@ -68,6 +68,14 @@ let find_ownership (p0 : assertion) (e : typed_expr) : unit option =
     The second condition is based on rule OWN-VAR-CHANGE, that allows to perform
     a change of variable in P.
 
+    Note this check is NON-CONSUMING: a change of variable rewrites P, it does
+    not spend any of its resources. So [p] here may (and should) be the whole
+    premise, even when the caller is midway through a search that has already
+    earmarked some *-conjuncts of it for something else -- finding [y] owned in
+    a conjunct another part of the match will consume is not double-spending.
+    See [Match_distributions.find_matching_distr_pair_split], which relies on
+    this when matching the two halves of a pair.
+
     Corner cut: currently the check if [y] is owned in P is very light, it
     doesn't use the full matching facility. This is to keep recursion at bay. *)
 let check_determinism ~(match_precise : bool)

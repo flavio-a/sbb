@@ -97,6 +97,17 @@ type matches_function = typed_expr -> distribution -> bool
 (** Parameters are E1 and µ1 respectively. It must return true if [E1 ~ µ1] in P
     matches [E ~ µ] in Q *)
 
+type matcher_builder = typed_expr -> matches_function
+(** Builds the {!matches_function} for one *target* expression E.
+
+    This is a builder rather than a plain {!matches_function} because the search
+    doesn't always look for the caller's original E: when
+    {!find_matching_distr_pair_split} decomposes a pair-typed E, each half is
+    searched for with E replaced by [fst E]/[snd E]. Passing the builder down
+    lets every recursion level rebuild the same matching policy (syntactic
+    equality, UNIF-TRANS, ...) against its own target, instead of degrading to
+    bare syntactic equality on the halves. *)
+
 (** Given expression [E] and distribution [µ], looks for a "matching assertion"
     in assertion [P0].
 
@@ -110,11 +121,16 @@ type matches_function = typed_expr -> distribution -> bool
 
     Note that, in the case of E = f(E1), the matching assertion is [E ~ µ] even
     though it doesn't appear in P. This is implicitly adding a "change of
-    variable" in P between E and E1, that is sound when P is precise. *)
-let rec find_matching_distr_equality ~(matches : matches_function)
+    variable" in P between E and E1, that is sound when P is precise.
+
+    [make_matches] is instantiated at [e] here, and threaded (not instantiated)
+    into {!find_matching_distr_pair_split} so it can be re-instantiated at each
+    projection. See {!matcher_builder}. *)
+let rec find_matching_distr_equality ~(make_matches : matcher_builder)
     ~(evar_split_budget : int) (p0 : assertion) (e : typed_expr)
     (mu : distribution) : (distr_match * assertion list * unifier list) option =
   let e = recompute_types e in
+  let matches = make_matches e in
   let p0 = simplify_and_star p0 in
   let rec go (p : assertion) =
     match p.p with
@@ -140,7 +156,7 @@ let rec find_matching_distr_equality ~(matches : matches_function)
         return (p', ps'' @ ps', unifiers)
   in
   Option.first_some (go p0)
-    (find_matching_distr_pair_split ~evar_split_budget p0 e mu)
+    (find_matching_distr_pair_split ~make_matches ~evar_split_budget p0 e mu)
 
 (** Fallback for {!find_matching_distr_equality}: when [e] is pair-typed and no
     single *-conjunct of [p0] matches the whole pair, tries to match [fst e] and
@@ -177,53 +193,43 @@ let rec find_matching_distr_equality ~(matches : matches_function)
     stays unbounded (it's structurally decreasing and evar-free, so it was never
     the risk) -- only entering the existential-[mu] branch spends budget.
 
-    Both call sites of {!find_matching_distr_equality} outside this module's own
-    recursion currently pass [~evar_split_budget:1] -- NOT because depth 1 is
-    known to be exactly the right amount (it isn't: a doubly-nested existential
-    pair, needing depth 2, shows up for real in
-    [test-inputs/temp/ot-indep-fixed-half-1-1] and depth 1 doesn't solve it) but
-    because depth 2 was empirically tried and found unsafe: it's not really
-    about the {i intended} recursion in this function at all, but about a
-    SEPARATE top-level entry point -- [match_unif_transform_check_determinism]
-    below calls {!find_matching_distr_equality} fresh (with a full budget again)
-    for every candidate UNIF-TRANS y_vec check, and at depth 2 each of those
-    fresh searches got expensive enough (recursing one level into pair-split
-    itself) that many of them together reproduced the same kind of hang, even
-    though the immediate repro problem ([ot-indep-fixed-half-1-1]) is much
-    smaller than the original ([ot-indep-fixed]) hang. So depth 1 is the largest
-    value confirmed empirically safe here, not a value chosen for its own sake
-    -- this is a real, un-eliminated limitation, not just an unproven residual
-    risk.
-
     The two sub-searches are threaded (the second searches only the leftover of
     the first) so the same *-conjunct of [p0] can't be consumed by both. Both
     halves must match a plain [Dist] leaf (not a [Conditioning]) -- there's no
     single sound [distr_match] to build out of a [Conditioning] half combined
     with anything else.
 
-    Note this deliberately doesn't reuse the caller's [matches] predicate --
-    that one is built to test candidates against the whole (outer) [e], not
-    against [fst e]/[snd e], so it would never fire correctly here. Instead each
-    half is matched by plain {!are_expr_equal} against its own projection; in
-    particular this means UNIF-TRANS isn't tried for either half (there's no
-    [ctx]/[lambda]/[gamma] available at this layer to do so). *)
-and find_matching_distr_pair_split ~(evar_split_budget : int) (p0 : assertion)
-    (e : typed_expr) (mu : distribution) :
-    (distr_match * assertion list * unifier list) option =
+    Each half is searched with the caller's own matching policy, re-instantiated
+    at that half's projection (see {!matcher_builder}) rather than at the outer
+    [e] -- so UNIF-TRANS applies to the halves too. That matters in practice:
+    matching [((r1, r0), ¬d) ~ U(32) ⊗ U(32) ⊗ Ber(0.5)] against a [P] owning
+    [d ~ Ber(0.5)] needs UNIF-TRANS on the [snd] half alone, and without it the
+    goal falls through to the SMT fallback, where encoding a precise goal at
+    this scale does not terminate in reasonable time.
+
+    Note the [matcher_builder] the caller supplies closes over the FULL premise,
+    while the second half here searches only [rest1]. That asymmetry is
+    intentional and sound: what the closed-over premise is used for is
+    UNIF-TRANS's determinism check ([Match_uniform_transfer.check_determinism]),
+    and a change of variable rewrites P rather than consuming from it -- so
+    seeing a conjunct that the first half has already taken is not
+    double-spending. Only the [p0] threading above, which is what actually
+    consumes, needs to shrink. *)
+and find_matching_distr_pair_split ~(make_matches : matcher_builder)
+    ~(evar_split_budget : int) (p0 : assertion) (e : typed_expr)
+    (mu : distribution) : (distr_match * assertion list * unifier list) option =
   let find_both (e1 : typed_expr) (mu1_target : distribution) (e2 : typed_expr)
       (mu2_target : distribution) :
       (distribution * distribution * assertion list * unifier list) option =
     let%bind dm1, rest1, u1 =
-      find_matching_distr_equality
-        ~matches:(fun e1' _ -> are_expr_equal e1 e1')
+      find_matching_distr_equality ~make_matches
         ~evar_split_budget:(evar_split_budget - 1) p0 e1 mu1_target
     in
     let%bind mu1' =
       match dm1 with DMDist (_, mu1') -> Some mu1' | DMConditioning _ -> None
     in
     let%bind dm2, rest2, u2 =
-      find_matching_distr_equality
-        ~matches:(fun e2' _ -> are_expr_equal e2 e2')
+      find_matching_distr_equality ~make_matches
         ~evar_split_budget:(evar_split_budget - 1) (Star rest1 |> aoat) e2
         mu2_target
     in
@@ -289,6 +295,9 @@ and find_matching_distr_pair_split ~(evar_split_budget : int) (p0 : assertion)
     + direct syntactic equality with some [e1 ~ µ1] in [p].
     + the UNIF-TRANS rule: [e] matches [e1 ~ µ1] in [p] when [µ1] is uniform and
       [e] is an invertible function of [e1].
+    + failing all of the above on a pair-typed [e], the pair-split fallback (see
+      {!find_matching_distr_pair_split}), which retries the two halves
+      separately with these same rules.
 
     Arguments:
     - [ctx] is the Z3 context, needed by UNIF-TRANS to check invertibility.
@@ -326,8 +335,9 @@ let find_matching_distr ~(match_precise : bool) (ctx : Z3.context)
   | Some _ -> constant_match
   | None ->
       find_matching_distr_equality
-        ~matches:(fun e1 mu1 ->
-          are_expr_equal e1 e
-          || match_uniform_transform ~match_precise ctx lambda gamma p e1 mu1 e)
+        ~make_matches:(fun target e1 mu1 ->
+          are_expr_equal e1 target
+          || match_uniform_transform ~match_precise ctx lambda gamma p e1 mu1
+               target)
         ~evar_split_budget:1 p e mu
       >>= checks_all_unifiers_deps lambda
