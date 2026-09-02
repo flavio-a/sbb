@@ -1,0 +1,805 @@
+(** Internal representation (IR) for expressions, parameterized over whatever
+    fills the "distribution" slot.
+
+    Expressions are internally annotated with types and some other useful
+    information.
+
+    The parameter ['d] exists so that this type can be instantiated twice:
+    - at [Distribution.distribution], giving the full [Expr.typed_expr] used
+      everywhere in the solver;
+    - at the empty type {!nothing}, giving {!pure_expr} -- an expression that
+      *provably* mentions no distribution, which is what the body of a
+      [Distribution.Bind] is made of.
+
+    That second instantiation is the whole point: it keeps distributions first
+    order (a distribution can never contain another distribution through an
+    expression) while sharing one copy of the traversals, instead of maintaining
+    a duplicated distribution-free expression type.
+
+    Functions that need to look *into* the ['d] slot take a {!d_ops} record
+    rather than a pile of labelled arguments; [Expr] and [Distribution] each
+    build one and partially apply everything once. *)
+
+open Types
+open Program_states
+open Freevars
+open Base
+open Base.Set
+open Base.Or_error.Let_syntax
+
+(* Unary operators on expressions *)
+type expr_un_op =
+  (* Unary operations on numbers and booleans *)
+  | Not [@printer fun fmt () -> fprintf fmt "¬"]
+  (* Pairs destructors *)
+  | First [@printer fun fmt () -> fprintf fmt "fst"]
+  | Second [@printer fun fmt () -> fprintf fmt "snd"]
+[@@deriving eq, show { with_path = false }]
+
+(* Binary operators on expressions *)
+type expr_bin_op =
+  (* Binary operations between numbers and booleans *)
+  | Plus [@printer fun fmt () -> fprintf fmt "+"]
+  | Minus [@printer fun fmt () -> fprintf fmt "-"]
+  | Times [@printer fun fmt () -> fprintf fmt "*"]
+  | And [@printer fun fmt () -> fprintf fmt "∧"]
+  | Or [@printer fun fmt () -> fprintf fmt "∨"]
+  | Xor [@printer fun fmt () -> fprintf fmt "⊕"]
+  | Mod [@printer fun fmt () -> fprintf fmt "%%"]
+  (* Comparison operators on expressions *)
+  | Equal [@printer fun fmt () -> fprintf fmt "="]
+  | NotEqual [@printer fun fmt () -> fprintf fmt "≠"]
+  | LessOrEqual [@printer fun fmt () -> fprintf fmt "≤"]
+  | LessThan [@printer fun fmt () -> fprintf fmt "<"]
+  | GreaterOrEqual [@printer fun fmt () -> fprintf fmt "≥"]
+  | GreaterThan [@printer fun fmt () -> fprintf fmt ">"]
+  (* Constructor for pairs *)
+  | Comma [@printer fun fmt () -> fprintf fmt ","]
+[@@deriving eq, show { with_path = false }]
+
+(* Expressions *)
+type 'd expr =
+  | Id of annotated_identifier
+  | ValI of int
+  | ValB of bool
+  | ValR of float
+  | Unop of expr_un_op * 'd typed_expr
+  | Binop of expr_bin_op * 'd typed_expr * 'd typed_expr
+  | TernaryOp of 'd typed_expr * 'd typed_expr * 'd typed_expr
+  | DistributionEq of 'd * 'd
+  | ProbOf of 'd * value
+[@@deriving eq]
+
+and 'd typed_expr = {
+  expr : 'd expr;
+  tau : basic_var_type; [@equal is_same_type]
+}
+[@@deriving eq]
+
+(* The printers are written by hand rather than derived: this version of
+   ppx_deriving.show hoists [@printer] bodies out of the generated
+   [fun poly_d ...] binder, so a custom printer cannot reach the parameter's
+   printer. The output is byte-for-byte what the derived version produced when
+   [expr] was monomorphic -- in particular [pp_typed_expr] reproduces
+   ppx_deriving's record layout, which expect-test output depends on. *)
+let rec pp_expr :
+    'd.
+    (Stdlib.Format.formatter -> 'd -> unit) ->
+    Stdlib.Format.formatter ->
+    'd expr ->
+    unit =
+ fun poly_d fmt x ->
+  let fprintf = Stdlib.Format.fprintf in
+  let show_d mu = Stdlib.Format.asprintf "%a" poly_d mu in
+  let show_expr e = Stdlib.Format.asprintf "%a" (pp_expr poly_d) e in
+  match x with
+  | Id id -> fprintf fmt "%s" id.id
+  | ValI n -> fprintf fmt "%d" n
+  | ValB b -> fprintf fmt "%b" b
+  | ValR v -> fprintf fmt "%.2f" v
+  | Unop (op, a1) ->
+      fprintf fmt "%s(%s)" (show_expr_un_op op) (show_expr a1.expr)
+  | Binop (op, a1, a2) ->
+      fprintf fmt "%s %s %s" (show_expr a1.expr) (show_expr_bin_op op)
+        (show_expr a2.expr)
+  | TernaryOp (ag, a1, a2) ->
+      fprintf fmt "%s ? %s : %s" (show_expr ag.expr) (show_expr a1.expr)
+        (show_expr a2.expr)
+  | DistributionEq (mu1, mu2) -> fprintf fmt "%s = %s" (show_d mu1) (show_d mu2)
+  | ProbOf (mu, v) -> fprintf fmt "%s(%s)" (show_d mu) (show_value v)
+
+and pp_typed_expr :
+    'd.
+    (Stdlib.Format.formatter -> 'd -> unit) ->
+    Stdlib.Format.formatter ->
+    'd typed_expr ->
+    unit =
+ fun poly_d fmt x ->
+  let fprintf = Stdlib.Format.fprintf in
+  fprintf fmt "@[<2>{ ";
+  fprintf fmt "@[%s =@ " "expr";
+  pp_expr poly_d fmt x.expr;
+  fprintf fmt "@]";
+  fprintf fmt ";@ ";
+  fprintf fmt "@[%s =@ " "tau";
+  pp_basic_var_type fmt x.tau;
+  fprintf fmt "@]";
+  fprintf fmt "@ }@]"
+
+let show_expr (poly_d : Stdlib.Format.formatter -> 'd -> unit) (x : 'd expr) :
+    string =
+  Stdlib.Format.asprintf "%a" (pp_expr poly_d) x
+
+let show_typed_expr (poly_d : Stdlib.Format.formatter -> 'd -> unit)
+    (x : 'd typed_expr) : string =
+  Stdlib.Format.asprintf "%a" (pp_typed_expr poly_d) x
+
+(** The empty type, used to instantiate {!expr} at "no distribution at all". *)
+type nothing = | [@@deriving eq, show { with_path = false }]
+
+type pure_expr = nothing typed_expr [@@deriving eq, show { with_path = false }]
+(** An expression that provably contains no distribution. *)
+
+type 'd d_ops = {
+  fv_d : 'd -> var_set;
+  fv_annotated_d : 'd -> annotated_identifier list;
+  equal_d : 'd -> 'd -> bool;
+  normalize_d_eq : 'd -> 'd -> 'd * 'd;
+      (** Orders the two sides of a [DistributionEq] so the definiendum comes
+          first. See {!normalize_equalities}. *)
+  rename_var_d : identifier -> annotated_identifier -> 'd -> 'd;
+  replace_var_d : annotated_identifier -> value -> 'd -> 'd Or_error.t;
+  replace_distr_d : annotated_identifier -> 'd -> 'd -> 'd Or_error.t;
+}
+(** The operations on the ['d] slot needed by the traversals below. *)
+
+(** {!d_ops} at {!nothing}: every field is unreachable, since no value of type
+    [nothing] exists. *)
+let pure_ops : nothing d_ops =
+  let absurd : type a. nothing -> a = function _ -> . in
+  {
+    fv_d = absurd;
+    fv_annotated_d = absurd;
+    equal_d = (fun n _ -> absurd n);
+    normalize_d_eq = (fun n _ -> absurd n);
+    rename_var_d = (fun _ _ n -> absurd n);
+    replace_var_d = (fun _ _ n -> absurd n);
+    replace_distr_d = (fun _ n _ -> absurd n);
+  }
+
+let are_same_type (t1 : basic_var_type) (t2 : basic_var_type) : unit Or_error.t
+    =
+  if not (is_same_type t1 t2) then
+    Or_error.errorf "Sub-expressions have different types (%s and %s)"
+      (show_basic_var_type t1) (show_basic_var_type t2)
+  else return ()
+
+(** Given an operation and the type of the operand, computes the type of the
+    result *)
+let get_unop_result_type (op : expr_un_op) (t : basic_var_type) :
+    basic_var_type Or_error.t =
+  match (op, t) with
+  | Not, TBoolean -> return TBoolean
+  | First, TPair (tau, _) -> return tau
+  | Second, TPair (_, tau) -> return tau
+  | _ ->
+      Or_error.errorf "Can apply %s to type %s" (show_expr_un_op op)
+        (show_basic_var_type t)
+
+(** Given an operation and the types of the two operands, computes the type of
+    the result *)
+let get_binop_result_type (op : expr_bin_op) (t1 : basic_var_type)
+    (t2 : basic_var_type) : basic_var_type Or_error.t =
+  let check_binop (allowed_types : basic_var_type list option) (op : string)
+      (t1 : basic_var_type) (t2 : basic_var_type) =
+    let%bind () = are_same_type t1 t2 in
+    match allowed_types with
+    | None -> return t1
+    | Some a_types ->
+        if List.mem ~equal:is_same_type a_types t1 then return t1
+        else
+          Or_error.errorf "Trying to %s sub-expressions of type %s" op
+            (show_basic_var_type t1)
+  in
+  match op with
+  | Plus -> check_binop (Some [ TInteger; TReal ]) "sum" t1 t2
+  | Minus -> check_binop (Some [ TInteger; TReal ]) "subtract" t1 t2
+  | Times -> check_binop (Some [ TInteger; TReal ]) "multiply" t1 t2
+  | Mod -> check_binop (Some [ TInteger ]) "modulus" t1 t2
+  | Xor -> check_binop (Some [ TBoolean ]) "xor" t1 t2
+  | Or -> check_binop (Some [ TBoolean ]) "or" t1 t2
+  | And -> check_binop (Some [ TBoolean ]) "and" t1 t2
+  | Equal -> check_binop None "equality" t1 t2 >>| Fn.const TBoolean
+  | NotEqual -> check_binop None "inequality" t1 t2 >>| Fn.const TBoolean
+  | LessOrEqual | LessThan | GreaterOrEqual | GreaterThan ->
+      check_binop (Some [ TInteger; TReal ]) "comparison" t1 t2
+      >>| Fn.const TBoolean
+  | Comma -> return (TPair (t1, t2))
+
+let is_id (e : 'd typed_expr) : annotated_identifier option =
+  match e.expr with Id x -> Some x | _ -> None
+
+let is_valb (e : 'd typed_expr) : bool option =
+  match e.expr with ValB b -> Some b | _ -> None
+
+let is_vali (e : 'd typed_expr) : int option =
+  match e.expr with ValI n -> Some n | _ -> None
+
+let is_equality (e : 'd typed_expr) : ('d typed_expr * 'd typed_expr) option =
+  match e.expr with Binop (Equal, e1, e2) -> Some (e1, e2) | _ -> None
+
+let is_distribution_eq (e : 'd typed_expr) : ('d * 'd) option =
+  match e.expr with DistributionEq (mu1, mu2) -> Some (mu1, mu2) | _ -> None
+
+(* Splits an expresison b in a list of exprs that are conjoined in b. *)
+let rec split_and (b : 'd typed_expr) : 'd typed_expr list =
+  match b.expr with
+  | Binop (And, b1, b2) -> List.concat_map ~f:split_and [ b1; b2 ]
+  | _ -> [ b ]
+
+(* Given two identifiers, sort them in a way that makes the one on the left be
+   defined in terms of the one on the right.
+
+   Existential variables should always be defined in terms of something else,
+   then program variables, then conditioning and universal variables. *)
+let le_identifiers_kind (x1 : annotated_identifier) (x2 : annotated_identifier)
+    : bool =
+  let comp = compare_var_qualifier x1.tau.qualifier x2.tau.qualifier in
+  if comp > 0 then true
+  else if comp = 0 then
+    let cmp_id = String.compare x1.id x2.id in
+    if Int.equal 0 cmp_id then Option.compare Int.compare x1.idx x2.idx <= 0
+    else cmp_id < 0
+  else false
+
+let rec typed_expr_of_value (v : value) : 'd typed_expr =
+  match v with
+  | BooleanV b -> { expr = ValB b; tau = TBoolean }
+  | IntegerV n -> { expr = ValI n; tau = TIntegerBounded (n + 1) }
+  | RealV x -> { expr = ValR x; tau = TReal }
+  | PairV (v1, v2) ->
+      let v1 = typed_expr_of_value v1 in
+      let v2 = typed_expr_of_value v2 in
+      { expr = Binop (Comma, v1, v2); tau = TPair (v1.tau, v2.tau) }
+
+(* Goes through an assertion and "normalizes" equalities. Normalized equalities
+   have identifiers on the left first, and if both LHS and RHS are identifiers
+   they are sorted (lexicografically). *)
+let rec normalize_equalities (ops : 'd d_ops) (b : 'd typed_expr) :
+    'd typed_expr =
+  let wrap_in_b expr = { expr; tau = b.tau } in
+  let go = normalize_equalities ops in
+  match b.expr with
+  | Binop (Equal, b1, b2) ->
+      let b1 = go b1 in
+      let b2 = go b2 in
+      (match (is_id b1, is_id b2) with
+        | None, None -> (b1, b2)
+        | Some _, None -> (b1, b2)
+        | None, Some _ -> (b2, b1)
+        | Some x1, Some x2 ->
+            if le_identifiers_kind x1 x2 then (b1, b2) else (b2, b1))
+      |> fun (b1, b2) -> Binop (Equal, b1, b2) |> wrap_in_b
+  | Id _ | ValI _ | ValB _ | ValR _ -> b
+  | Unop (op, b') -> Unop (op, go b') |> wrap_in_b
+  | Binop (op, b1, b2) -> Binop (op, go b1, go b2) |> wrap_in_b
+  | TernaryOp (bg, b1, b2) -> TernaryOp (go bg, go b1, go b2) |> wrap_in_b
+  | DistributionEq (mu1, mu2) ->
+      ops.normalize_d_eq mu1 mu2 |> fun (mu1, mu2) ->
+      DistributionEq (mu1, mu2) |> wrap_in_b
+  | ProbOf (_, _) -> b
+
+(** Recompute types of compound expressions.
+
+    - updates bounds on integers when they are known (eg. modulo a constant) *)
+let rec recompute_types (e : 'd typed_expr) : 'd typed_expr =
+  match e.expr with
+  | Id x ->
+      { expr = e.expr; tau = get_basic_type x.tau.var_type |> Option.value_exn }
+  | ValI n -> { expr = e.expr; tau = TIntegerBounded n }
+  | ValB _ | ValR _ -> e
+  | Unop (op, e) ->
+      let e = recompute_types e in
+      let tau =
+        match op with
+        | Not -> TBoolean
+        | First -> first_type e.tau |> Option.value_exn
+        | Second -> second_type e.tau |> Option.value_exn
+      in
+      { expr = Unop (op, recompute_types e); tau }
+  | Binop (op, e1, e2) ->
+      let e1 = recompute_types e1 in
+      let e2 = recompute_types e2 in
+      let tau =
+        match op with
+        | Plus -> (
+            match (e1.tau, e2.tau) with
+            | TIntegerBounded n1, TIntegerBounded n2 -> TIntegerBounded (n1 + n2)
+            | TInteger, _ | _, TInteger -> TInteger
+            | _, _ -> failwith "typecheck failure")
+        | Minus ->
+            (* I'm doing a minus, the result can be negative *)
+            TInteger
+        | Times -> (
+            match (e1.tau, e2.tau) with
+            | TIntegerBounded n1, TIntegerBounded n2 -> TIntegerBounded (n1 * n2)
+            | TInteger, _ | _, TInteger -> TInteger
+            | _, _ -> failwith "typecheck failure")
+        | Mod ->
+            (* By cases, you can observe that the bound is the same as the bound on e2 *)
+            e2.tau
+        | And | Or | Xor | Equal | NotEqual | LessOrEqual | LessThan
+        | GreaterOrEqual | GreaterThan ->
+            TBoolean
+        | Comma -> TPair (e1.tau, e2.tau)
+      in
+      { expr = Binop (op, e1, e2); tau }
+  | TernaryOp (eg, e1, e2) ->
+      let eg = recompute_types eg in
+      let e1 = recompute_types e1 in
+      let e2 = recompute_types e2 in
+      let tau =
+        match (e1.tau, e2.tau) with
+        | TIntegerBounded n1, TIntegerBounded n2 ->
+            TIntegerBounded (Int.max n1 n2)
+        | TInteger, _ | _, TInteger -> TInteger
+        | TBoolean, TBoolean | TReal, TReal | TPair _, TPair _ -> e1.tau
+        | _ -> failwith "typecheck failure"
+      in
+      { expr = TernaryOp (eg, e1, e2); tau }
+  | DistributionEq _ | ProbOf _ -> e
+
+(* Evaluates a unop if the operand is known enough *)
+let eval_unop (op : expr_un_op) (e' : 'd typed_expr) : 'd expr =
+  let e = Unop (op, e') in
+  match op with
+  | Not -> (
+      match e'.expr with
+      | ValB b -> ValB (not b)
+      | Unop (Not, e'') -> e''.expr
+      | _ -> e)
+  | First -> ( match e'.expr with Binop (Comma, e1, _) -> e1.expr | _ -> e)
+  | Second -> ( match e'.expr with Binop (Comma, _, e2) -> e2.expr | _ -> e)
+
+(* Evaluates a binop if the operands are know enough *)
+let eval_binop (ops : 'd d_ops) (op : expr_bin_op) (e1 : 'd typed_expr)
+    (e2 : 'd typed_expr) : 'd expr =
+  let equal_typed_expr = equal_typed_expr ops.equal_d in
+  let e = Binop (op, e1, e2) in
+  let option_eq ~eq v o = Option.equal eq (Some v) o in
+  let first_or_e vals =
+    List.find_map ~f:Fn.id vals |> Option.value ~default:e
+  in
+  let eval_int_op op =
+    match (is_vali e1, is_vali e2) with
+    | Some n1, Some n2 -> Some (ValI (op n1 n2))
+    | _ -> None
+  in
+  let neutral_int_op neutral =
+    if option_eq ~eq:( = ) neutral (is_vali e1) then Some e2.expr
+    else if option_eq ~eq:( = ) neutral (is_vali e2) then Some e1.expr
+    else None
+  in
+  let absorb_int_op absorb =
+    if option_eq ~eq:( = ) absorb (is_vali e1) then Some (ValI absorb)
+    else if option_eq ~eq:( = ) absorb (is_vali e2) then Some (ValI absorb)
+    else None
+  in
+  let eval_bool_op op =
+    match (is_valb e1, is_valb e2) with
+    | Some b1, Some b2 -> Some (ValB (op b1 b2))
+    | _ -> None
+  in
+  let neutral_bool_op neutral =
+    if option_eq ~eq:Bool.( = ) neutral (is_valb e1) then Some e2.expr
+    else if option_eq ~eq:Bool.( = ) neutral (is_valb e2) then Some e1.expr
+    else None
+  in
+  let absorb_bool_op absorb =
+    if option_eq ~eq:Bool.( = ) absorb (is_valb e1) then Some (ValB absorb)
+    else if option_eq ~eq:Bool.( = ) absorb (is_valb e2) then Some (ValB absorb)
+    else None
+  in
+  let eval_xor () =
+    match (is_valb e1, is_valb e2) with
+    | Some b1, Some b2 -> ValB (Bool.( <> ) b1 b2)
+    | Some b1, _ -> if b1 then Unop (Not, e2) else e2.expr
+    | _, Some b2 -> if b2 then Unop (Not, e1) else e1.expr
+    | None, None -> e
+  in
+  let eval_int_comp_op op_f =
+    match (is_vali e1, is_vali e2) with
+    | Some n1, Some n2 -> ValB (op_f n1 n2)
+    | _ -> e
+  in
+  let eval_equal op_f =
+    if equal_typed_expr e1 e2 then ValB (op_f true)
+    else
+      match (e1.expr, e2.expr) with
+      | ValB b1, ValB b2 -> ValB (op_f (Bool.equal b1 b2))
+      | ValI n1, ValI n2 -> ValB (op_f (Int.equal n1 n2))
+      | ValR x1, ValR x2 -> ValB (op_f (Float.equal x1 x2))
+      | _ -> e
+  in
+  match op with
+  | Plus -> first_or_e [ eval_int_op ( + ); neutral_int_op 0 ]
+  | Minus ->
+      first_or_e
+        [
+          (if option_eq ~eq:( = ) 0 (is_vali e2) then Some e1.expr else None);
+          eval_int_op ( - );
+        ]
+  | Times -> first_or_e [ eval_int_op ( * ); absorb_int_op 0; neutral_int_op 1 ]
+  | Mod -> first_or_e [ eval_int_op Int.( % ) ]
+  | And ->
+      first_or_e
+        [ eval_bool_op ( && ); neutral_bool_op true; absorb_bool_op false ]
+  | Or ->
+      first_or_e
+        [ eval_bool_op ( || ); neutral_bool_op false; absorb_bool_op true ]
+  | Xor -> eval_xor ()
+  | Equal -> eval_equal Fn.id
+  | NotEqual -> eval_equal not
+  | LessOrEqual -> eval_int_comp_op ( <= )
+  | LessThan -> eval_int_comp_op ( < )
+  | GreaterOrEqual -> eval_int_comp_op ( >= )
+  | GreaterThan -> eval_int_comp_op ( > )
+  | Comma -> (
+      (* (fst p, snd p) = p *)
+      match (e1.expr, e2.expr) with
+      | Unop (First, e1'), Unop (Second, e2') ->
+          if equal_typed_expr e1' e2' then e1'.expr else e
+      | _ -> e)
+
+(** Simplify expressions in various ways.
+
+    - Equality normalization. See [normalize_equalities].
+    - Equality evaluation. Replace an equality with true if the terms are equal
+      in OCaml.
+    - Boolean and arithmetic computation. Evaluates boolean and arithemtic
+      operations if their operands are know enough. This includes stuff as
+      identity or absorbing elements.
+    - [b ? e : e] becomes [e] *)
+let simplify_expr (ops : 'd d_ops) (e : 'd typed_expr) : 'd typed_expr =
+  let equal_typed_expr = equal_typed_expr ops.equal_d in
+  let rec go e =
+    let wrap_in_tau e1 = { expr = e1; tau = e.tau } in
+    (* Splits a pair-typed [e1 rel e2] into [combine_op] of [leaf_op] between
+       corresponding components (eg. [Equal]/[And] for equality, by De Morgan
+       [NotEqual]/[Or] for disequality), recursing through [go] so nested
+       pairs (ie. tuples) fully flatten in one pass. Falls back to
+       [eval_binop fallback_op] on non-pair types. [e1] and [e2] must already
+       be simplified. *)
+    let split_pair_relation (combine_op : expr_bin_op) (op : expr_bin_op)
+        (e1 : 'd typed_expr) (e2 : 'd typed_expr) : 'd typed_expr =
+      match e1.tau with
+      | TPair (tau1, tau2) ->
+          let proj_first (x : 'd typed_expr) : 'd typed_expr =
+            { expr = Unop (First, x); tau = tau1 }
+          in
+          let proj_second (x : 'd typed_expr) : 'd typed_expr =
+            { expr = Unop (Second, x); tau = tau2 }
+          in
+          let leaf (a : 'd typed_expr) (b : 'd typed_expr) : 'd typed_expr =
+            { expr = Binop (op, a, b); tau = TBoolean }
+          in
+          go
+            {
+              expr =
+                Binop
+                  ( combine_op,
+                    leaf (proj_first e1) (proj_first e2),
+                    leaf (proj_second e1) (proj_second e2) );
+              tau = TBoolean;
+            }
+      | TBoolean | TIntegerBounded _ | TInteger | TReal ->
+          eval_binop ops op e1 e2 |> wrap_in_tau
+    in
+    match e.expr with
+    | Id _ | ValI _ | ValB _ | ValR _ -> e
+    | Unop (Not, { expr = ValB b; tau = TBoolean }) ->
+        ValB (not b) |> wrap_in_tau
+    | Unop (op, e1) ->
+        let e1 = go e1 in
+        eval_unop op e1 |> wrap_in_tau
+    | Binop (Equal, e1, e2) -> split_pair_relation And Equal (go e1) (go e2)
+    | Binop (NotEqual, e1, e2) ->
+        (* TODO I think the `go` recrsive calls are redundant in the TPair case of eval, will check later *)
+        split_pair_relation Or NotEqual (go e1) (go e2)
+    | Binop (op, e1, e2) ->
+        let e1 = go e1 in
+        let e2 = go e2 in
+        eval_binop ops op e1 e2 |> wrap_in_tau
+    | TernaryOp (eg, e1, e2) -> (
+        let eg = go eg in
+        let e1 = go e1 in
+        let e2 = go e2 in
+        match is_valb eg with
+        | None ->
+            if equal_typed_expr e1 e2 then e1
+            else TernaryOp (eg, e1, e2) |> wrap_in_tau
+        | Some false -> e2
+        | Some true -> e1)
+    | DistributionEq (mu1, mu2) ->
+        if ops.equal_d mu1 mu2 then ValB true |> wrap_in_tau else e
+    | ProbOf _ -> e
+  in
+  go e |> normalize_equalities ops
+
+(** The set of variables in an expression. *)
+let rec fv_expr (ops : 'd d_ops) (a : 'd typed_expr) : var_set =
+  let go = fv_expr ops in
+  match a.expr with
+  | Id x -> singleton (module String) x.id
+  | ValI _ | ValB _ | ValR _ -> empty (module String)
+  | Unop (_, a1) -> go a1
+  | Binop (_, a1, a2) -> union (go a1) (go a2)
+  | TernaryOp (ag, a1, a2) -> union (union (go ag) (go a1)) (go a2)
+  | DistributionEq (mu1, mu2) -> union (ops.fv_d mu1) (ops.fv_d mu2)
+  | ProbOf (mu, _) -> ops.fv_d mu
+
+(** The set of variables in an expression, annotated *)
+let rec fv_annotated_expr (ops : 'd d_ops) (a : 'd typed_expr) :
+    annotated_identifier list =
+  let go = fv_annotated_expr ops in
+  match a.expr with
+  | Id x -> [ x ]
+  | ValI _ | ValB _ | ValR _ -> []
+  | Unop (_, a) -> go a
+  | Binop (_, a1, a2) ->
+      let var1 = go a1 in
+      let var2 = go a2 in
+      (* Assumes typechecking, so a var has always the same type *)
+      List.merge ~compare:(fun x1 x2 -> String.compare x1.id x2.id) var1 var2
+      |> List.remove_consecutive_duplicates ~equal:(fun x1 x2 ->
+          String.equal x1.id x2.id)
+  | TernaryOp (ag, a1, a2) ->
+      let varg = go ag in
+      let var1 = go a1 in
+      let var2 = go a2 in
+      (* Assumes typechecking, so a var has always the same type *)
+      List.merge ~compare:(fun x1 x2 -> String.compare x1.id x2.id) varg var1
+      |> List.merge ~compare:(fun x1 x2 -> String.compare x1.id x2.id) var2
+      |> List.remove_consecutive_duplicates ~equal:(fun x1 x2 ->
+          String.equal x1.id x2.id)
+  | DistributionEq (mu1, mu2) ->
+      let var1 = ops.fv_annotated_d mu1 in
+      let var2 = ops.fv_annotated_d mu2 in
+      (* Assumes typechecking, so a var has always the same type *)
+      List.merge ~compare:(fun x1 x2 -> String.compare x1.id x2.id) var1 var2
+      |> List.remove_consecutive_duplicates ~equal:(fun x1 x2 ->
+          String.equal x1.id x2.id)
+  | ProbOf (mu, _) -> ops.fv_annotated_d mu
+
+(* Substitutions *)
+let value_of_typed_expr (e : 'd typed_expr) : value option =
+  match e.expr with
+  | ValI n -> Some (IntegerV n)
+  | ValB b -> Some (BooleanV b)
+  | ValR x -> Some (RealV x)
+  | Id _ | Unop _ | Binop _ | TernaryOp _ | DistributionEq _ | ProbOf _ -> None
+
+let rename_var_expr (ops : 'd d_ops) (oldx : identifier)
+    (newx : annotated_identifier) (a : 'd typed_expr) : 'd typed_expr =
+  let rec go a =
+    match a.expr with
+    | Id x ->
+        let expr : 'd expr =
+          Id (if equal_identifier x.id oldx then newx else x)
+        in
+        { expr; tau = a.tau }
+    | ValI _ | ValB _ | ValR _ -> a
+    | Unop (op, a1) -> { expr = Unop (op, go a1); tau = a.tau }
+    | Binop (op, a1, a2) -> { expr = Binop (op, go a1, go a2); tau = a.tau }
+    | TernaryOp (ag, a1, a2) ->
+        { expr = TernaryOp (go ag, go a1, go a2); tau = a.tau }
+    | DistributionEq (mu1, mu2) ->
+        {
+          expr =
+            DistributionEq
+              (ops.rename_var_d oldx newx mu1, ops.rename_var_d oldx newx mu2);
+          tau = a.tau;
+        }
+    | ProbOf (mu, va) ->
+        { expr = ProbOf (ops.rename_var_d oldx newx mu, va); tau = a.tau }
+  in
+  go a |> simplify_expr ops
+
+let replace_var_expr (ops : 'd d_ops) (x : annotated_identifier) (v : value)
+    (a : 'd typed_expr) : 'd typed_expr Or_error.t =
+  (* Makes an expression of value v and checks it has the same type as x *)
+  let v_expr = typed_expr_of_value v in
+  let%bind () =
+    match x.tau with
+    | { var_type = TDistribution _; _ } ->
+        Or_error.error_string "Can't replace a distribution variable"
+    | { var_type = TBasic tau_x; qualifier = _ } -> (
+        match (tau_x, v) with
+        | TIntegerBounded max, IntegerV n ->
+            if Int.between ~low:0 ~high:(max - 1) n then return ()
+            else
+              Or_error.errorf
+                "Error in replacement: %d is out of bounds for type %s" n
+                (show_basic_var_type tau_x)
+        | _ ->
+            Result.ok_if_true
+              (is_same_type tau_x v_expr.tau)
+              ~error:
+                (Error.createf "Type mismatch in replacement: %s -> %s"
+                   (show_basic_var_type tau_x)
+                   (show_value v)))
+  in
+  let rec go (a : 'd typed_expr) =
+    let warp_a_type expr = { expr; tau = a.tau } in
+    match a.expr with
+    | Id y -> if equal_annotated_identifier x y then return v_expr else return a
+    | ValI _ | ValB _ | ValR _ -> return a
+    | Unop (op, a1) ->
+        let%map a1' = go a1 in
+        Unop (op, a1') |> warp_a_type
+    | Binop (op, a1, a2) ->
+        let%bind a1' = go a1 in
+        let%bind a2' = go a2 in
+        return (Binop (op, a1', a2') |> warp_a_type)
+    | TernaryOp (ag, a1, a2) ->
+        let%bind ag' = go ag in
+        let%bind a1' = go a1 in
+        let%bind a2' = go a2 in
+        return (TernaryOp (ag', a1', a2') |> warp_a_type)
+    | DistributionEq (mu1, mu2) ->
+        let%bind mu1' = ops.replace_var_d x v mu1 in
+        let%bind mu2' = ops.replace_var_d x v mu2 in
+        return (DistributionEq (mu1', mu2') |> warp_a_type)
+    | ProbOf (mu, va) ->
+        let%bind mu = ops.replace_var_d x v mu in
+        return (ProbOf (mu, va) |> warp_a_type)
+  in
+  go a >>| simplify_expr ops
+
+let subst_var_expr (ops : 'd d_ops) (x : annotated_identifier)
+    (subst : 'd typed_expr) (a : 'd typed_expr) : 'd typed_expr Or_error.t =
+  let rec go (a : 'd typed_expr) =
+    let warp_a_type expr = { expr; tau = a.tau } in
+    match a.expr with
+    | Id y ->
+        if equal_annotated_identifier x y then
+          match y.tau with
+          | { var_type = TDistribution _; _ } ->
+              Or_error.error_string "Can't substitute a distribution variable"
+          | { var_type = TBasic tau_y; qualifier = _ } ->
+              let%bind () =
+                Result.ok_if_true
+                  (is_same_type tau_y subst.tau)
+                  ~error:
+                    (Error.of_string "Replacement expresion has different type")
+              in
+              return subst
+        else return a
+    | ValI _ | ValB _ | ValR _ -> return a
+    | Unop (op, a1) ->
+        let%map a1' = go a1 in
+        Unop (op, a1') |> warp_a_type
+    | Binop (op, a1, a2) ->
+        let%bind a1' = go a1 in
+        let%bind a2' = go a2 in
+        return (Binop (op, a1', a2') |> warp_a_type)
+    | TernaryOp (ag, a1, a2) ->
+        let%bind ag' = go ag in
+        let%bind a1' = go a1 in
+        let%bind a2' = go a2 in
+        return (TernaryOp (ag', a1', a2') |> warp_a_type)
+    | DistributionEq (mu1, mu2) ->
+        (* The substitution fails if the variable is free in mu/mu' and subst is not a value *)
+        let fvs = union (ops.fv_d mu1) (ops.fv_d mu2) in
+        if mem fvs x.id then
+          let%bind v =
+            value_of_typed_expr subst
+            |> Result.of_option
+                 ~error:
+                   (Error.createf
+                      "can't replace variable %s with expression because it \
+                       appears in a distribution"
+                      x.id)
+          in
+          let%bind mu1' = ops.replace_var_d x v mu1 in
+          let%bind mu2' = ops.replace_var_d x v mu2 in
+          DistributionEq (mu1', mu2') |> warp_a_type |> return
+        else return a
+    | ProbOf (mu, va) ->
+        let fvs = ops.fv_d mu in
+        if mem fvs x.id then
+          let%bind v =
+            value_of_typed_expr subst
+            |> Result.of_option
+                 ~error:
+                   (Error.createf
+                      "can't replace variable %s with expression because it \
+                       appears in a distribution"
+                      x.id)
+          in
+          let%bind mu = ops.replace_var_d x v mu in
+          ProbOf (mu, va) |> warp_a_type |> return
+        else return a
+  in
+  go a >>| simplify_expr ops
+
+let replace_distr_expr (ops : 'd d_ops) (x : annotated_identifier) (eta : 'd)
+    (a : 'd typed_expr) : 'd typed_expr Or_error.t =
+  let rec go (a : 'd typed_expr) =
+    let warp_a_type expr = return { expr; tau = a.tau } in
+    match a.expr with
+    | Id _ | ValI _ | ValB _ | ValR _ -> return a
+    | Unop (op, a1) ->
+        let%bind a1 = go a1 in
+        Unop (op, a1) |> warp_a_type
+    | Binop (op, a1, a2) ->
+        let%bind a1 = go a1 in
+        let%bind a2 = go a2 in
+        Binop (op, a1, a2) |> warp_a_type
+    | TernaryOp (ag, a1, a2) ->
+        let%bind ag = go ag in
+        let%bind a1 = go a1 in
+        let%bind a2 = go a2 in
+        TernaryOp (ag, a1, a2) |> warp_a_type
+    | DistributionEq (mu1, mu2) ->
+        let%bind mu1' = ops.replace_distr_d x eta mu1 in
+        let%bind mu2' = ops.replace_distr_d x eta mu2 in
+        DistributionEq (mu1', mu2') |> warp_a_type
+    | ProbOf (mu, v) ->
+        let%bind mu = ops.replace_distr_d x eta mu in
+        ProbOf (mu, v) |> warp_a_type
+  in
+  go a >>| simplify_expr ops
+
+(* Subexpressions *)
+let replace_subexpression (ops : 'd d_ops) (e_in : 'd typed_expr)
+    (x : annotated_identifier) (e : 'd typed_expr) : 'd typed_expr option =
+  let equal_typed_expr = equal_typed_expr ops.equal_d in
+  let rec go (a : 'd typed_expr) : 'd typed_expr * bool =
+    if equal_typed_expr e_in a then ({ expr = Id x; tau = e_in.tau }, true)
+    else
+      let warp_a_type expr = { expr; tau = a.tau } in
+      match a.expr with
+      | Id _ | ValI _ | ValB _ | ValR _ -> (a, false)
+      | Unop (op, a1) ->
+          let a1, found = go a1 in
+          if found then (warp_a_type (Unop (op, a1)), true) else (a, false)
+      | Binop (op, a1, a2) ->
+          let a1, found1 = go a1 in
+          let a2, found2 = go a2 in
+          if found1 || found2 then (warp_a_type (Binop (op, a1, a2)), true)
+          else (a, false)
+      | TernaryOp (ag, a1, a2) ->
+          let ag, foundg = go ag in
+          let a1, found1 = go a1 in
+          let a2, found2 = go a2 in
+          if foundg || found1 || found2 then
+            (warp_a_type (TernaryOp (ag, a1, a2)), true)
+          else (a, false)
+      | DistributionEq _ | ProbOf _ -> (a, false)
+  in
+  if
+    not
+      (Option.equal is_same_type (Some e_in.tau)
+         (get_basic_type x.tau.var_type))
+  then failwith "bad variable type in replacement"
+  else
+    let e', found = go e in
+    if found then Some e' else None
+
+(** Decides whether two expressions e1 and e2 are equal, syntactically. *)
+let are_expr_equal (ops : 'd d_ops) (e1 : 'd typed_expr) (e2 : 'd typed_expr) :
+    bool =
+  equal_typed_expr ops.equal_d (simplify_expr ops e1) (simplify_expr ops e2)
+
+(* ========================================================================== *)
+(* Specializations at [nothing], for the body of a [Distribution.Bind]. *)
+
+let normalize_equalities_pure = normalize_equalities pure_ops
+let simplify_expr_pure = simplify_expr pure_ops
+let fv_pure_expr = fv_expr pure_ops
+let fv_annotated_pure_expr = fv_annotated_expr pure_ops
+let rename_var_pure_expr = rename_var_expr pure_ops
+let replace_var_pure_expr = replace_var_expr pure_ops
+let subst_var_pure_expr = subst_var_expr pure_ops
+let are_pure_expr_equal = are_expr_equal pure_ops
