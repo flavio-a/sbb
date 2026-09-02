@@ -35,6 +35,12 @@ val equal_distribution : distribution -> distribution -> bool
 (** Equality of distributions, α-aware on {!Bind}: two binds that differ only in
     the name of their bound variable are equal. *)
 
+val equal_bind_bodies :
+  identifier -> Expr_gen.pure_expr -> identifier -> Expr_gen.pure_expr -> bool
+(** [equal_bind_bodies x1 e1 x2 e2] is α-equivalence of two {!Bind} bodies under
+    their respective binders. Exposed for callers that compare the bodies of two
+    binds without comparing the distributions they range over. *)
+
 val mk_bind :
   identifier -> distribution -> Expr_gen.pure_expr -> distribution Or_error.t
 (** [mk_bind x mu e] builds [Bind (x, mu, e)], checking that

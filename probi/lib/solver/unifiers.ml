@@ -167,9 +167,25 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
           | DeltaV _ (* TODO *) | DeltaI _ (* TODO *) | Id _ -> None
           | BernoulliF _ | BernoulliI _ | Uniform _ | IndepProd _ | Bind _ ->
               None)
-      (* A Bind in the goal is not unified against anything yet: see the
-         Bind-vs-Bind case added on top of this. *)
-      | Bind _ -> None
+      | Bind (x2, mu2', e2) -> (
+          match mu1 with
+          (* Two push-forwards match when they push the same function forward,
+             and then their sources have to unify.
+
+             The bodies are compared up to α only -- expressions in them are
+             not themselves unified, so an evar occurring inside a body is not
+             solved here. That is the same approximation the cases above make,
+             and matching expressions is Match_distributions' job, not this
+             function's. *)
+          | Bind (x1, mu1', e1) ->
+              let%bind () = Option.some_if (equal_bind_bodies x1 e1 x2 e2) () in
+              go mu1' mu2'
+          (* TODO a Bind whose body is the identity is the distribution it
+             ranges over, but recognizing that belongs in a "simplify
+             distribution" pass rather than here. *)
+          | BernoulliF _ | BernoulliI _ | Uniform _ | DeltaV _ | DeltaI _
+          | IndepProd _ | Marginal _ | Id _ ->
+              None)
       | Id x2 -> (
           if is_existential_variable x2.tau then
             (* If x2 is an existential variable, just instantiate it *)
