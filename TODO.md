@@ -39,6 +39,8 @@
     - basically code `P ⊢ |E<i>| * Q` iff `P ⊢ |E<i>|` and `P * |E<i>| ⊢ Q`
     - how does this interact with existentials? I have to force a unique resolution (which is bad because one side may not have enough information to resolve the existential)
   - [ ] add a (backtracking) step that tries to match `e ~ µ` with `e' ~ µ'` when there exists a function `f`  not necessarily invertible such that `e = f(e')`
+    - the resulting distribution is now expressible: `µ' = Bind(x, µ, f(x))`
+    - finding `f` should be `Expr.replace_subexpression`, as in `match_uniform_transfer`, minus the invertibility check
 - [x] frame inference
   - [x] le with randomized universal variables
   - [x] search for irrelevant *-disjuncts in P
@@ -51,6 +53,7 @@
   - [x] add `marginal(µ)[i]` in `distribution`
   - [x] add an `EqualDistributions` kind of `expr`
   - [ ] add rewriting for `EqualDistributions`
+  - [ ] more in general, add a "simplify distribution" step, analogous to simplify_expr
 - [x] remove variables starting from `Q` and constructing the set of "reachable" variables from there
 - [ ] better existential matching through marginals constraints
   - [ ] arbitrary length tuples, normalize tuples of tuples
@@ -110,8 +113,9 @@ Two big steps
 2. match a distribution through a function (backtracking step?)
   - example: `(x1, x2, x3) ~ µ123` should match `(x1, x2 + x3 % 101) ~ ?µ`
   - [ ] this requires finding that `(x1, x2 + x3 % p)` is a function of `(x1, x2, x3)`
-  - [ ] this also requires unifying `?µ` with `µ123 >= \(x1, x2, x3) -> (x1, x2 + x3 % 101)`. In particular, I need a syntax to express that.
-    - CANDIDATE: `Bind("x", µ, expr["x"])`. This is the distribution of `expr` when `"x"` is bound to the output of `µ`. Standard monadic bind.
+  - [x] this also requires unifying `?µ` with `µ123 >= \(x1, x2, x3) -> (x1, x2 + x3 % 101)`. In particular, I need a syntax to express that.
+    - DONE: `Bind(x, µ, e)` in `Ir.Distribution`, IR-only (not writable in `test-inputs`). Build it with `mk_bind`
+    - the body is a `Expr_gen.pure_expr`, so a distribution can never contain another one through an expression
 
 # Known soundness gaps in `sure_q` (need a bigger refactor)
 
