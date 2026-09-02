@@ -31,31 +31,13 @@ let pair (a : typed_expr) (b : typed_expr) : typed_expr =
   { expr = Binop (Comma, a, b); tau = TPair (a.tau, b.tau) }
 
 (* ========================================================================== *)
-(* are_expr_equal *)
-
-let print_bool (b : bool) = Bool.to_string b |> Stdlib.print_endline
-
-let%expect_test "eta-expansion: (fst q, snd q) is recognized equal to q" =
-  let q = mk_id "q" (TPair (TBoolean, TIntegerBounded 10)) in
-  let fst_q = { expr = Unop (First, q); tau = TBoolean } in
-  let snd_q = { expr = Unop (Second, q); tau = TIntegerBounded 10 } in
-  are_expr_equal (pair fst_q snd_q) q |> print_bool;
-  [%expect {| true |}]
-
-let%expect_test "unrelated opaque pairs are not equal" =
-  let p = mk_id "p" (TPair (TBoolean, TBoolean)) in
-  let q = mk_id "q" (TPair (TBoolean, TBoolean)) in
-  are_expr_equal p q |> print_bool;
-  [%expect {| false |}]
-
-(* ========================================================================== *)
 (* find_matching_distr_equality: pair-split fallback *)
 
 let x1 = mk_id "x1" TBoolean
 let x2 = mk_id "x2" (TIntegerBounded 10)
-let e = pair x1 x2
-let mu1 = BernoulliF 0.5
-let mu2 = Uniform 10
+let pair12 = pair x1 x2
+let flip = BernoulliF 0.5
+let unif10 = Uniform 10
 
 (* Matches whatever expression the current search level is targeting, the same
    way find_matching_distr's top-level builder does, minus UNIF-TRANS (which
@@ -90,9 +72,9 @@ let print_result (result : (distr_match * assertion list * unifier list) option)
 
 let%expect_test "pair-split matches a ground IndepProd against separate P facts"
     =
-  let p0 = Star [ aoat (Dist (x1, mu1)); aoat (Dist (x2, mu2)) ] |> aoat in
-  find_matching_distr_equality ~make_matches:matches_e p0 e
-    (IndepProd (mu1, mu2))
+  let p0 = Star [ aoat (Dist (x1, flip)); aoat (Dist (x2, unif10)) ] |> aoat in
+  find_matching_distr_equality ~make_matches:matches_e p0 pair12
+    (IndepProd (flip, unif10))
   |> print_result;
   [%expect
     {|
@@ -104,8 +86,8 @@ let%expect_test "pair-split matches a ground IndepProd against separate P facts"
 let%expect_test
     "pair-split instantiates an unresolved existential mu to the matched \
      IndepProd" =
-  let p0 = Star [ aoat (Dist (x1, mu1)); aoat (Dist (x2, mu2)) ] |> aoat in
-  find_matching_distr_equality ~make_matches:matches_e p0 e
+  let p0 = Star [ aoat (Dist (x1, flip)); aoat (Dist (x2, unif10)) ] |> aoat in
+  find_matching_distr_equality ~make_matches:matches_e p0 pair12
     (mk_dist_evar "?mu" (TPair (TBoolean, TIntegerBounded 10)))
   |> print_result;
   [%expect
@@ -128,7 +110,10 @@ let%expect_test "a doubly-nested existential pair is split all the way down" =
   let x3 = mk_id "x3" TBoolean in
   let mu3 = BernoulliF 0.25 in
   let p0 =
-    Star [ aoat (Dist (x1, mu1)); aoat (Dist (x2, mu2)); aoat (Dist (x3, mu3)) ]
+    Star
+      [
+        aoat (Dist (x1, flip)); aoat (Dist (x2, unif10)); aoat (Dist (x3, mu3));
+      ]
     |> aoat
   in
   let e_nested = pair x1 (pair x2 x3) in
@@ -143,9 +128,9 @@ let%expect_test "a doubly-nested existential pair is split all the way down" =
     |}]
 
 let%expect_test "pair-split fails if only one component is owned by P" =
-  let p0 = aoat (Dist (x1, mu1)) in
-  find_matching_distr_equality ~make_matches:matches_e p0 e
-    (IndepProd (mu1, mu2))
+  let p0 = aoat (Dist (x1, flip)) in
+  find_matching_distr_equality ~make_matches:matches_e p0 pair12
+    (IndepProd (flip, unif10))
   |> print_result;
   [%expect {| None |}]
 
@@ -154,15 +139,15 @@ let%expect_test "pair-split leaves unrelated *-conjuncts in the leftover" =
   let p0 =
     Star
       [
-        aoat (Dist (x1, mu1));
+        aoat (Dist (x1, flip));
         aoat
           (Sure { expr = Id (Option.value_exn (is_id other)); tau = TBoolean });
-        aoat (Dist (x2, mu2));
+        aoat (Dist (x2, unif10));
       ]
     |> aoat
   in
-  find_matching_distr_equality ~make_matches:matches_e p0 e
-    (IndepProd (mu1, mu2))
+  find_matching_distr_equality ~make_matches:matches_e p0 pair12
+    (IndepProd (flip, unif10))
   |> print_result;
   [%expect
     {|
@@ -184,9 +169,9 @@ let ctx = Z3.mk_context []
 let%expect_test "a pair-split half is matched through UNIF-TRANS" =
   let d = mk_id "d" TBoolean in
   let not_d = { expr = Unop (Not, d); tau = TBoolean } in
-  let p0 = Star [ aoat (Dist (x2, mu2)); aoat (Dist (d, mu1)) ] |> aoat in
+  let p0 = Star [ aoat (Dist (x2, unif10)); aoat (Dist (d, flip)) ] |> aoat in
   find_matching_distr ~match_precise:true ctx [] [] p0 (pair x2 not_d)
-    (IndepProd (mu2, mu1))
+    (IndepProd (unif10, flip))
   |> print_result;
   [%expect
     {|

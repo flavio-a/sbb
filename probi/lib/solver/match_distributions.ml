@@ -121,7 +121,7 @@ type matcher_builder = typed_expr -> matches_function
 
     Note that, in the case of E = f(E1), the matching assertion is [E ~ µ] even
     though it doesn't appear in P. This is implicitly adding a "change of
-    variable" in P between E and E1, that is sound when P is precise.
+    variable" in P between E and E1.
 
     [make_matches] is instantiated at [e] here, and threaded (not instantiated)
     into {!find_matching_distr_pair_split} so it can be re-instantiated at each
@@ -226,8 +226,9 @@ and find_matching_distr_pair_split ~(make_matches : matcher_builder)
     in
     return (mu1', mu2', rest2, u1 @ u2)
   in
-  match (e.tau, mu) with
-  | TPair (tau1, tau2), IndepProd (mu1, mu2) ->
+  let%bind tau1, tau2 = is_pair_type e.tau in
+  match mu with
+  | IndepProd (mu1, mu2) ->
       let proj (op : expr_un_op) (tau : basic_var_type) : typed_expr =
         { expr = Unop (op, e); tau } |> simplify_expr
       in
@@ -235,7 +236,7 @@ and find_matching_distr_pair_split ~(make_matches : matcher_builder)
         find_both (proj First tau1) mu1 (proj Second tau2) mu2
       in
       return (DMDist (e, IndepProd (mu1', mu2')), rest, unifiers)
-  | TPair (tau1, tau2), Id x when is_existential_variable x.tau ->
+  | Id x when is_existential_variable x.tau ->
       let proj (op : expr_un_op) (tau : basic_var_type) : typed_expr =
         { expr = Unop (op, e); tau } |> simplify_expr
       in
@@ -266,14 +267,7 @@ and find_matching_distr_pair_split ~(make_matches : matcher_builder)
         ( DMDist (e, IndepProd (mu1', mu2')),
           rest,
           UEDistr (x, IndepProd (mu1', mu2')) :: unifiers )
-  | ( (TBoolean | TIntegerBounded _ | TInteger | TReal),
-      ( BernoulliF _ | BernoulliI _ | Uniform _ | DeltaV _ | DeltaI _
-      | Marginal _ | Id _ | IndepProd _ ) )
-  | ( TPair _,
-      ( BernoulliF _ | BernoulliI _ | Uniform _ | DeltaV _ | DeltaI _
-      | Marginal _ ) )
-  | TPair _, Id _ ->
-      None
+  | _ -> None
 
 (** Looks for something that can play the role of [e ~ µ] from the goal. Tries,
     in order (from cheapest to most expensive):

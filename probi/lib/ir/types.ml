@@ -68,6 +68,12 @@ let second_type (tau : basic_var_type) : basic_var_type option =
   | TPair (_, tau2) -> Some tau2
   | TBoolean | TIntegerBounded _ | TInteger | TReal -> None
 
+let is_pair_type (tau : basic_var_type) :
+    (basic_var_type * basic_var_type) option =
+  match tau with
+  | TPair (tau1, tau2) -> Some (tau1, tau2)
+  | TBoolean | TIntegerBounded _ | TInteger | TReal -> None
+
 let get_distribution_output_type (tau : var_type) : basic_var_type option =
   match tau with TBasic _ -> None | TDistribution tau -> Some tau
 

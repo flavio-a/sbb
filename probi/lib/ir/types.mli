@@ -38,6 +38,7 @@ val get_basic_type : var_type -> basic_var_type option
 
 val first_type : basic_var_type -> basic_var_type option
 val second_type : basic_var_type -> basic_var_type option
+val is_pair_type : basic_var_type -> (basic_var_type * basic_var_type) option
 
 val get_distribution_output_type : var_type -> basic_var_type option
 (** Gets the output type of a TDistribution, or None if the type is a basic type
