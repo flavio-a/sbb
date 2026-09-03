@@ -44,8 +44,13 @@ let probspace_of_star (ctx : Z3.context) (vars : variables_environment)
   in
   let mu =
     match_atom_list len (fun ats ->
-        List.map2_exn ~f:(fun pspace -> pspace.mu) pspaces ats
-        |> Z3.Arithmetic.mk_mul ctx |> z3_simplify_prob_expr)
+        match List.map2_exn ~f:(fun pspace -> pspace.mu) pspaces ats with
+        (* An empty *-conjunction is the unit of the product: [ASList []] has
+           the single atom [AtList []], which carries all the mass. Spelled out
+           because Z3's mk_mul rejects an empty argument list rather than
+           answering 1. *)
+        | [] -> z3_1f ctx
+        | factors -> Z3.Arithmetic.mk_mul ctx factors |> z3_simplify_prob_expr)
   in
   let has_model_constraint accessors =
     (* Overwrite accessors in are_indep_constraint for program variables only *)
