@@ -123,6 +123,54 @@ let replace_distr_expr = Expr_gen.replace_distr_expr distr_ops
 let replace_subexpression = Expr_gen.replace_subexpression distr_ops
 let are_expr_equal = Expr_gen.are_expr_equal distr_ops
 
+(* ========================================================================== *)
+(* Conversions to and from the [nothing] instantiation. *)
+
+(** See the [.mli] for the contract. *)
+let rec pure_of_typed_expr (e : typed_expr) : Expr_gen.pure_expr option =
+  let open Option.Let_syntax in
+  let warp expr = { expr; tau = e.tau } in
+  match e.expr with
+  | Id x -> Some (warp (Id x))
+  | ValI n -> Some (warp (ValI n))
+  | ValB b -> Some (warp (ValB b))
+  | ValR r -> Some (warp (ValR r))
+  | Unop (op, e1) ->
+      let%map e1 = pure_of_typed_expr e1 in
+      warp (Unop (op, e1))
+  | Binop (op, e1, e2) ->
+      let%bind e1 = pure_of_typed_expr e1 in
+      let%map e2 = pure_of_typed_expr e2 in
+      warp (Binop (op, e1, e2))
+  | TernaryOp (eg, e1, e2) ->
+      let%bind eg = pure_of_typed_expr eg in
+      let%bind e1 = pure_of_typed_expr e1 in
+      let%map e2 = pure_of_typed_expr e2 in
+      warp (TernaryOp (eg, e1, e2))
+  (* The two constructors that hold a distribution: this is exactly what makes
+     the conversion partial. *)
+  | DistributionEq (_, _) | ProbOf (_, _) -> None
+
+(** See the [.mli] for the contract. *)
+let rec typed_expr_of_pure (e : Expr_gen.pure_expr) : typed_expr =
+  let warp expr = { expr; tau = e.tau } in
+  match e.expr with
+  | Id x -> warp (Id x)
+  | ValI n -> warp (ValI n)
+  | ValB b -> warp (ValB b)
+  | ValR r -> warp (ValR r)
+  | Unop (op, e1) -> warp (Unop (op, typed_expr_of_pure e1))
+  | Binop (op, e1, e2) ->
+      warp (Binop (op, typed_expr_of_pure e1, typed_expr_of_pure e2))
+  | TernaryOp (eg, e1, e2) ->
+      warp
+        (TernaryOp
+           (typed_expr_of_pure eg, typed_expr_of_pure e1, typed_expr_of_pure e2))
+  (* [Expr_gen.nothing] is empty, so these two branches cannot happen. Refuting
+     them is how we say "a pure_expr provably holds no distribution" -- no
+     failwith, no Option. *)
+  | DistributionEq (_, _) | ProbOf (_, _) -> .
+
 (** Substitution of variable with an expression in distributions. *)
 let subst_var_distribution (x : annotated_identifier) (subst : typed_expr)
     (mu : distribution) : distribution Or_error.t =

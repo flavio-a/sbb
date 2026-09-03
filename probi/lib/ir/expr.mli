@@ -126,6 +126,25 @@ val replace_subexpression :
     the new main expression, or none if the subexpression doesn't appear in the
     main expression. *)
 
+val pure_of_typed_expr : typed_expr -> Expr_gen.pure_expr option
+(** Views an expression as an {!Expr_gen.pure_expr}, ie. one that provably
+    mentions no distribution -- what the body of a [Distribution.Bind] is made
+    of.
+
+    Partial by construction: [None] exactly when [e] contains a [DistributionEq]
+    or a [ProbOf], the only two constructors holding a distribution. Everything
+    else is the identity up to the type index.
+
+    Note this says nothing about the *variables* in [e]: an expression over
+    program variables converts fine here, and it is [Distribution.mk_bind] that
+    rejects it. *)
+
+val typed_expr_of_pure : Expr_gen.pure_expr -> typed_expr
+(** The other direction, and total: [Expr_gen.nothing] is empty, so a
+    [pure_expr] is already an [expr] that happens to have no distribution in it.
+    Use it to hand a [Distribution.Bind] body to something that works on
+    ordinary expressions. *)
+
 val subst_var_distribution :
   annotated_identifier -> typed_expr -> distribution -> distribution Or_error.t
 (** Substitution of variable with an expression in distributions.
