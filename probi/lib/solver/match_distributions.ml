@@ -22,9 +22,13 @@ type distr_match =
       (** A [Conditioning] node of [P] whose list of expressions contains a
           match for the goal's expression. *)
 
-type matches_function = typed_expr -> distribution -> bool
-(** Parameters are E1 and µ1 respectively. It must return true if [E1 ~ µ1] in P
-    matches [E ~ µ] in Q *)
+type matches_function = typed_expr -> distribution -> distribution option
+(** Parameters are E1 and µ1 respectively. Returns [Some µ1'] when [E1 ~ µ1] in
+    P justifies the target E, where µ1' is the distribution E itself follows --
+    which is µ1 for the rules that match E against E1 directly (syntactic
+    equality, UNIF-TRANS), but not for every rule: a push-forward answers with
+    the image of µ1 through the function relating the two. [None] when the
+    premise leaf does not justify the target at all. *)
 
 (* ========================================================================== *)
 (* Constant expressions *)
@@ -92,7 +96,7 @@ let constant_expr_distribution (lambda : quantified_identifier list)
 (* ========================================================================== *)
 (* Constant expressions *)
 
-type matcher_builder = typed_expr -> matches_function
+type matcher_builder = require_injective:bool -> typed_expr -> matches_function
 (** Builds the {!matches_function} for one *target* expression E.
 
     This is a builder rather than a plain {!matches_function} because the search
@@ -101,7 +105,14 @@ type matcher_builder = typed_expr -> matches_function
     searched for with E replaced by [fst E]/[snd E]. Passing the builder down
     lets every recursion level rebuild the same matching policy (syntactic
     equality, UNIF-TRANS, ...) against its own target, instead of degrading to
-    bare syntactic equality on the halves. *)
+    bare syntactic equality on the halves.
+
+    [require_injective] is the other reason it is a builder: it is decided by
+    the *premise* leaf being looked at, not by the target, so
+    {!find_matching_distr_equality} instantiates the same builder twice, once
+    per branch. A rule that only relates E and E1 ignores it; the ones that
+    change the distribution need it, because a conditioning may only be pushed
+    forward along an injective function. *)
 
 type equality_matcher =
   make_matches:matcher_builder ->
@@ -266,7 +277,7 @@ let rec find_matching_distr_equality ~(make_matches : matcher_builder)
     (p0 : assertion) (e : typed_expr) (mu : distribution) :
     (distr_match * assertion list * unifier list) option =
   let e = recompute_types e in
-  let matches = make_matches e in
+  let matches ~require_injective = make_matches ~require_injective e in
   let p0 = simplify_and_star p0 in
   let rec go (p : assertion) =
     match p.p with
@@ -275,15 +286,21 @@ let rec find_matching_distr_equality ~(make_matches : matcher_builder)
     | Exist (_, _, _) -> None
     | Dist (e1, mu1) ->
         let e1 = recompute_types e1 in
-        let%bind () = Option.some_if (matches e1 mu1) () in
-        let%bind unifiers = unify_distrs mu1 mu in
-        return (DMDist (e, mu1), [], unifiers)
+        (* A leaf of P is consumed whole, so a rule that answers with a
+           distribution other than mu1 is fine here without further ado. *)
+        let%bind mu1' = matches ~require_injective:false e1 mu1 in
+        let%bind unifiers = unify_distrs mu1' mu in
+        return (DMDist (e, mu1'), [], unifiers)
     | Conditioning { eta; v; exprs; p } ->
-        (* First, look for an expression that matches E *)
-        (* TODO add match_unif_transform here too? *)
-        let%bind _ = List.find exprs ~f:(fun e1 -> matches e1 eta) in
+        (* First, look for an expression that matches E. A conditioning is not
+           consumed but carried into C-CONS, so a rule that changes eta may
+           only fire when it preserves the fibres: see [require_injective]. *)
+        let%bind eta' =
+          List.find_map exprs ~f:(fun e1 ->
+              matches ~require_injective:true e1 eta)
+        in
         (* If there is one, checks if mu and eta are unifiable *)
-        let%bind unifiers = unify_distrs eta mu in
+        let%bind unifiers = unify_distrs eta' mu in
         return (DMConditioning { eta; v; exprs; p }, [], unifiers)
     | Star ps ->
         (* Goes through ps and gets a match *)
@@ -303,7 +320,17 @@ let find_matching_distr ~(match_precise : bool) (ctx : Z3.context)
   (* Printf.sprintf "looking for a match for %s ~ %s" (show_typed_expr e)
     (show_distribution mu)
   |> Stdlib.print_endline; *)
+  (* A distribution can only justify a goal for an expression of its own output
+     type. Every rule below preserves that by construction today, so this is a
+     guard rather than a filter -- but the [exprs] of a conditioning mix
+     arities (|x1 = fst v| contributes x1 alongside the whole v), so a rule
+     that builds a distribution out of the target rather than reusing the
+     premise's would otherwise be asked to produce an ill-typed one. *)
+  let well_typed =
+    Option.some_if (is_same_type (output_type_of_distribution mu) e.tau) ()
+  in
   let constant_match =
+    let%bind () = well_typed in
     let%bind mu_e = constant_expr_distribution lambda e in
     let%bind unifiers = unify_distrs mu_e mu in
     checks_all_unifiers_deps lambda (DMDist (e, mu_e), [ p ], unifiers)
@@ -311,10 +338,14 @@ let find_matching_distr ~(match_precise : bool) (ctx : Z3.context)
   match constant_match with
   | Some _ -> constant_match
   | None ->
+      let%bind () = well_typed in
       find_matching_distr_equality
-        ~make_matches:(fun target e1 mu1 ->
-          are_expr_equal e1 target
-          || match_uniform_transform ~match_precise ctx lambda gamma p e1 mu1
-               target)
+        ~make_matches:(fun ~require_injective:_ target e1 mu1 ->
+          if
+            are_expr_equal e1 target
+            || match_uniform_transform ~match_precise ctx lambda gamma p e1 mu1
+                 target
+          then Some mu1
+          else None)
         p e mu
       >>= checks_all_unifiers_deps lambda
