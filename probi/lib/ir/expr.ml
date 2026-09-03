@@ -121,6 +121,7 @@ let replace_var_expr = Expr_gen.replace_var_expr distr_ops
 let subst_var_expr = Expr_gen.subst_var_expr distr_ops
 let replace_distr_expr = Expr_gen.replace_distr_expr distr_ops
 let replace_subexpression = Expr_gen.replace_subexpression distr_ops
+let replace_subexpressions = Expr_gen.replace_subexpressions distr_ops
 let are_expr_equal = Expr_gen.are_expr_equal distr_ops
 
 (* ========================================================================== *)

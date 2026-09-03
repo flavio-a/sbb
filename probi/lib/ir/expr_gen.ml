@@ -812,6 +812,42 @@ let replace_subexpression (ops : 'd d_ops) (e_in : 'd typed_expr)
     let e', found = go e in
     if found then Some e' else None
 
+(** See the [.mli] for the contract. *)
+let replace_subexpressions (ops : 'd d_ops)
+    (rewrites : ('d typed_expr * 'd typed_expr) list) (e : 'd typed_expr) :
+    'd typed_expr * bool =
+  let equal_typed_expr = equal_typed_expr ops.equal_d in
+  let rec go (a : 'd typed_expr) : 'd typed_expr * bool =
+    (* Top-down: a node that matches is replaced whole, and its subterms are
+       not visited. That is what makes the largest match win when [rewrites]
+       contains nested patterns. *)
+    match
+      List.find rewrites ~f:(fun (pattern, _) -> equal_typed_expr pattern a)
+    with
+    | Some (_, replacement) -> (replacement, true)
+    | None -> (
+        let warp_a_type expr = { expr; tau = a.tau } in
+        match a.expr with
+        | Id _ | ValI _ | ValB _ | ValR _ -> (a, false)
+        | Unop (op, a1) ->
+            let a1, found = go a1 in
+            if found then (warp_a_type (Unop (op, a1)), true) else (a, false)
+        | Binop (op, a1, a2) ->
+            let a1, found1 = go a1 in
+            let a2, found2 = go a2 in
+            if found1 || found2 then (warp_a_type (Binop (op, a1, a2)), true)
+            else (a, false)
+        | TernaryOp (ag, a1, a2) ->
+            let ag, foundg = go ag in
+            let a1, found1 = go a1 in
+            let a2, found2 = go a2 in
+            if foundg || found1 || found2 then
+              (warp_a_type (TernaryOp (ag, a1, a2)), true)
+            else (a, false)
+        | DistributionEq _ | ProbOf _ -> (a, false))
+  in
+  go e
+
 (** Decides whether two expressions e1 and e2 are equal, syntactically. *)
 let are_expr_equal (ops : 'd d_ops) (e1 : 'd typed_expr) (e2 : 'd typed_expr) :
     bool =

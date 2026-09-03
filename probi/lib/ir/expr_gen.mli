@@ -187,6 +187,32 @@ val replace_subexpression :
     the new main expression, or none if the subexpression doesn't appear in the
     main expression. *)
 
+val replace_subexpressions :
+  'd d_ops ->
+  ('d typed_expr * 'd typed_expr) list ->
+  'd typed_expr ->
+  'd typed_expr * bool
+(** [replace_subexpressions ops rewrites e] rewrites [e] with a set of (pattern,
+    replacement) pairs at once, returning the result and whether anything was
+    replaced.
+
+    Two differences from {!replace_subexpression}, both of which is why it is a
+    separate function rather than an iteration of that one:
+    - the replacement is an arbitrary expression, not just a variable;
+    - the traversal is *top-down*, so when [rewrites] contains nested patterns
+      the largest match wins and its subterms are not visited again. Replacing
+      [(a, b)] leaves no [a] behind for a later [a -> _] pair to find.
+
+    Patterns are compared with the same syntactic equality
+    {!replace_subexpression} uses, [equal_typed_expr] -- not the
+    simplify-then-compare {!are_expr_equal}. When two patterns both match a
+    node, the first in the list wins.
+
+    No type checking is done on the pairs: unlike {!replace_subexpression},
+    which can compare a subexpression's type against a variable's annotation,
+    here it is the caller who knows that a replacement stands for its pattern.
+*)
+
 val are_expr_equal : 'd d_ops -> 'd typed_expr -> 'd typed_expr -> bool
 (** Decides whether two expressions e1 and e2 are equal, syntactically. *)
 

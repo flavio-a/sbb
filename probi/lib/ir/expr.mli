@@ -126,6 +126,12 @@ val replace_subexpression :
     the new main expression, or none if the subexpression doesn't appear in the
     main expression. *)
 
+val replace_subexpressions :
+  (typed_expr * typed_expr) list -> typed_expr -> typed_expr * bool
+(** Rewrites several subexpressions at once, top-down so the largest match wins,
+    returning whether anything was replaced. See
+    {!Expr_gen.replace_subexpressions}. *)
+
 val pure_of_typed_expr : typed_expr -> Expr_gen.pure_expr option
 (** Views an expression as an {!Expr_gen.pure_expr}, ie. one that provably
     mentions no distribution -- what the body of a [Distribution.Bind] is made
