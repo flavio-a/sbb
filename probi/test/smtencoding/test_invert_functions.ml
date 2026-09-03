@@ -120,3 +120,35 @@ let%expect_test "ot-unif: ((c ? m1 : m0) + r1d) % 4, solving for r1d" =
   in
   print_invertible ~timeout_ms:30000 e [ c; m0; m1 ] r1d;
   [%expect {| true |}]
+
+(* ========================================================================== *)
+(* is_injective *)
+
+(* von-neumann-extractor-obiwan: P owns `C mu -> l . |len = l|` and Q wants
+   `C ?mu1 -> l1 . |len + 1 = l1|`, so the conditioning is pushed forward
+   along (+1). That is only sound when the function is injective, which this
+   is. *)
+let%expect_test "obiwan: x + 1 is injective in x" =
+  let x = var ~qualifier:VarBind "x" TInteger in
+  print_injective (binop Plus (id_e x) (vali 1)) [] x;
+  [%expect {| true |}]
+
+(* The push-forward that multiparty-sum needs, (x1, x2, x3) |-> (x1, x2 + x3),
+   is not injective -- and that is fine there, because it matches a plain
+   `e ~ mu` leaf rather than a conditioning. Here we only check that asking
+   about a pair-typed binder answers false instead of raising: the Z3 encoding
+   has no sort for a pair (mk_constraint_of_type and declare_f_inv both
+   failwith on one), and a push-forward binder is pair-typed whenever the
+   distribution it ranges over is. *)
+let%expect_test "a pair-typed binder answers false rather than raising" =
+  let v = var ~qualifier:VarBind "v" (TPair (TInteger, TInteger)) in
+  let fst_v = { expr = Unop (First, id_e v); tau = TInteger } in
+  print_injective fst_v [] v;
+  [%expect {| false |}]
+
+let%expect_test "a pair-typed parameter answers false rather than raising" =
+  let x = var ~qualifier:VarBind "x" TInteger in
+  let y = var "y" (TPair (TInteger, TInteger)) in
+  let fst_y = { expr = Unop (First, id_e y); tau = TInteger } in
+  print_injective (binop Plus (id_e x) fst_y) [ y ] x;
+  [%expect {| false |}]

@@ -32,3 +32,8 @@ let print_invertible ?timeout_ms (e : typed_expr)
   let result = Smtencoding.Invert_functions.is_invertible ctx e y_vec x in
   Local_config.init saved;
   result |> Bool.to_string |> Stdlib.print_endline
+
+let print_injective (e : typed_expr) (y_vec : annotated_identifier list)
+    (x : annotated_identifier) =
+  Smtencoding.Invert_functions.is_injective ctx e y_vec x
+  |> Bool.to_string |> Stdlib.print_endline

@@ -153,3 +153,37 @@ let is_invertible (ctx : Z3.context) (e : typed_expr)
   match Z3.Solver.check solver [] with
   | Z3.Solver.UNSATISFIABLE | Z3.Solver.UNKNOWN -> false
   | Z3.Solver.SATISFIABLE -> true
+
+(** Checks if [e], as a function of [x], is injective for every value of
+    [y_vec].
+
+    Currently decided by {!is_invertible}, which proves something strictly
+    stronger: that [e] is a *bijection* on the whole of [x]'s type, witnessed by
+    an explicit inverse drawn (for integer targets) from an affine-mod template.
+    Sound for injectivity, and incomplete twice over -- an injective function
+    need not be surjective, and the inverse need not be affine.
+
+    It is a separate name because its two callers want genuinely different
+    properties, and this one can be refined without disturbing the other:
+    - UNIF-TRANS ({!Solver.Match_uniform_transfer}) performs a change of
+      variable in P, so it really does need the inverse to exist;
+    - the push-forward of a conditioning ({!Solver.Match_push_forward}) only
+      needs the fibres of [e] to be singletons, so the conditional of the
+      pushed-forward distribution is not a mixture.
+
+    The natural refinement is the direct query [e[x1] = e[x2] ==> x1 = x2],
+    restricted to the support of the distribution rather than to [x]'s type.
+
+    Pair types are rejected outright rather than asked about: the encoding below
+    raises on them (see [mk_constraint_of_type] and [declare_f_inv]), and a
+    push-forward binder is pair-typed whenever the distribution it ranges over
+    is. *)
+let is_injective (ctx : Z3.context) (e : typed_expr)
+    (y_vec : annotated_identifier list) (x : annotated_identifier) : bool =
+  let is_pair_typed (y : annotated_identifier) =
+    match get_basic_type y.tau.var_type with
+    | Some (TPair _) -> true
+    | Some (TBoolean | TInteger | TIntegerBounded _ | TReal) | None -> false
+  in
+  if List.exists (x :: y_vec) ~f:is_pair_typed then false
+  else is_invertible ctx e y_vec x
