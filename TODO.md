@@ -38,9 +38,12 @@
   - [x] prove pure/sure facts in `Q` independently and add them in `P` for the rest
     - basically code `P ⊢ |E<i>| * Q` iff `P ⊢ |E<i>|` and `P * |E<i>| ⊢ Q`
     - how does this interact with existentials? I have to force a unique resolution (which is bad because one side may not have enough information to resolve the existential)
-  - [ ] add a (backtracking) step that tries to match `e ~ µ` with `e' ~ µ'` when there exists a function `f`  not necessarily invertible such that `e = f(e')`
-    - the resulting distribution is now expressible: `µ' = Bind(x, µ, f(x))`
-    - finding `f` should be `Expr.replace_subexpression`, as in `match_uniform_transfer`, minus the invertibility check
+  - [x] match `e ~ µ` with `e' ~ µ'` when there exists a function `f` not necessarily invertible such that `e = f(e')`
+    - `Solver.Match_push_forward`, answering `µ = Bind(x, µ', f(x))`
+    - `f` is found by rewriting, not search: `e'` and, when it is a literal pair, each of its structural halves are replaced by the matching projection of the binder (`Expr.replace_subexpressions`). A single `replace_subexpression` cannot express `(x1, (x2+x3)%101)` as a function of `((x1,x2),x3)`
+    - `mk_bind` refusing a body with program variables in it *is* the side condition that `f` be deterministic. Stricter than UNIF-TRANS, which also accepts a program variable P owns (OWN-VAR-CHANGE)
+    - through a conditioning it additionally needs `f` injective, or the fibre is a mixture and `*` is not closed under those
+    - [ ] not yet placed as a backtracking step: it is wired into `find_matching_distr` behind `--push-forward=inline`, as the last rule and as a second pass so it stays last across the whole premise. `--push-forward=backtracking` is reserved for the alternative placement
 - [x] frame inference
   - [x] le with randomized universal variables
   - [x] search for irrelevant *-disjuncts in P
@@ -109,7 +112,7 @@
 - [ ] remove indexes
 - [ ] use smtlib (blocked, see branch `smtml`)
 
-- [ ] make `test-inputs/temp/multiparty-sum-bluebell-conditioning-match` work
+- [x] make `test-inputs/temp/multiparty-sum-bluebell-conditioning-match` work
 
 ## Plan for multiparty-sum-bluebell-conditioning-match
 Two big steps
@@ -119,7 +122,7 @@ Two big steps
   - [x] match distribution/equality of pairs against separate `fst` and `snd`
 2. match a distribution through a function (backtracking step?)
   - example: `(x1, x2, x3) ~ µ123` should match `(x1, x2 + x3 % 101) ~ ?µ`
-  - [ ] this requires finding that `(x1, x2 + x3 % p)` is a function of `(x1, x2, x3)`
+  - [x] this requires finding that `(x1, x2 + x3 % p)` is a function of `(x1, x2, x3)`
   - [x] this also requires unifying `?µ` with `µ123 >= \(x1, x2, x3) -> (x1, x2 + x3 % 101)`. In particular, I need a syntax to express that.
     - DONE: `Bind(x, µ, e)` in `Ir.Distribution`, IR-only (not writable in `test-inputs`). Build it with `mk_bind`
     - the body is a `Expr_gen.pure_expr`, so a distribution can never contain another one through an expression
@@ -171,4 +174,4 @@ dropped from `Λ` by `remove_variables`.
 - [ ] [pir-indep](test-inputs/pir-indep): matching existential otp through marginals
 - [x] [pir-unif](test-inputs/pir-unif): split ∧ and solve precise
 - [x] [von-neumann-extractor](test-inputs/von-neumann-extractor): matching existential
-- [ ] [von-neumann-extractor-obiwan](test-inputs/von-neumann-extractor-obiwan): distributions push-forward with functions
+- [x] [von-neumann-extractor-obiwan](test-inputs/von-neumann-extractor-obiwan): distributions push-forward with functions, through a conditioning (so C-CONS relates the two binders, guarded by injectivity)
