@@ -52,7 +52,7 @@ let defaults =
   {
     precise_solver_timeout = 10000;
     frame_inference_timeout = 0;
-    invert_functions_timeout = 2000;
+    invert_functions_timeout = 3000;
     print_steps = true;
     time_solver = true;
     instantiation_max_size = 32;
