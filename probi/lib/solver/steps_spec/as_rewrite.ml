@@ -19,9 +19,6 @@ type local_goal = { gamma : typed_expr list; p : assertion; q : assertion }
     - they are only introduced as definition equalities by the solver (so they
       only appear in "controlled" ways) *)
 let rewrite_first_def_eq ({ gamma; p; q } : local_goal) : local_goal option =
-  let is_condition_variable (x : annotated_identifier) =
-    equal_var_qualifier VarConditioning x.tau.qualifier
-  in
   let gamma = List.map gamma ~f:normalize_equalities in
   let%bind e_x, x, r_x =
     List.find_map gamma ~f:(fun e ->

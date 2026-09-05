@@ -33,9 +33,12 @@ let c_unit_r (e : typed_expr) (mu : distribution) (v : identifier) :
     v;
     exprs = [ e ];
     p =
-      Sure
-        ({ expr = Binop (Equal, v_expr, e); tau = TBoolean }
-        |> normalize_equalities)
+      (* simplify_expr rather than just normalize_equalities (which it ends
+         with anyway): a pair-typed [v = e] splits into an equality per
+         component, so what reaches Gamma is [fst v = e1] and [snd v = e2]
+         rather than one opaque pair equality that nothing downstream can use
+         unless the conditioning gets instantiated. *)
+      Sure ({ expr = Binop (Equal, v_expr, e); tau = TBoolean } |> simplify_expr)
       |> aoat;
   }
 

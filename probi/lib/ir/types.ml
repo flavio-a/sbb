@@ -107,6 +107,9 @@ let is_bind_vartype (v : annotated_var_type) : bool =
 
 let is_bind_variable (x : annotated_identifier) : bool = is_bind_vartype x.tau
 
+let is_condition_variable (x : annotated_identifier) =
+  equal_var_qualifier VarConditioning x.tau.qualifier
+
 let is_program_variable (context : annotated_var_type definitions)
     (id : identifier) : bool =
   match List.Assoc.find ~equal:equal_identifier context id with

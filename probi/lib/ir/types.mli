@@ -56,6 +56,7 @@ val get_identifier_idx : int option -> int
 val is_program_vartype : annotated_var_type -> bool
 val is_universal_variable : annotated_identifier -> bool
 val is_existential_variable : annotated_identifier -> bool
+val is_condition_variable : annotated_identifier -> bool
 
 val is_bind_variable : annotated_identifier -> bool
 (** Whether this is the variable bound by a [Distribution.Bind]. Such a variable
