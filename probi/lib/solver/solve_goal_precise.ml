@@ -27,7 +27,22 @@ let assertion_of_goal ({ prog_vars; lambda; gamma; p; q } : goal) :
     fold_step_output lambda ~init:(program_vars, [])
       ~f:(fun (vars, constrs) qid ->
         match qid with
-        | QIUniversal (id, tau) -> return (vars @ [ make_id id tau ], constrs)
+        | QIUniversal (id, tau) ->
+            (* The encoding represents a universal distribution as one real
+               variable per outcome, quantified and constrained to sum to 1
+               (see [Quantifiers_utils.universal_distribution_to_vars]). That
+               needs the support to be finite and known; over eg. Distr(Int)
+               there is no such set of variables, and the consumers of [vars]
+               raise rather than answer. Decline the goal -- it is outside the
+               fragment this encoding covers. *)
+            let%bind () =
+              (match tau with
+                | TDistribution tau_out ->
+                    support_of_finite_distribution_type tau_out |> Result.is_ok
+                | TBasic _ -> true)
+              |> progress_if_true ~error:PreciseNotEncodable
+            in
+            return (vars @ [ make_id id tau ], constrs)
         | QIExistential _ -> fail EVar
         | QIConditioning (id, eta) ->
             return
@@ -72,8 +87,8 @@ let solve_goal_precise (ctx : Z3.context) (solver : Z3.Solver.solver)
   let%bind () = progress_if_true state.p.precise ~error:NotPrecise in
   let%bind () = progress_if_true state.q.precise ~error:NotPrecise in
   let%bind vars', p, q = assertion_of_goal state in
-  let%bind p_prec = precise_assertion_of_assertion p |> of_or_error in
-  let%bind q_prec = precise_assertion_of_assertion q |> of_or_error in
+  let%bind p_prec = precise_assertion_of_assertion p |> of_precise_encoding in
+  let%bind q_prec = precise_assertion_of_assertion q |> of_precise_encoding in
   (* Tries to solve with heuristic frame inference *)
   let solved_frame_inference =
     if (Local_config.get ()).frame_inference_timeout > 0 then

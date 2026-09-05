@@ -6,6 +6,7 @@ open Ir.Expr
 open Ir.Assertions
 open Precise_assertions.Precise_assertion
 open Precise_assertions.Make_precise_assertion
+open Test_utils
 open Base
 
 let p_var : annotated_identifier =
@@ -53,7 +54,7 @@ let%expect_test _ =
     Conditioning
       { eta = BernoulliI p_var; v = "v"; exprs = [ true_e ]; p = p_eq }
   in
-  p |> aoat |> precise_assertion_of_assertion |> Or_error.ok_exn
+  p |> aoat |> precise_assertion_of_assertion |> ok_exn_precise
   |> show_precise_assertion |> Stdlib.print_endline;
   [%expect
     {|
@@ -73,7 +74,7 @@ let%expect_test _ =
         |> aoat;
       ]
   in
-  p |> aoat |> precise_assertion_of_assertion |> Or_error.ok_exn
+  p |> aoat |> precise_assertion_of_assertion |> ok_exn_precise
   |> show_precise_assertion |> Stdlib.print_endline;
   [%expect
     {|
@@ -96,7 +97,7 @@ let%expect_test _ =
         |> aoat;
       ]
   in
-  p |> aoat |> precise_assertion_of_assertion |> Or_error.ok_exn
+  p |> aoat |> precise_assertion_of_assertion |> ok_exn_precise
   |> show_precise_assertion |> Stdlib.print_endline;
   [%expect
     {|

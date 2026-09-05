@@ -2,6 +2,7 @@
 
 open Unifiers
 open State_t
+open Precise_assertions.Make_precise_assertion
 open Base
 
 type step_info = { unifiers : unifier list } [@@deriving eq]
@@ -51,6 +52,13 @@ let progress_if_true (b : bool) ~(error : failure_reason) (info : step_info) :
 let of_option ~(error : failure_reason) (v : 'a Option.t) (info : step_info) :
     'a step_output =
   match v with None -> fail error info | Some v -> return v info
+
+let of_precise_encoding (v : ('a, precise_encoding_failure) Result.t)
+    (info : step_info) : 'a step_output =
+  match v with
+  | Ok x -> Progress (x, info)
+  | Error (Imprecise _) -> fail NotPrecise info
+  | Error (NotEncodable _) -> fail PreciseNotEncodable info
 
 let of_or_error (v : 'a Or_error.t) (info : step_info) : 'a step_output =
   match v with Ok x -> Progress (x, info) | Error err -> fail (Debug err) info

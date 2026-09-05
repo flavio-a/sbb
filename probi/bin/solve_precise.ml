@@ -1,3 +1,4 @@
+open Precise_assertions.Make_precise_assertion
 open Base
 
 let () =
@@ -7,22 +8,14 @@ let () =
     (Ir.Printer.string_of_assertion parsed_file.p)
     (Ir.Printer.string_of_assertion parsed_file.q)
   |> Stdlib.print_endline;
-  let p_precise_error =
-    Precise_assertions.Make_precise_assertion.precise_assertion_of_assertion
-      parsed_file.p
-  in
-  let q_precise_error =
-    Precise_assertions.Make_precise_assertion.precise_assertion_of_assertion
-      parsed_file.q
-  in
+  let p_precise_error = precise_assertion_of_assertion parsed_file.p in
+  let q_precise_error = precise_assertion_of_assertion parsed_file.q in
   match (p_precise_error, q_precise_error) with
   | Error e, _ ->
-      e
-      |> Error.tag ~tag:"P is not precise"
+      e |> error_of_precise_encoding_failure |> Error.tag ~tag:"P"
       |> Error.to_string_hum |> Stdlib.print_endline
   | Ok _, Error e ->
-      e
-      |> Error.tag ~tag:"Q is not precise"
+      e |> error_of_precise_encoding_failure |> Error.tag ~tag:"Q"
       |> Error.to_string_hum |> Stdlib.print_endline
   | Ok p_precise, Ok q_precise ->
       let ctx = Z3.mk_context [] in

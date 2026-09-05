@@ -74,12 +74,27 @@ let print = Stdio.print_string
 let pspace_of_precise_assertion =
   Precise_assertions.Prob_space.probspace_of_precise_assertion ctx
 
+(** [Or_error.ok_exn] for a [precise_encoding_failure], so a test that trips
+    over one says which assertion was rejected and why, rather than
+    [Option.value_exn None]. *)
+let ok_exn_precise
+    (r :
+      ( 'a,
+        Precise_assertions.Make_precise_assertion.precise_encoding_failure )
+      Result.t) : 'a =
+  match r with
+  | Ok x -> x
+  | Error e ->
+      Error.raise
+        (Precise_assertions.Make_precise_assertion
+         .error_of_precise_encoding_failure e)
+
 let make_precise_vars vars p =
   p
   |> Ir_of_ast.Assertions.convert_assertion vars []
   |> Or_error.ok_exn
   |> Precise_assertions.Make_precise_assertion.precise_assertion_of_assertion
-  |> Or_error.ok_exn
+  |> ok_exn_precise
 
 let make_pspace_vars vars p =
   make_precise_vars vars p |> pspace_of_precise_assertion vars

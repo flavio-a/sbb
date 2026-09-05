@@ -49,6 +49,7 @@ type goal = {
 type failure_reason =
   | EVar
   | NotPrecise
+  | PreciseNotEncodable
   | SMTFailure
   | SMTNotValid
   | RelationalNotImplemented
