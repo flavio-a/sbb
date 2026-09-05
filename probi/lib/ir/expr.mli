@@ -82,8 +82,11 @@ val split_and : typed_expr -> typed_expr list
 val le_identifiers_kind : annotated_identifier -> annotated_identifier -> bool
 
 val normalize_equalities : typed_expr -> typed_expr
-(** Normalizes equalities. Normalized equalities have identifiers on the left
-    first and sorted lexicografically. *)
+(** Puts the two sides of every equality in canonical order: an identifier first
+    (making it a definitional equality, which [Replacements.is_def_eq] looks
+    for), two identifiers ranked by {!le_identifiers_kind}, and otherwise an
+    arbitrary but deterministic structural order -- so that a fact and the same
+    fact written the other way round normalize to one expression. *)
 
 val recompute_types : typed_expr -> typed_expr
 (** Recompute types of compound expressions to get tighter bounds on integers.

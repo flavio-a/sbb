@@ -133,8 +133,11 @@ val occurrences_expr : identifier -> 'd typed_expr -> annotated_identifier list
 (** {1 Traversals that do} *)
 
 val normalize_equalities : 'd d_ops -> 'd typed_expr -> 'd typed_expr
-(** Normalizes equalities. Normalized equalities have identifiers on the left
-    first and sorted lexicografically. *)
+(** Puts the two sides of every equality in canonical order: an identifier first
+    (making it a definitional equality, which [Replacements.is_def_eq] looks
+    for), two identifiers ranked by {!le_identifiers_kind}, and otherwise an
+    arbitrary but deterministic structural order -- so that a fact and the same
+    fact written the other way round normalize to one expression. *)
 
 val simplify_expr : 'd d_ops -> 'd typed_expr -> 'd typed_expr
 (** Simplify expressions. *)

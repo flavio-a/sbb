@@ -262,9 +262,37 @@ let rec typed_expr_of_value (v : value) : 'd typed_expr =
       let v2 = typed_expr_of_value v2 in
       { expr = Binop (Comma, v1, v2); tau = TPair (v1.tau, v2.tau) }
 
+(** Puts the two sides of an equality in canonical order.
+
+    An identifier goes first -- that is what makes the result a *definitional*
+    equality, which [Replacements.is_def_eq] looks for and [As_rewrite] then
+    substitutes -- and two identifiers are ranked by {!le_identifiers_kind}.
+
+    When neither side is an identifier there is no definiendum to pick, but the
+    two still have to be ordered, or `E1 = E2` and `E2 = E1` stay distinct
+    expressions and nothing recognizes them as the same fact. The solver really
+    does produce both: [simplify_expr] splitting a pair equality yields `snd v =
+    e`, where an input file is as likely to have written `e = snd v`.
+
+    The order used there is structural comparison. It is arbitrary -- it means
+    nothing about the expressions -- but it is total and deterministic, which is
+    all canonicalization needs. A derived [compare] would be tidier, but it
+    would have to be threaded through {!d_ops} and would need an α-aware
+    comparison on [Distribution.Bind] to go with the α-aware equality;
+    structural comparison stays consistent with itself and needs neither. *)
+let order_sides (b1 : 'd typed_expr) (b2 : 'd typed_expr) :
+    'd typed_expr * 'd typed_expr =
+  match (is_id b1, is_id b2) with
+  | Some x1, Some x2 -> if le_identifiers_kind x1 x2 then (b1, b2) else (b2, b1)
+  | Some _, None -> (b1, b2)
+  | None, Some _ -> (b2, b1)
+  | None, None -> if Base.Poly.compare b1 b2 <= 0 then (b1, b2) else (b2, b1)
+
 (* Goes through an assertion and "normalizes" equalities. Normalized equalities
    have identifiers on the left first, and if both LHS and RHS are identifiers
-   they are sorted (lexicografically). *)
+   they are sorted (lexicografically). When neither side is an identifier they
+   are still ordered, arbitrarily but deterministically, so that a fact and its
+   mirror image normalize to the same expression -- see [order_sides]. *)
 let rec normalize_equalities (ops : 'd d_ops) (b : 'd typed_expr) :
     'd typed_expr =
   let wrap_in_b expr = { expr; tau = b.tau } in
@@ -273,13 +301,7 @@ let rec normalize_equalities (ops : 'd d_ops) (b : 'd typed_expr) :
   | Binop (Equal, b1, b2) ->
       let b1 = go b1 in
       let b2 = go b2 in
-      (match (is_id b1, is_id b2) with
-        | None, None -> (b1, b2)
-        | Some _, None -> (b1, b2)
-        | None, Some _ -> (b2, b1)
-        | Some x1, Some x2 ->
-            if le_identifiers_kind x1 x2 then (b1, b2) else (b2, b1))
-      |> fun (b1, b2) -> Binop (Equal, b1, b2) |> wrap_in_b
+      order_sides b1 b2 |> fun (b1, b2) -> Binop (Equal, b1, b2) |> wrap_in_b
   | Id _ | ValI _ | ValB _ | ValR _ -> b
   | Unop (op, b') -> Unop (op, go b') |> wrap_in_b
   | Binop (op, b1, b2) -> Binop (op, go b1, go b2) |> wrap_in_b
