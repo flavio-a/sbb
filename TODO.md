@@ -40,9 +40,7 @@
     - how does this interact with existentials? I have to force a unique resolution (which is bad because one side may not have enough information to resolve the existential)
   - [x] match `e ~ µ` with `e' ~ µ'` when there exists a function `f` not necessarily invertible such that `e = f(e')`
     - `Solver.Match_push_forward`, answering `µ = Bind(x, µ', f(x))`
-    - `f` is found by rewriting, not search: `e'` and, when it is a literal pair, each of its structural halves are replaced by the matching projection of the binder (`Expr.replace_subexpressions`). A single `replace_subexpression` cannot express `(x1, (x2+x3)%101)` as a function of `((x1,x2),x3)`
-    - `mk_bind` refusing a body with program variables in it *is* the side condition that `f` be deterministic. Stricter than UNIF-TRANS, which also accepts a program variable P owns (OWN-VAR-CHANGE)
-    - through a conditioning it additionally needs `f` injective, or the fibre is a mixture and `*` is not closed under those
+    - through a conditioning it additionally needs `f` injective, or the fibre is a mixture and `*` is not closed under those (for Flavio: ??? think about this)
     - [ ] not yet placed as a backtracking step: it is wired into `find_matching_distr` behind `--push-forward=inline`, as the last rule and as a second pass so it stays last across the whole premise. `--push-forward=backtracking` is reserved for the alternative placement
 - [x] frame inference
   - [x] le with randomized universal variables
@@ -174,4 +172,4 @@ dropped from `Λ` by `remove_variables`.
 - [ ] [pir-indep](test-inputs/pir-indep): matching existential otp through marginals
 - [x] [pir-unif](test-inputs/pir-unif): split ∧ and solve precise
 - [x] [von-neumann-extractor](test-inputs/von-neumann-extractor): matching existential
-- [x] [von-neumann-extractor-obiwan](test-inputs/von-neumann-extractor-obiwan): distributions push-forward with functions, through a conditioning (so C-CONS relates the two binders, guarded by injectivity)
+- [x] [von-neumann-extractor-obiwan](test-inputs/von-neumann-extractor-obiwan): distributions push-forward with functions, through a conditioning
