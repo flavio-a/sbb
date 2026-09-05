@@ -1,3 +1,7 @@
+(** Where the push-forward match is tried in the search. See the [.ml] for what
+    the three modes mean and why the choice is a flag. *)
+type push_forward_mode = PFOff | PFInline | PFBacktracking
+
 type t = {
   precise_solver_timeout : int;
   frame_inference_timeout : int;
@@ -5,6 +9,7 @@ type t = {
   print_steps : bool;
   time_solver : bool;
   instantiation_max_size : int;
+  push_forward : push_forward_mode;
 }
 
 val init : t -> unit

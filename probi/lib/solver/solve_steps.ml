@@ -74,13 +74,12 @@ let conditioning_helper_p prog_vars lambda gamma' q' (v : string) p_match ps' :
   in
   (* C-FRAME-L *)
   let p' = c_frame p_cond ps' in
-  (* C-CONS *)
-  let new_state =
-    Steps_spec.C_cons.c_cons_inner ~only_invertible:false
-      { prog_vars; lambda; gamma = gamma'; p = p'; q = q' }
-    |> Option.value_exn
-  in
-  return new_state
+  (* C-CONS. It can refuse -- the match that got us here only established that
+     P justifies Q's expression, not that the two conditionings line up -- so
+     this fails the goal rather than raising. *)
+  Steps_spec.C_cons.c_cons_inner ~only_invertible:false
+    { prog_vars; lambda; gamma = gamma'; p = p'; q = q' }
+  |> of_option ~error:QNotStep
 
 (* Applies unifiers, C-UNIT-R in Q, C-FRAME in Q (if possible), C-UNIT-R in P
    and C-FRAME-L in P and finally C-CONS. *)
@@ -103,9 +102,14 @@ let conditioning_helper_inner_q prog_vars lambda gamma qs q'_cond idx p p_match
     return
       (SIContinue (true, { prog_vars; lambda; gamma = gamma'; p; qs = qs'; idx }))
 
-(** Makes a step on the selected element of a *-conjunct. *)
-let make_step_q_inner (ctx : Z3.context) (params : step_inner_param) :
-    step_inner_output step_stmonad =
+(** Makes a step on the selected element of a *-conjunct.
+
+    [push_forward] says whether the distribution search may match through a
+    function (see {!Match_distributions.find_matching_distr}). It is a parameter
+    rather than a read of [Local_config] so that the backtracking wiring can
+    reuse this code with the rule forced on. *)
+let make_step_q_inner ~(push_forward : bool) (ctx : Z3.context)
+    (params : step_inner_param) : step_inner_output step_stmonad =
   let { prog_vars; lambda; gamma; p; qs; idx } = params in
   let q' = List.nth_exn qs idx in
   (* Helper: replace element at idx in qs with q_new *)
@@ -126,7 +130,10 @@ let make_step_q_inner (ctx : Z3.context) (params : step_inner_param) :
                { prog_vars; lambda; gamma; p; qs = replace_at qs q_out; idx } ))
   | Dist (e, mu) -> (
       (* Tries to find a matching distribution *)
-      match find_matching_distr ~match_precise:true ctx lambda gamma p e mu with
+      match
+        find_matching_distr ~push_forward ~match_precise:true ctx lambda gamma p
+          e mu
+      with
       | None ->
           (* Not found: goes on *)
           return (SIContinue (false, params))
@@ -146,8 +153,8 @@ let make_step_q_inner (ctx : Z3.context) (params : step_inner_param) :
       (* Q' is a conditioning: looks for a matching distribution in P *)
       match
         List.find_map exprs ~f:(fun e ->
-            find_matching_distr ~match_precise:p'.precise ctx lambda gamma p e
-              eta)
+            find_matching_distr ~push_forward ~match_precise:p'.precise ctx
+              lambda gamma p e eta)
       with
       | None ->
           (* Not found: goes on *)
@@ -171,12 +178,12 @@ let make_step_q_inner (ctx : Z3.context) (params : step_inner_param) :
 
 (** Output is either a new goal (some progress was made) or a reason for the
     failure of the goal resolution. *)
-let make_all_steps_q_inner (ctx : Z3.context) (params : step_inner_param) :
-    goal step_stmonad =
+let make_all_steps_q_inner ~(push_forward : bool) (ctx : Z3.context)
+    (params : step_inner_param) : goal step_stmonad =
   let n = List.length params.qs in
   let rec go (progress : bool) (params : step_inner_param) :
       (bool * goal) step_stmonad =
-    match%bind make_step_q_inner ctx params with
+    match%bind make_step_q_inner ~push_forward ctx params with
     | SIStop state -> return (true, state)
     | SIContinue (made_progress, { prog_vars; lambda; gamma; p; qs; idx }) ->
         let progress' = progress || made_progress in
@@ -192,7 +199,8 @@ let make_all_steps_q_inner (ctx : Z3.context) (params : step_inner_param) :
 
     Output is either a new goal (some progress was made) or a reason for the
     failure of the goal resolution. *)
-let make_step_q (ctx : Z3.context) (state : goal) : goal step_stmonad =
+let make_step_q ~(push_forward : bool) (ctx : Z3.context) (state : goal) :
+    goal step_stmonad =
   let { prog_vars; lambda; gamma; p; q } = state in
   let p = simplify_and_star p in
   let q = lift_exists_bunch (simplify_and_star q) in
@@ -200,7 +208,10 @@ let make_step_q (ctx : Z3.context) (state : goal) : goal step_stmonad =
   | Pure _ | Sure _ -> fail QNotStep
   | Dist (e, mu) -> (
       (* Tries to find a matching distribution: if found, the goal is solved *)
-      match find_matching_distr ~match_precise:true ctx lambda gamma p e mu with
+      match
+        find_matching_distr ~push_forward ~match_precise:true ctx lambda gamma p
+          e mu
+      with
       | Some (_, _, unifiers) ->
           (* If found, the goal is solved, but store unifiers in the state *)
           let%bind () = modify_unifiers (fun us -> unifiers @ us) in
@@ -238,8 +249,8 @@ let make_step_q (ctx : Z3.context) (state : goal) : goal step_stmonad =
       (* Q is a conditioning: looks for a matching distribution in P and applies C-CONS *)
       match
         List.find_map exprs ~f:(fun e ->
-            find_matching_distr ~match_precise:q'.precise ctx lambda gamma p e
-              eta)
+            find_matching_distr ~push_forward ~match_precise:q'.precise ctx
+              lambda gamma p e eta)
       with
       | Some (p_match, ps', unifiers) ->
           (* Found: store unifiers in state and unifies. *)
@@ -252,7 +263,8 @@ let make_step_q (ctx : Z3.context) (state : goal) : goal step_stmonad =
       (* Fallback to SMT *)
       | None -> fail QNotStep)
   | Star qs ->
-      make_all_steps_q_inner ctx { prog_vars; lambda; gamma; p; qs; idx = 0 }
+      make_all_steps_q_inner ~push_forward ctx
+        { prog_vars; lambda; gamma; p; qs; idx = 0 }
 
 (* ========================================================================== *)
 

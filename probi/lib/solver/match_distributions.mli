@@ -20,6 +20,8 @@ type distr_match =
           match for the goal's expression. *)
 
 val find_matching_distr :
+  ?restrict_to:assertion ->
+  push_forward:bool ->
   match_precise:bool ->
   Z3.context ->
   quantified_identifier list ->
@@ -35,6 +37,11 @@ val find_matching_distr :
     + direct syntactic equality with some [e1 ~ µ1] in [p].
     + the UNIF-TRANS rule: [e] matches [e1 ~ µ1] in [p] when [µ1] is uniform and
       [e] is an invertible function of [e1].
+    + the push-forward rule, when [push_forward] is set: [e] matches [e1 ~ µ1]
+      in [p] when [e] is *any* deterministic function [f] of [e1], and then [e]
+      follows [Bind (x, µ1, f x)]. See {!Match_push_forward}. Last because it is
+      the most permissive: it subsumes many premises that are not on the way to
+      a proof, and it consumes the leaf it matches whole.
     + failing all of the above on a pair-typed [e], the pair-split fallback,
       which retries the two halves separately with these same rules.
 
@@ -47,6 +54,12 @@ val find_matching_distr :
     - [gamma] is Γ, the pure/sure context, used by UNIF-TRANS to check that the
       variables an invertible function depends on are already determined.
     - [p] is the premise P to search.
+    - [restrict_to], when given, narrows the search to that assertion instead of
+      the whole of [p] -- for a caller that wants to enumerate the matches
+      against one *-conjunct at a time rather than take the first one found. [p]
+      is still what the rules see as "the premise", so UNIF-TRANS's determinism
+      check is unaffected: a change of variable rewrites P rather than consuming
+      from it.
     - [e] and [mu] are the expression and distribution from the goal [e ~ mu].
 
     Returns [None] if no match is found, or if every candidate's unifiers fail

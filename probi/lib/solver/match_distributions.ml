@@ -277,7 +277,7 @@ let rec find_matching_distr_equality ~(make_matches : matcher_builder)
     (p0 : assertion) (e : typed_expr) (mu : distribution) :
     (distr_match * assertion list * unifier list) option =
   let e = recompute_types e in
-  let matches ~require_injective = make_matches ~require_injective e in
+  let matches = make_matches e in
   let p0 = simplify_and_star p0 in
   let rec go (p : assertion) =
     match p.p with
@@ -313,7 +313,8 @@ let rec find_matching_distr_equality ~(make_matches : matcher_builder)
        p0 e mu)
 
 (** See the [.mli] for documentation. *)
-let find_matching_distr ~(match_precise : bool) (ctx : Z3.context)
+let find_matching_distr ?(restrict_to : assertion option) ~(push_forward : bool)
+    ~(match_precise : bool) (ctx : Z3.context)
     (lambda : quantified_identifier list) (gamma : typed_expr list)
     (p : assertion) (e : typed_expr) (mu : distribution) :
     (distr_match * assertion list * unifier list) option =
@@ -326,11 +327,10 @@ let find_matching_distr ~(match_precise : bool) (ctx : Z3.context)
      arities (|x1 = fst v| contributes x1 alongside the whole v), so a rule
      that builds a distribution out of the target rather than reusing the
      premise's would otherwise be asked to produce an ill-typed one. *)
-  let well_typed =
+  let%bind () =
     Option.some_if (is_same_type (output_type_of_distribution mu) e.tau) ()
   in
   let constant_match =
-    let%bind () = well_typed in
     let%bind mu_e = constant_expr_distribution lambda e in
     let%bind unifiers = unify_distrs mu_e mu in
     checks_all_unifiers_deps lambda (DMDist (e, mu_e), [ p ], unifiers)
@@ -338,14 +338,38 @@ let find_matching_distr ~(match_precise : bool) (ctx : Z3.context)
   match constant_match with
   | Some _ -> constant_match
   | None ->
-      let%bind () = well_typed in
-      find_matching_distr_equality
-        ~make_matches:(fun ~require_injective:_ target e1 mu1 ->
-          if
-            are_expr_equal e1 target
-            || match_uniform_transform ~match_precise ctx lambda gamma p e1 mu1
-                 target
-          then Some mu1
-          else None)
-        p e mu
+      (* Only the *search* is narrowed by [restrict_to]. The matchers keep
+         closing over the whole premise, because what they use it for is
+         UNIF-TRANS's determinism check, and a change of variable rewrites P
+         rather than consuming from it -- the same asymmetry
+         [find_matching_distr_pair_split] relies on. *)
+      let searched = Option.value restrict_to ~default:p in
+      let search ~(with_push_forward : bool) =
+        find_matching_distr_equality
+          ~make_matches:(fun ~require_injective target e1 mu1 ->
+            if
+              are_expr_equal e1 target
+              || match_uniform_transform ~match_precise ctx lambda gamma p e1
+                   mu1 target
+            then Some mu1
+            else if with_push_forward then
+              Match_push_forward.push_forward ~require_injective ctx e1 mu1
+                target
+            else None)
+          searched e mu
+      in
+      (* Two passes rather than one matcher that falls through, so that the
+         push-forward is last across the *whole* premise and not just within
+         one leaf. It matters because the search commits to the first leaf that
+         matches: with a single pass, a push-forward against an early conjunct
+         would beat an exact match against a later one, consuming a resource
+         the proof still needs.
+
+         The second pass re-runs the cheaper rules rather than only the
+         push-forward, so that a pair-split whose halves need different rules
+         still resolves. It therefore repeats UNIF-TRANS's invertibility
+         queries, which are the expensive part of this search. *)
+      Option.first_some
+        (search ~with_push_forward:false)
+        (if push_forward then search ~with_push_forward:true else None)
       >>= checks_all_unifiers_deps lambda

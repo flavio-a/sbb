@@ -11,6 +11,14 @@ open Base
 let myprint s =
   if (Local_config.get ()).print_steps then Stdlib.print_endline s else ()
 
+(** Whether the ordinary, first-match-wins distribution search may push a
+    distribution forward along a function. Off in [PFBacktracking] mode, where
+    the rule is offered as backtrackable alternatives instead. *)
+let push_forward_inline () : bool =
+  match (Local_config.get ()).push_forward with
+  | PFInline -> true
+  | PFOff | PFBacktracking -> false
+
 let solver_search (ctx : Z3.context) (solver : Z3.Solver.solver) (state : goal)
     : unit step_stmonad =
   (* The search normalizes at every step, then tries, in order:
@@ -25,7 +33,7 @@ let solver_search (ctx : Z3.context) (solver : Z3.Solver.solver) (state : goal)
     myprint ">>>>>>>>>";
     myprint (Printer.string_of_goal state);
     myprint ">>> Trying to solve with make_step_q";
-    match make_step_q ctx state info with
+    match make_step_q ~push_forward:(push_forward_inline ()) ctx state info with
     | Progress (new_state, info') ->
         if equal_assertion pure_true new_state.q then
           myprint ">>> Solved with make_step_q"

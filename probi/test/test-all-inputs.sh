@@ -19,7 +19,7 @@ for file in test-inputs/*; do
         if [[ ! true ]]; then
             echo "skipped"
         else
-            dune exec main -- --print-steps=false "$file"
+            dune exec main -- --print-steps=false "$@" "$file"
         fi
     fi
 done
