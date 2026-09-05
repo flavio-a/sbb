@@ -3,6 +3,8 @@
 
 open Ir.Types
 open Ir.Distribution
+open Ir.Expr
+open Ir.Freevars
 open Ir.Assertions
 open Precise_assertions.Precise_assertion
 open Precise_assertions.Make_precise_assertion
@@ -23,6 +25,20 @@ let assertion_of_goal ({ prog_vars; lambda; gamma; p; q } : goal) :
       ~f:(fun var_type -> { var_type; qualifier = VarProgram })
       prog_vars
   in
+  (* Whether the encoding can name a variable of this type: for a distribution
+     that means enumerating its support. *)
+  let enumerable (tau : var_type) : bool =
+    match tau with
+    | TDistribution tau_out ->
+        support_of_finite_distribution_type tau_out |> Result.is_ok
+    | TBasic _ -> true
+  in
+  (* Everything the goal itself refers to. *)
+  let mentioned =
+    List.fold gamma
+      ~init:(union (fv p) (fv q))
+      ~f:(fun acc e -> union acc (fv_expr e))
+  in
   let%bind vars, constrs =
     fold_step_output lambda ~init:(program_vars, [])
       ~f:(fun (vars, constrs) qid ->
@@ -33,16 +49,22 @@ let assertion_of_goal ({ prog_vars; lambda; gamma; p; q } : goal) :
                (see [Quantifiers_utils.universal_distribution_to_vars]). That
                needs the support to be finite and known; over eg. Distr(Int)
                there is no such set of variables, and the consumers of [vars]
-               raise rather than answer. Decline the goal -- it is outside the
-               fragment this encoding covers. *)
-            let%bind () =
-              (match tau with
-                | TDistribution tau_out ->
-                    support_of_finite_distribution_type tau_out |> Result.is_ok
-                | TBasic _ -> true)
-              |> progress_if_true ~error:PreciseNotEncodable
-            in
-            return (vars @ [ make_id id tau ], constrs)
+               raise rather than answer.
+
+               Such a quantifier only obstructs a goal that actually mentions
+               it, though, and Λ carries ones that no longer do: a conditioning
+               `C v <- mu` contributes `v` at mu's *output* type, keeping mu
+               alive in Λ while nothing in P, Q or Γ refers to it. Leaving it
+               out of [vars] is then vacuous -- there is nothing to quantify
+               over and nothing to constrain. It is only when the goal really
+               does mention it that the goal is out of reach. *)
+            if enumerable tau then return (vars @ [ make_id id tau ], constrs)
+            else
+              let%bind () =
+                (not (mem mentioned id))
+                |> progress_if_true ~error:PreciseNotEncodable
+              in
+              return (vars, constrs)
         | QIExistential _ -> fail EVar
         | QIConditioning (id, eta) ->
             return
