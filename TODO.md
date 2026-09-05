@@ -57,6 +57,9 @@
   - [x] add an `EqualDistributions` kind of `expr`
   - [ ] add rewriting for `EqualDistributions`
   - [ ] more in general, add a "simplify distribution" step, analogous to simplify_expr
+    - `Bind` of projections to `Marginals`
+    - `Bind` of identity to `mu`
+    - `Bind` of `Bind` flattened
 - [x] remove variables starting from `Q` and constructing the set of "reachable" variables from there
 - [ ] better existential matching through marginals constraints
   - [ ] arbitrary length tuples, normalize tuples of tuples
@@ -75,6 +78,9 @@
 - [ ] `solve_goal_precise` can hang (not time out) on a precise goal of modest size.
   - Repro: with `mu0, mu1 : Distr(Int[32])` universal, `P = m0 ~ mu0 * m1 ~ mu1 * d ~ Ber(0.5) * r0 ~ U(32) * r1 ~ U(32) ⊢ ((r1, r0), ¬d) ~ U(32) ⊗ U(32) ⊗ Ber(0.5)` runs for minutes with no output
   - needs either a size guard before encoding, or a wall-clock budget around the whole of `solve_goal_precise`.
+- [ ] `Smtencoding.Invert_functions` raises on pair types instead of declining
+  - `mk_constraint_of_type` and `declare_f_inv` both `failwith` on `TPair`
+  - reachable from UNIF-TRANS: `check_mu_uniform` answers `TPair` for an `IndepProd` of uniforms, and `check_f_inv` then asks about a pair-typed variable. `is_injective` guards against it, `check_f_inv` does not
 - [ ] nothing rejects a distribution with empty support, e.g. `U(0)`
   - `all_support` of it is `[]`, so the induced `prob_space` has no atoms and
     total mass 0 instead of 1 — silently, since the machinery only guards
