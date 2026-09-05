@@ -41,7 +41,9 @@
   - [x] match `e ~ µ` with `e' ~ µ'` when there exists a function `f` not necessarily invertible such that `e = f(e')`
     - `Solver.Match_push_forward`, answering `µ = Bind(x, µ', f(x))`
     - through a conditioning it additionally needs `f` injective, or the fibre is a mixture and `*` is not closed under those (for Flavio: ??? think about this)
-    - [ ] not yet placed as a backtracking step: it is wired into `find_matching_distr` behind `--push-forward=inline`, as the last rule and as a second pass so it stays last across the whole premise. `--push-forward=backtracking` is reserved for the alternative placement
+    - [x] wired two ways, chosen by `--push-forward`. `inline`: one more rule in `find_matching_distr`, last, and as a second pass so it stays last across the whole premise. `backtracking`: `Solver.Push_forward_step` enumerates one candidate per (Q-conjunct, premise conjunct) pair and `Solver_search` takes the first whose subtree closes
+      - `backtracking` only offers matches the ordinary rules cannot make. Offering the others repeats a step the search already took, and does not terminate when that step makes no progress on its own
+      - on the corpus it solves everything `inline` does, and leaves `multiparty-sum-bluebell` and `otp-binary-simpl` on the path they took before the rule existed -- it only fires where the ordinary rules are stuck. Slower on the goals where it does fire (`ot-indep-inspired` 0.6s -> 2.7s), since a dead end is explored before being abandoned
 - [x] frame inference
   - [x] le with randomized universal variables
   - [x] search for irrelevant *-disjuncts in P
