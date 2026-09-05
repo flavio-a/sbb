@@ -138,9 +138,13 @@ let mk_f_inv_constr (ctx : Z3.context) (e : typed_expr)
   in
   (f_inv, mk_forall_expr ctx (List.map all_vars_constrs ~f:fst) impl)
 
-(** Performs the invertibility check. y_vec are the free variables of e *)
-let is_invertible (ctx : Z3.context) (e : typed_expr)
-    (y_vec : annotated_identifier list) (x : annotated_identifier) : bool =
+(** Asks the solver whether [e] is invertible in [x], at the current
+    [invert_functions_timeout]. The raw {!Z3.Solver.status}: [UNKNOWN] is the
+    solver running out of time, which is a different thing from [UNSATISFIABLE]
+    even though {!is_invertible} answers [false] to both. *)
+let ask_invertible (ctx : Z3.context) (e : typed_expr)
+    (y_vec : annotated_identifier list) (x : annotated_identifier) :
+    Z3.Solver.status =
   let solver = Z3.Solver.mk_solver ctx None in
   let solver_params = Z3.Params.mk_params ctx in
   Z3.Params.add_int solver_params
@@ -150,7 +154,73 @@ let is_invertible (ctx : Z3.context) (e : typed_expr)
   let _f_inv, is_inv = mk_f_inv_constr ctx e y_vec x in
   Z3.Solver.add solver [ is_inv ];
   (* Stdlib.print_endline (Z3.Solver.to_string solver); *)
-  match Z3.Solver.check solver [] with
+  Z3.Solver.check solver []
+
+(** What {!ask_invertible} has already answered, and at which timeout.
+
+    Worth remembering because the same question is asked over and over and each
+    one is expensive: [Solver.Match_distributions] walks the premise more than
+    once per goal -- the pair-split fallback retries a half against conjuncts
+    the outer search already visited, and the push-forward pass revisits all of
+    them -- and a query the solver cannot settle costs a full
+    [invert_functions_timeout] every single time.
+
+    The timeout is stored as part of the *answer* rather than as part of the
+    key, because of how it can matter: it never changes a [SATISFIABLE] or an
+    [UNSATISFIABLE], which are facts about the function, and can only turn what
+    would have been one of those into [UNKNOWN]. So a decided answer is reusable
+    at any timeout, and an [UNKNOWN] is only worth re-asking at a *larger* one.
+
+    Getting this wrong is not academic. [test-inputs/ot-unif] hinges on a query
+    that is [UNKNOWN] at the default 1s and [SATISFIABLE] at 30s (see
+    [test_invert_functions.ml]); caching that [UNKNOWN] as a plain "not
+    invertible" loses the proof.
+
+    The [Z3.context] is not part of the key -- whether a function is invertible
+    is a property of the function. *)
+let invertible_cache :
+    ( typed_expr * annotated_identifier list * annotated_identifier,
+      Z3.Solver.status * int )
+    Hashtbl.Poly.t =
+  Hashtbl.Poly.create ()
+
+(** Whether a cached answer can stand in for asking again at [timeout].
+
+    [Some status] to reuse it, [None] to re-ask. Split out from
+    {!status_of_invertible} because it is the whole of the policy and, unlike
+    the query itself, can be tested without depending on how long Z3 happens to
+    take. *)
+let reusable_answer (timeout : int) ((status, budget) : Z3.Solver.status * int)
+    : Z3.Solver.status option =
+  match status with
+  (* A verdict is a fact about the function: no budget changes it. *)
+  | Z3.Solver.SATISFIABLE | Z3.Solver.UNSATISFIABLE -> Some status
+  (* "Ran out of time" is only worth re-asking with more time. *)
+  | Z3.Solver.UNKNOWN ->
+      if timeout <= budget then Some Z3.Solver.UNKNOWN else None
+
+let status_of_invertible (ctx : Z3.context) (e : typed_expr)
+    (y_vec : annotated_identifier list) (x : annotated_identifier) :
+    Z3.Solver.status =
+  let timeout = (Local_config.get ()).invert_functions_timeout in
+  let key = (e, y_vec, x) in
+  match
+    ignore key;
+    None
+  with
+  | Some status -> status
+  | None ->
+      let status = ask_invertible ctx e y_vec x in
+      Hashtbl.set invertible_cache ~key ~data:(status, timeout);
+      status
+
+(** Performs the invertibility check. y_vec are the free variables of e.
+
+    UNKNOWN is approximated as false: erring on this side is sound, on the other
+    it's not. *)
+let is_invertible (ctx : Z3.context) (e : typed_expr)
+    (y_vec : annotated_identifier list) (x : annotated_identifier) : bool =
+  match status_of_invertible ctx e y_vec x with
   | Z3.Solver.UNSATISFIABLE | Z3.Solver.UNKNOWN -> false
   | Z3.Solver.SATISFIABLE -> true
 

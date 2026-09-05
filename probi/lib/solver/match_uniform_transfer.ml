@@ -126,9 +126,14 @@ let match_uniform_transform_option ~(ctx : Z3.context) ~(match_precise : bool)
   (* e1 must appear as a subexpression of e2 *)
   let fv_e2 = fv_expr e2 in
   let e1_prefix = "#x_inv" in
+  (* Deterministic when it can be: the name only has to avoid capturing
+     something already free in e2, so draw from the global counter only in the
+     case where the plain prefix would capture. Keeping it stable is what lets
+     [Invert_functions.is_invertible] recognize a question it has already
+     answered -- the search asks the same one repeatedly. *)
   let e1_name =
-    if mem fv_e2 e1_prefix then e1_prefix
-    else fresh_name ~prefix:e1_prefix fv_e2
+    if mem fv_e2 e1_prefix then fresh_name ~prefix:e1_prefix fv_e2
+    else e1_prefix
   in
   let e1_var =
     {

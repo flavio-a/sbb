@@ -34,7 +34,12 @@ type t = {
   frame_inference_timeout : int;
       (** Frame inference timeout (ms); 0 = disabled. *)
   invert_functions_timeout : int;
-      (** Timeout to decide function invertibility (ms). *)
+      (** Timeout to decide function invertibility (ms).
+
+          A budget the solver overruns is reported as "not invertible", so this
+          is not only a performance knob: too small a value silently turns a
+          provable goal into an unprovable one. [test-inputs/ot-unif] is the
+          case that pins it -- its query needs appreciably more than 1s. *)
   print_steps : bool;  (** Log solver steps to console. *)
   time_solver : bool;  (** Enable solver timing. *)
   instantiation_max_size : int;
@@ -47,7 +52,7 @@ let defaults =
   {
     precise_solver_timeout = 10000;
     frame_inference_timeout = 0;
-    invert_functions_timeout = 1000;
+    invert_functions_timeout = 2000;
     print_steps = true;
     time_solver = true;
     instantiation_max_size = 32;

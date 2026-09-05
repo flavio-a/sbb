@@ -152,3 +152,41 @@ let%expect_test "a pair-typed parameter answers false rather than raising" =
   let fst_y = { expr = Unop (First, id_e y); tau = TInteger } in
   print_injective (binop Plus (id_e x) fst_y) [ y ] x;
   [%expect {| false |}]
+
+(* ========================================================================== *)
+(* The cache policy *)
+
+(* is_invertible answers false to both UNSATISFIABLE and UNKNOWN, but they are
+   not the same thing, and the cache is where the difference bites: freezing an
+   UNKNOWN as a verdict loses any proof that needed a bigger budget. That is
+   not hypothetical -- test-inputs/ot-unif went from Solved to SMTFailure while
+   this cache was being written.
+
+   Tested through reusable_answer rather than through the solver, so it does
+   not depend on how long Z3 happens to take on a given machine. *)
+
+let print_reuse (cached : Z3.Solver.status * int) (timeout : int) : unit =
+  (match Smtencoding.Invert_functions.reusable_answer timeout cached with
+    | None -> "ask again"
+    | Some Z3.Solver.SATISFIABLE -> "reuse SATISFIABLE"
+    | Some Z3.Solver.UNSATISFIABLE -> "reuse UNSATISFIABLE"
+    | Some Z3.Solver.UNKNOWN -> "reuse UNKNOWN")
+  |> Stdlib.print_endline
+
+let%expect_test "a verdict is reused at any budget, even a smaller one" =
+  print_reuse (Z3.Solver.SATISFIABLE, 30000) 1;
+  print_reuse (Z3.Solver.UNSATISFIABLE, 30000) 1;
+  [%expect {|
+    reuse SATISFIABLE
+    reuse UNSATISFIABLE
+    |}]
+
+let%expect_test "an UNKNOWN is re-asked only with more time" =
+  print_reuse (Z3.Solver.UNKNOWN, 1000) 30000;
+  print_reuse (Z3.Solver.UNKNOWN, 1000) 1000;
+  print_reuse (Z3.Solver.UNKNOWN, 1000) 500;
+  [%expect {|
+    ask again
+    reuse UNKNOWN
+    reuse UNKNOWN
+    |}]
