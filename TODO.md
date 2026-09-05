@@ -43,7 +43,11 @@
     - through a conditioning it additionally needs `f` injective, or the fibre is a mixture and `*` is not closed under those (for Flavio: ??? think about this)
     - [x] wired two ways, chosen by `--push-forward`. `inline`: one more rule in `find_matching_distr`, last, and as a second pass so it stays last across the whole premise. `backtracking`: `Solver.Push_forward_step` enumerates one candidate per (Q-conjunct, premise conjunct) pair and `Solver_search` takes the first whose subtree closes
       - `backtracking` only offers matches the ordinary rules cannot make. Offering the others repeats a step the search already took, and does not terminate when that step makes no progress on its own
-      - on the corpus it solves everything `inline` does, and leaves `multiparty-sum-bluebell` and `otp-binary-simpl` on the path they took before the rule existed -- it only fires where the ordinary rules are stuck. Slower on the goals where it does fire (`ot-indep-inspired` 0.6s -> 2.7s), since a dead end is explored before being abandoned
+      - on the corpus it solves everything `inline` does, and leaves `multiparty-sum-bluebell` and `otp-binary-simpl` on the path they took before the rule existed -- it only fires where the ordinary rules are stuck. Slower on the goals where it does fire (`ot-indep-inspired` 0.6s -> 2.7s), since a dead end is explored before being abandoned. It is the default
+- [ ] `ot-unif` intermittently answers `SMTFailure` after ~32s instead of solving in ~6s
+  - roughly 1 run in 10, in every `--push-forward` mode (1/15 with `off`, 2/15 with `backtracking`), so it is not the push-forward step
+  - a Z3 coin flip on a query that runs out the whole `--invert-functions-timeout`: raising the budget to 8s does not help, it only makes every run proportionally slower. The 3s of `invert_functions_timeout` reduces the rate rather than removing it
+  - `check-no-regression.sh` reports it as a regression when it happens
 - [x] frame inference
   - [x] le with randomized universal variables
   - [x] search for irrelevant *-disjuncts in P

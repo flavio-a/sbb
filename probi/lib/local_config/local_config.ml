@@ -24,9 +24,11 @@ type push_forward_mode =
           rule after syntactic equality and UNIF-TRANS. The first match found is
           committed to, like every other match. *)
   | PFBacktracking
-      (** Kept out of the normal match, and tried by a separate step in
-          [Solver_search] that enumerates the possible push-forwards as
-          alternative goals and backtracks over them. *)
+      (** The default. Kept out of the normal match, and tried by a separate
+          step in [Solver_search] that enumerates the possible push-forwards as
+          alternative goals and backtracks over them. It only fires where the
+          ordinary rules are stuck, so it costs time on the goals it explores
+          but takes nothing away from the ones that already worked. *)
 
 type t = {
   precise_solver_timeout : int;
@@ -56,7 +58,7 @@ let defaults =
     print_steps = true;
     time_solver = true;
     instantiation_max_size = 32;
-    push_forward = PFInline;
+    push_forward = PFBacktracking;
   }
 
 (* ------------------------------------------------------------------ *)
