@@ -80,6 +80,13 @@
     `FSBoolean (false, false)` / `FSInteger []` rather than failing
   - probably wants rejecting at construction (`U(n)` with `n <= 0`) rather than
     patching each consumer
+- [ ] `Encode_distributions.probability_of_outcome` has no case for `DeltaV`/`DeltaI`
+  - it raises `Failure` instead, so a `PreciseDist` leaf over a delta cannot be
+    given a probability space at all
+  - not currently reachable (`Match_distributions.constant_expr_distribution` is
+    the only producer of `DeltaV`, and `unify_distrs` discharges it
+    syntactically), but it blocks pinning the boolean-delta case in
+    `test_leaf_prob_space.ml`
 - [ ] introduce delayed variable changes in `P` when consuming `own(x)`.
   * when I have `own(x) * P ⊢ own(x) * Q` with `P : precise` but `Q` not precise, I can apply any variable change in `P` that depends on `x` being deterministic _before_ consuming the resource `own(x)`. Of course I want to delay this variable change. To do so, I need:
   - [ ] to remember that I can still use `own(x)` for a variable change (easy)

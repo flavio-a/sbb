@@ -73,9 +73,9 @@ let%expect_test _ =
     Conditioning (BernoulliI "p", "mv", Star [ kflip; mvequal; csure ])
   in
   print_le_wrapped p q;
-  print " ";
+  print " - ";
   print_le_wrapped q p;
-  [%expect {| entails entails |}]
+  [%expect {| entails - entails |}]
 
 (* C Ber(p) -> b . |b = true| ⊣⊢ [p = 1]  *)
 let%expect_test _ =
@@ -85,9 +85,9 @@ let%expect_test _ =
   in
   let q : Ast.Syntax.assertion = Pure (Binop (Equal, Id "p", ValR 1.0)) in
   print_le_wrapped p q;
-  print " ";
+  print " - ";
   print_le_wrapped q p;
-  [%expect {| entails entails |}]
+  [%expect {| entails - entails |}]
 
 (* bp := Ber(p)
    (m ~ bp) * (m ~ bp) * (m ~ bp)  ⊣⊢  (m ~ bp) * [(p = 0) \/ p = 1] *)
@@ -95,9 +95,48 @@ let%expect_test _ =
   let p : Ast.Syntax.assertion = Star [ mber; mber; mber ] in
   let q : Ast.Syntax.assertion = Star [ mber; purep01 ] in
   print_le_wrapped p q;
-  print " ";
+  print " - ";
   print_le_wrapped q p;
-  [%expect {| entails entails |}]
+  [%expect {| entails - entails |}]
+
+(* Degenerate Bernoullis, whose support holds a single boolean.
+
+   These entailments are decided entirely by the atom<->value map of a leaf
+   probability space, and that map only has one value to get right here: for
+   Ber(1) the single atom is *true*, for Ber(0) it is *false*. Every other
+   distribution in this file has both booleans in its support, where the map is
+   symmetric and a mistake in it is invisible. See test_leaf_prob_space.ml for
+   the same cases pinned one leaf at a time. *)
+
+(* c ~ Ber(1) ⊢ |(c = true)|, but not |(c = false)| *)
+let%expect_test _ =
+  print_le_wrapped_vars vars csure_true cber1;
+  print " - ";
+  print_le_wrapped_vars vars csure_false cber1;
+  [%expect {| entails - not entails |}]
+
+(* c ~ Ber(0) ⊢ |(c = false)|, but not |(c = true)| *)
+let%expect_test _ =
+  print_le_wrapped_vars vars csure_false cber0;
+  print " - ";
+  print_le_wrapped_vars vars csure_true cber0;
+  [%expect {| entails - not entails |}]
+
+(* The two are not interchangeable in either direction. Both used to be
+   "entails": Ber(1) was read as "c = false with probability 1", which is what
+   Ber(0) really says. *)
+let%expect_test _ =
+  print_le_wrapped_vars vars cber0 cber1;
+  print " - ";
+  print_le_wrapped_vars vars cber1 cber0;
+  [%expect {| not entails - not entails |}]
+
+(* Neither is interchangeable with a fair coin, in either direction *)
+let%expect_test _ =
+  print_le_wrapped_vars vars cflip cber1;
+  print " - ";
+  print_le_wrapped_vars vars cber1 cflip;
+  [%expect {| not entails - not entails |}]
 
 (* private information retrieval - uniformity. It's an and, so we check the two
    entailments one after the other *)
@@ -162,8 +201,8 @@ let%expect_test _ =
     Star [ Dist ((Id "q00", 1), flip); Dist ((Id "q01", 1), BernoulliF 0.7) ]
   in
   print_le_wrapped_vars vars q1 p;
-  print " ";
+  print " - ";
   print_le_wrapped_vars vars q2 p;
-  print " ";
+  print " - ";
   print_le_wrapped_vars vars q3 p;
-  [%expect {| entails entails not entails |}]
+  [%expect {| entails - entails - not entails |}]

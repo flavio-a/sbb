@@ -66,14 +66,6 @@ let rec num_atoms (atoms_set : atoms_set) : int =
 let match_atom_singleton (f : 'a) (at : atom) : 'a =
   if equal_atom at (AtBase 0) then f else raise invalid_atom
 
-(** Matches an atom to be a boolean and apply f on the boolean it represents.
-    Raise if the atom is invalid *)
-let match_atom_bool (f : bool -> 'a) (at : atom) : 'a =
-  match at with
-  | AtBase 0 -> f false
-  | AtBase 1 -> f true
-  | _ -> raise invalid_atom
-
 (** Matches an atom to be in a finite domain (from 0 to n-1) and apply f on the
     index of the atom. Raise if the atom is invalid *)
 let match_atom_finite (n : int) (f : int -> 'a) (at : atom) : 'a =

@@ -22,17 +22,13 @@ let make_state_in_atom_dist (ctx : Z3.context) (e : typed_expr)
     (mu : distribution) accessors : atom -> Z3.Expr.expr =
   let supp = support_of_finite_distribution mu |> Or_error.ok_exn in
   let e = encode_typed_expr_accessors ctx accessors e in
-  match supp with
-  | FSBoolean _ ->
-      match_atom_bool (fun b ->
-          equal_encoded ctx e (Scalar (Z3.Boolean.mk_val ctx b)))
-  | FSInteger _ | FSPair _ ->
-      let size = size_support supp in
-      match_atom_finite size (fun i ->
-          let v_rhs = nth_support supp i |> encode_program_value ctx in
-          equal_encoded ctx e v_rhs)
+  (* Atoms are indexed by position in [all_support], for every shape of support
+     alike: [mu_dist], [has_model_constraint_dist] and the [ASFinite] count in
+     [probspace_of_precise_leaf] all read them back through [nth_support]. *)
+  let size = size_support supp in
+  match_atom_finite size (fun i ->
+      nth_support supp i |> encode_program_value ctx |> equal_encoded ctx e)
 
-(* Note: currently doesn't work for boolean support, work in progress *)
 let mu_dist (ctx : Z3.context) (mu : distribution) : atom -> Z3.Expr.expr =
   let supp = support_of_finite_distribution mu |> Or_error.ok_exn in
   let size = size_support supp in

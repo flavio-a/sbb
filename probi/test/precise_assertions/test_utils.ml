@@ -46,6 +46,18 @@ let cflip : assertion = Dist ((Id "c", 1), flip)
 (** c<1> ~ Ber(0.6) *)
 let cber6 : assertion = Dist ((Id "c", 1), BernoulliF 0.6)
 
+(** c<1> ~ Ber(1). Degenerate: its support holds only [true]. *)
+let cber1 : assertion = Dist ((Id "c", 1), BernoulliF 1.0)
+
+(** c<1> ~ Ber(0). Degenerate: its support holds only [false]. *)
+let cber0 : assertion = Dist ((Id "c", 1), BernoulliF 0.0)
+
+(** [|(c = true){1}|] *)
+let csure_true : assertion = sure_eq (Id "c") (ValB true)
+
+(** [|(c = false){1}|] *)
+let csure_false : assertion = sure_eq (Id "c") (ValB false)
+
 (** [|(k = m){1}|] *)
 let kmequal : assertion = sure_eq (Id "k") (Id "m")
 
