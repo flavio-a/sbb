@@ -191,7 +191,7 @@ let find_matching_distr_pair_split
         find_both (proj First tau1) mu1 (proj Second tau2) mu2
       in
       return (DMDist (e, IndepProd (mu1', mu2')), rest, unifiers)
-  | Id x when is_existential_variable x.tau ->
+  | Id x when is_existential_variable x ->
       let proj (op : expr_un_op) (tau : basic_var_type) : typed_expr =
         { expr = Unop (op, e); tau } |> simplify_expr
       in

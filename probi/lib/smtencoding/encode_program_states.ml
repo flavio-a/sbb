@@ -86,7 +86,7 @@ let make_vars_accessors ~(prefix : string) (ctx : Z3.context)
     List.filter_map vars ~f:(fun (v, t) ->
         get_basic_type t.var_type
         |> Option.map ~f:(fun tau_out ->
-            let is_program_var = is_program_variable_type t in
+            let is_program_var = is_program_vartype t in
             let var_name = if is_program_var then prefix ^ v else v in
             let var_const = mk_basic_const ctx tau_out var_name in
             (v, (var_const, is_program_var))))

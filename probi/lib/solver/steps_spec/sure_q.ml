@@ -21,7 +21,7 @@ type output_one =
     }
 
 let contains_evars (vars : annotated_identifier list) : bool =
-  List.exists ~f:(fun x -> is_existential_variable x.tau) vars
+  List.exists ~f:is_existential_variable vars
 
 let inspect_current (gamma : typed_expr list) (p : assertion)
     (qs : assertion list) (i : int) (q_curr : assertion) : output_one option =
@@ -49,8 +49,7 @@ let inspect_current (gamma : typed_expr list) (p : assertion)
       let%bind q' = apply_repl_assertion x r_x q' in
       (* if we're defining an existential variable, the proof obligation
          `P ⊢ ?x = R` is vacuous. *)
-      if is_existential_variable x.tau then
-        return (ExistsDefEq { p'; gamma'; q' })
+      if is_existential_variable x then return (ExistsDefEq { p'; gamma'; q' })
       else return (DefEq { p'; gamma'; q'; expr = e })
 
 (** Implements [P ⊢ |E<i>| * Q] iff [P ⊢ |E<i>|] and [P * |E<i>| ⊢ Q], but only

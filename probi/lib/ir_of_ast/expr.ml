@@ -26,7 +26,7 @@ let annotate_identifier (var_types : variables_environment)
             errorf "Variable %s has qualifier %s, not allowed in this context" x
               (show_var_qualifier qualifier)
           else
-            let idx = if is_program_variable_type tau then idx else None in
+            let idx = if is_program_vartype tau then idx else None in
             return ({ id = x; tau; idx }, tau_b)
       | { var_type = TDistribution _; _ } ->
           errorf

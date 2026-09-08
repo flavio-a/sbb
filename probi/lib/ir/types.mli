@@ -52,12 +52,12 @@ val get_distribution_output_type : var_type -> basic_var_type option
 (** Gets the output type of a TDistribution, or None if the type is a basic type
 *)
 
-val is_program_variable_type : annotated_var_type -> bool
 val get_identifier_idx : int option -> int
-val is_universal_variable : annotated_var_type -> bool
-val is_existential_variable : annotated_var_type -> bool
+val is_program_vartype : annotated_var_type -> bool
+val is_universal_variable : annotated_identifier -> bool
+val is_existential_variable : annotated_identifier -> bool
 
-val is_bind_variable : annotated_var_type -> bool
+val is_bind_variable : annotated_identifier -> bool
 (** Whether this is the variable bound by a [Distribution.Bind]. Such a variable
     is local to that distribution's body: it never appears in the solver's
     [lambda], nor in a [gamma] equality. *)

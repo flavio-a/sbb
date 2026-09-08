@@ -9,7 +9,7 @@ let string_of_expr (a : typed_expr) : string =
   let rec go (a : typed_expr) =
     match a.expr with
     | Id { id; tau; idx } ->
-        if is_program_variable_type tau then
+        if is_program_vartype tau then
           Printf.sprintf "%s{%n}" id (idx |> get_identifier_idx)
         else id
     (* | Id { id; _ } -> id *)

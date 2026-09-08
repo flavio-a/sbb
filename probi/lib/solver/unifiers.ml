@@ -97,7 +97,7 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
           | Marginal _ | Bind _ | Id _ ->
               None)
       | BernoulliI x2 -> (
-          if is_existential_variable x2.tau then
+          if is_existential_variable x2 then
             (* If x2 is an existential variable, just instantiate it *)
             match mu1 with
             | BernoulliF p1 -> [ UEBasicV (x2, RealV p1) ] |> return
@@ -135,7 +135,7 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
           | BernoulliI _ | Marginal _ | Bind _ | Id _ ->
               None)
       | DeltaI x2 -> (
-          if is_existential_variable x2.tau then
+          if is_existential_variable x2 then
             (* If x2 is an existential variable, just instantiate it *)
             match mu1 with
             | DeltaV v -> [ UEBasicV (x2, v) ] |> return
@@ -187,7 +187,7 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
           | IndepProd _ | Marginal _ | Id _ ->
               None)
       | Id x2 -> (
-          if is_existential_variable x2.tau then
+          if is_existential_variable x2 then
             (* If x2 is an existential variable, just instantiate it *)
             return [ UEDistr (x2, mu1) ]
           else

@@ -79,7 +79,7 @@ let wrap_in_exists_state ~(prefix : string) (ctx : context)
     (vars : variables_environment) (expr : Expr.expr) : Expr.expr =
   let prog_vars =
     List.filter_map vars ~f:(fun (v, t) ->
-        if is_program_variable_type t then
+        if is_program_vartype t then
           mk_var_const ctx t.var_type (prefix ^ v) |> Option.map ~f:leaves
         else None)
     |> List.concat

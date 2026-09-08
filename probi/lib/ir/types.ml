@@ -82,22 +82,30 @@ let is_pair_type (tau : basic_var_type) :
   | TPair (tau1, tau2) -> Some (tau1, tau2)
   | TBoolean | TIntegerBounded _ | TInteger | TReal -> None
 
+let get_identifier_idx : int option -> int = Option.value ~default:1
+
 let get_distribution_output_type (tau : var_type) : basic_var_type option =
   match tau with TBasic _ -> None | TDistribution tau -> Some tau
 
-let is_program_variable_type (tau : annotated_var_type) : bool =
+let is_program_vartype (tau : annotated_var_type) : bool =
   equal_var_qualifier VarProgram tau.qualifier
 
-let get_identifier_idx : int option -> int = Option.value ~default:1
+let is_universal_vartype (tau : annotated_var_type) : bool =
+  equal_var_qualifier VarUniversal tau.qualifier
 
-let is_universal_variable (v : annotated_var_type) : bool =
-  equal_var_qualifier VarUniversal v.qualifier
+let is_universal_variable (x : annotated_identifier) : bool =
+  is_universal_vartype x.tau
 
-let is_existential_variable (v : annotated_var_type) : bool =
-  equal_var_qualifier VarExistential v.qualifier
+let is_existential_vartype (tau : annotated_var_type) : bool =
+  equal_var_qualifier VarExistential tau.qualifier
 
-let is_bind_variable (v : annotated_var_type) : bool =
+let is_existential_variable (x : annotated_identifier) : bool =
+  is_existential_vartype x.tau
+
+let is_bind_vartype (v : annotated_var_type) : bool =
   equal_var_qualifier VarBind v.qualifier
+
+let is_bind_variable (x : annotated_identifier) : bool = is_bind_vartype x.tau
 
 let is_program_variable (context : annotated_var_type definitions)
     (id : identifier) : bool =
