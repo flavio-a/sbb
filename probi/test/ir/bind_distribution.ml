@@ -306,7 +306,7 @@ let%expect_test "mk_bind rejects a binder typed inconsistently with mu" =
   in
   mk_bind "x" (Uniform 10) body |> print_or_error;
   [%expect
-    {| Error: "Binder x of a Bind over U(10) is annotated { Types.var_type = Bool; qualifier = VarBind }, expected a VarBind of type Int[10]" |}]
+    {| Error: "Binder x of a Bind over U(10) is annotated { Types.var_type = Bool; qualifier = VarBind }, expected a VarBind of a type containing Int[10]" |}]
 
 let%expect_test "mk_bind rejects a binder that is not qualified VarBind" =
   let body =
@@ -316,7 +316,74 @@ let%expect_test "mk_bind rejects a binder that is not qualified VarBind" =
   in
   mk_bind "x" (Uniform 10) body |> print_or_error;
   [%expect
-    {| Error: "Binder x of a Bind over U(10) is annotated { Types.var_type = Int[10]; qualifier = VarUniversal }, expected a VarBind of type Int[10]" |}]
+    {| Error: "Binder x of a Bind over U(10) is annotated { Types.var_type = Int[10]; qualifier = VarUniversal }, expected a VarBind of a type containing Int[10]" |}]
+
+(* The binder's annotation only has to *contain* mu's output type, because all
+   mk_bind needs of it is that every value of supp(mu) can be substituted for
+   it. Insisting on the exact type would reject the natural annotation for a
+   Bind over a delta, whose output type is as narrow as the value it carries. *)
+
+let%expect_test "mk_bind accepts a binder wider than mu's output" =
+  let body =
+    binop Plus (TIntegerBounded 40) (bvar "x" (TIntegerBounded 20)) (int_lit 20)
+  in
+  mk_bind "x" (Uniform 10) body |> print_or_error;
+  [%expect {| (x <- U(10); x + 20) |}]
+
+let%expect_test "mk_bind accepts an unbounded binder" =
+  let body = binop Plus TInteger (bvar "x" TInteger) (int_lit 20) in
+  mk_bind "x" (Uniform 10) body |> print_or_error;
+  [%expect {| (x <- U(10); x + 20) |}]
+
+let%expect_test "mk_bind accepts a binder wider than a delta's output" =
+  (* get_type (IntegerV 5) is Int[6], so an Int[10] binder is the wide one. *)
+  let body = binop Plus tau10 (bvar "x" tau10) (int_lit 1) in
+  mk_bind "x" (DeltaV (IntegerV 5)) body |> print_or_error;
+  [%expect {| (x <- ẟ((IntegerV 5)); x + 1) |}]
+
+(* A binder narrower than mu's output is the case that matters: substitution
+   bounds-checks each value of supp(mu) against the annotation, so a value
+   beyond the binder's bound makes subst_bind_body fail. *)
+let%expect_test "mk_bind rejects a binder narrower than mu's output" =
+  let body = binop Plus (TIntegerBounded 20) (bvar "x" tau10) (int_lit 0) in
+  mk_bind "x" (Uniform 20) body |> print_or_error;
+  [%expect
+    {| Error: "Binder x of a Bind over U(20) is annotated { Types.var_type = Int[10]; qualifier = VarBind }, expected a VarBind of a type containing Int[20]" |}]
+
+(* Checked over every occurrence, not over the deduplicated free-variable list. *)
+let%expect_test "mk_bind rejects on any occurrence not containing annotation" =
+  let body =
+    binop Plus (TIntegerBounded 30) (bvar "x" tau10)
+      (bvar "x" (TIntegerBounded 20))
+  in
+  mk_bind "x" (Uniform 20) body |> print_or_error;
+  [%expect
+    {| Error: "Binder x of a Bind over U(20) is annotated { Types.var_type = Int[10]; qualifier = VarBind }, expected a VarBind of a type containing Int[20]" |}]
+
+(* Same body, but now every occurrence is wide enough. Substitution has to
+   reach both of them: replace_var_pure_expr matches occurrences up to the
+   width of an integer type, so the Int[20] and the Int[30] occurrence are both
+   replaced and nothing survives as a free variable. *)
+let%expect_test "substitution reaches occurrences with drifted annotations" =
+  let body =
+    binop Plus (TIntegerBounded 50)
+      (bvar "x" (TIntegerBounded 20))
+      (bvar "x" (TIntegerBounded 30))
+  in
+  let mu = mk_bind "x" (Uniform 20) body |> Or_error.ok_exn in
+  mu |> show_distribution |> print_endline;
+  (match subst_bind_body "x" body (IntegerV 3) with
+  | Ok e -> show_expr pp_nothing e.expr |> print_endline
+  | Error err -> print_endline ("Error: " ^ Error.to_string_hum err));
+  (* And no occurrence is left behind: the body evaluates to a value. *)
+  eval_bind_body "x" body (IntegerV 3)
+  |> Option.value_map ~default:"not a value" ~f:show_value
+  |> print_endline;
+  [%expect {|
+    (x <- U(20); x + x)
+    6
+    (IntegerV 6)
+    |}]
 
 let%expect_test "mk_bind alpha-renames a binder that would shadow mu" =
   (* The binder is called nu, which is also the distribution mu depends on.

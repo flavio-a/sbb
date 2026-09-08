@@ -15,10 +15,7 @@ open Distribution
 open Base
 
 type expr_un_op = Expr_gen.expr_un_op = Not | First | Second
-
-val equal_expr_un_op : expr_un_op -> expr_un_op -> bool
-val pp_expr_un_op : Stdlib.Format.formatter -> expr_un_op -> unit
-val show_expr_un_op : expr_un_op -> string
+[@@deriving eq, show]
 
 type expr_bin_op = Expr_gen.expr_bin_op =
   | Plus
@@ -35,10 +32,7 @@ type expr_bin_op = Expr_gen.expr_bin_op =
   | GreaterOrEqual
   | GreaterThan
   | Comma
-
-val equal_expr_bin_op : expr_bin_op -> expr_bin_op -> bool
-val pp_expr_bin_op : Stdlib.Format.formatter -> expr_bin_op -> unit
-val show_expr_bin_op : expr_bin_op -> string
+[@@deriving eq, show]
 
 type 'd gen_expr = 'd Expr_gen.expr =
   | Id of Types.annotated_identifier
@@ -56,15 +50,8 @@ and 'd gen_typed_expr = 'd Expr_gen.typed_expr = {
   tau : basic_var_type;
 }
 
-type expr = distribution gen_expr
-type typed_expr = distribution gen_typed_expr
-
-val equal_expr : expr -> expr -> bool
-val pp_expr : Stdlib.Format.formatter -> expr -> unit
-val show_expr : expr -> string
-val equal_typed_expr : typed_expr -> typed_expr -> bool
-val pp_typed_expr : Stdlib.Format.formatter -> typed_expr -> unit
-val show_typed_expr : typed_expr -> string
+type expr = distribution gen_expr [@@deriving eq, show]
+type typed_expr = distribution gen_typed_expr [@@deriving eq, show]
 
 val distr_ops : distribution Expr_gen.d_ops
 (** How to look inside the distribution slot, for callers that need to drive one

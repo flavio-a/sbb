@@ -571,6 +571,25 @@ let rec fv_annotated_expr (ops : 'd d_ops) (a : 'd typed_expr) :
           String.equal x1.id x2.id)
   | ProbOf (mu, _) -> ops.fv_annotated_d mu
 
+(** Every occurrence of [x] in [a], in traversal order and not deduplicated.
+
+    {!fv_annotated_expr} collapses occurrences by name, on the assumption stated
+    in its own comments that a variable always carries the same annotation. This
+    is how a caller checks that assumption rather than relying on it. Does not
+    descend into distributions: the only caller checks a [Bind] binder, which by
+    construction cannot occur inside one. *)
+let occurrences_expr (x : identifier) :
+    'd typed_expr -> annotated_identifier list =
+  let rec go a =
+    match a.expr with
+    | Id y -> if equal_identifier y.id x then [ y ] else []
+    | ValI _ | ValB _ | ValR _ | DistributionEq _ | ProbOf _ -> []
+    | Unop (_, a1) -> go a1
+    | Binop (_, a1, a2) -> go a1 @ go a2
+    | TernaryOp (ag, a1, a2) -> go ag @ go a1 @ go a2
+  in
+  go
+
 (* Substitutions *)
 let value_of_typed_expr (e : 'd typed_expr) : value option =
   match e.expr with
@@ -632,7 +651,12 @@ let replace_var_expr (ops : 'd d_ops) (x : annotated_identifier) (v : value)
   let rec go (a : 'd typed_expr) =
     let warp_a_type expr = { expr; tau = a.tau } in
     match a.expr with
-    | Id y -> if equal_annotated_identifier x y then return v_expr else return a
+    (* Up to bounds: an occurrence whose integer width drifted from [x]'s is
+       still the same variable, and leaving it behind would turn it into a free
+       one that nothing downstream can recognise as stale. *)
+    | Id y ->
+        if equal_annotated_identifier_upto_bounds x y then return v_expr
+        else return a
     | ValI _ | ValB _ | ValR _ -> return a
     | Unop (op, a1) ->
         let%map a1' = go a1 in
@@ -661,8 +685,9 @@ let subst_var_expr (ops : 'd d_ops) (x : annotated_identifier)
   let rec go (a : 'd typed_expr) =
     let warp_a_type expr = { expr; tau = a.tau } in
     match a.expr with
+    (* Up to bounds, for the same reason as in [replace_var_expr]. *)
     | Id y ->
-        if equal_annotated_identifier x y then
+        if equal_annotated_identifier_upto_bounds x y then
           match y.tau with
           | { var_type = TDistribution _; _ } ->
               Or_error.error_string "Can't substitute a distribution variable"

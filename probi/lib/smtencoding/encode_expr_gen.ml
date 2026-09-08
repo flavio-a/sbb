@@ -20,12 +20,6 @@ type 'd encode_d_ops = {
 }
 (** How to encode the two expression forms that mention a distribution. *)
 
-(** {!encode_d_ops} at {!Ir.Expr_gen.nothing}: unreachable, since a [pure_expr]
-    has no [DistributionEq] and no [ProbOf]. *)
-let pure_encode_ops : nothing encode_d_ops =
-  let absurd : type a. nothing -> a = function _ -> . in
-  { encode_d_eq = (fun n _ -> absurd n); encode_d_prob = (fun n _ -> absurd n) }
-
 (** Returns an encoded value for the expression evaluated on state st.
     Identifiers are resolved using a function. *)
 let encode_typed_expr (ctx : Z3.context) (ops : 'd encode_d_ops)
@@ -83,6 +77,12 @@ let encode_typed_expr (ctx : Z3.context) (ops : 'd encode_d_ops)
     | ProbOf (mu, v) -> Scalar (ops.encode_d_prob mu v)
   in
   go
+
+(** {!encode_d_ops} at {!Ir.Expr_gen.nothing}: unreachable, since a [pure_expr]
+    has no [DistributionEq] and no [ProbOf]. *)
+let pure_encode_ops : nothing encode_d_ops =
+  let absurd : type a. nothing -> a = function _ -> . in
+  { encode_d_eq = (fun n _ -> absurd n); encode_d_prob = (fun n _ -> absurd n) }
 
 (** Encodes a [pure_expr], resolving every free variable to a constant named
     after it.

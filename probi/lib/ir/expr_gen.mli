@@ -123,6 +123,13 @@ val recompute_types : 'd typed_expr -> 'd typed_expr
 (** Recompute types of compound expressions to get tighter bounds on integers.
 *)
 
+val occurrences_expr : identifier -> 'd typed_expr -> annotated_identifier list
+(** Every occurrence of the given identifier, in traversal order and not
+    deduplicated.
+
+    {!fv_annotated_expr} collapses occurrences by name, assuming every
+    occurrence of a variable carries the same annotation. *)
+
 (** {1 Traversals that do} *)
 
 val normalize_equalities : 'd d_ops -> 'd typed_expr -> 'd typed_expr

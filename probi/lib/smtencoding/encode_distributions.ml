@@ -78,7 +78,18 @@ and probability_of_outcome_bind (ctx : Z3.context) (x : identifier)
   let terms =
     all_support supp
     |> List.filter_map ~f:(fun w ->
-        let e_w = subst_bind_body x e w |> Or_error.ok_exn in
+        (* Cannot fail on a Bind built by mk_bind, which checks the binder is
+           annotated widely enough for every value of supp(mu). Tagged rather
+           than left bare so that a violation names the invariant instead of
+           surfacing as an out-of-bounds error from three layers down. *)
+        let e_w =
+          subst_bind_body x e w
+          |> Or_error.tag
+               ~tag:
+                 "Substituting into a Bind body failed: this Bind violates \
+                  binder invariant"
+          |> Or_error.ok_exn
+        in
         let weight = probability_of_outcome ctx mu w in
         match Ir.Expr_gen.value_of_typed_expr e_w with
         (* Decided here: the term is either mu(w) or nothing at all. Dropping

@@ -76,3 +76,21 @@ val pack_list_type : basic_var_type list -> basic_var_type
 val is_same_type : basic_var_type -> basic_var_type -> bool
 (** Checks if two types describe the same type (ie. one can be used in place of
     another). For instance, TInteger and TIntegerBounded are the same type *)
+
+val contains_type : basic_var_type -> basic_var_type -> bool
+(** [contains_type outer inner] holds when every value of [inner] is a value of
+    [outer]. Unlike {!is_same_type} this is directional: [Int[20]] contains
+    [Int[10]] but not the other way round.
+
+    Use it where a type has to *accommodate* values rather than merely be
+    compatible with them. *)
+
+val equal_annotated_identifier_upto_bounds :
+  annotated_identifier -> annotated_identifier -> bool
+(** Whether two occurrences denote the same variable, ignoring the width of an
+    integer type.
+
+    [annotated_identifier] derives structural equality, which makes an [Int[10]]
+    occurrence and an [Int[20]] occurrence of one variable compare unequal.
+    Identity still includes the world index and the qualifier: [c{1}] and [c{2}]
+    are different variables, as are a program and a universal [x]. *)

@@ -4,6 +4,7 @@
     ie. with the handlers for the two expression forms that mention a
     distribution. *)
 
+open Ir.Types
 open Ir.Distribution
 open Ir.Expr
 open Encode_program_states
@@ -19,13 +20,13 @@ let distr_encode_ops (ctx : Z3.context) :
 (** Returns an encoded value for the expression evaluated on state st.
     Identifiers are resolved using a function. *)
 let encode_typed_expr (ctx : Z3.context)
-    (resolve_id : Ir.Types.annotated_identifier -> encoded_value)
-    (a : typed_expr) : encoded_value =
+    (resolve_id : annotated_identifier -> encoded_value) (a : typed_expr) :
+    encoded_value =
   Encode_expr_gen.encode_typed_expr ctx (distr_encode_ops ctx) resolve_id a
 
 (** Returns an encoded value for the aexpr evaluated on state st (with given
     accessors) *)
 let encode_typed_expr_accessors (ctx : Z3.context)
     (accessors : accessors_association) (a : typed_expr) : encoded_value =
-  let resolver x = Base.Hashtbl.find_exn accessors x.Ir.Types.id in
+  let resolver x = Base.Hashtbl.find_exn accessors x.id in
   encode_typed_expr ctx resolver a

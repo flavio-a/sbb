@@ -14,9 +14,6 @@ open Base
 let goal_of_parsed_file (parsed_file : parsed_file_ir) : goal =
   let p' = parsed_file.p |> sure_no_and |> merge_and_dist in
   let lambda, prog_vars =
-    (* A VarBind is local to a distribution's body, so one reaching here is a
-       bug rather than a malformed input -- but failing loudly is what we want
-       either way, so it joins the other rejected qualifiers. *)
     List.partition_map parsed_file.variables_types ~f:(fun (id, x) ->
         match x.qualifier with
         | VarBind | VarConditioning | VarExistential ->

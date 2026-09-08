@@ -45,15 +45,27 @@ val mk_bind :
   identifier -> distribution -> Expr_gen.pure_expr -> distribution Or_error.t
 (** [mk_bind x mu e] builds [Bind (x, mu, e)], checking that
 
-    - every occurrence of [x] in [e] is qualified [VarBind] and typed as [mu]'s
-      output;
+    - {e every} occurrence of [x] in [e] is qualified [VarBind] and annotated
+      with a type that {!Types.contains_type} [mu]'s output type. Containment
+      rather than equality: the binder is substituted with each value of
+      [supp(mu)], so its annotation has to be wide enough to hold them, and a
+      wider one costs nothing. Every occurrence rather than one of them: the
+      annotations of two occurrences can disagree, and substitution reaches
+      occurrences one at a time, so an unchecked one would survive substitution
+      as a variable that is free in the result and indistinguishable from a
+      genuine one.
     - [e] mentions no program variable. A distribution's probabilities must not
-      depend on the program state, and concretely [Smtencoding] has no state
-      accessors to encode one with ([prob_measure] is [atom -> Z3.Expr.expr]).
-      Quantified variables are fine: they encode by bare name, matching how
-      [Encode_program_states.make_vars_accessors] names them.
+      depend on the program state. Quantified variables are fine, as they are
+      deterministic.
 
-    It also α-renames [x] if it would shadow a free variable of [mu]. *)
+    It also α-renames [x] if it would shadow a free variable of [mu].
+
+    These are the invariants the rest of the module relies on, and it relies on
+    them without re-checking: {!subst_bind_body} reads the binder's annotation
+    off an arbitrary occurrence, and
+    [Smtencoding.Encode_distributions.probability_of_outcome] fails outright if
+    the substitution it drives does not go through. Build a [Bind] through this
+    function, never with the constructor. *)
 
 val subst_bind_body :
   identifier -> Expr_gen.pure_expr -> value -> Expr_gen.pure_expr Or_error.t

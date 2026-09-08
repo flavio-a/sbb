@@ -507,23 +507,36 @@ let replace_distr_distribution (x : annotated_identifier) (eta : distribution) :
 let mk_bind (x : identifier) (mu : distribution) (e : pure_expr) :
     distribution Or_error.t =
   let tau_out = output_type_of_distribution mu in
-  let body_vars = fv_annotated_pure_expr e in
-  let binder_occurrences, free_occurrences =
-    List.partition_tf body_vars ~f:(fun y -> equal_identifier y.id x)
+  let free_occurrences =
+    fv_annotated_pure_expr e
+    |> List.filter ~f:(fun y -> not (equal_identifier y.id x))
   in
-  (* The binder ranges over mu's output, and is qualified VarBind. *)
+  (* The binder is qualified VarBind and annotated with a type wide enough to
+     hold mu's output.
+
+     Checked over every occurrence rather than over fv_annotated_pure_expr,
+     which deduplicates by name: two occurrences of x annotated differently
+     would collapse into one there, and only the surviving annotation would be
+     checked -- while substitution reaches occurrences one at a time.
+
+     Containment rather than equality because that is what the rest of the
+     module needs: subst_bind_body substitutes each value of supp(mu) for the
+     binder, and replace_var_pure_expr bounds-checks it against the binder's
+     annotation. A wider annotation is harmless; a narrower one makes that
+     substitution fail. Insisting on the exact type would also reject the
+     natural annotation for a Bind over a delta, whose output type is as narrow
+     as the value it carries (get_type (IntegerV 5) is Int[6]). *)
   let%bind () =
-    binder_occurrences
+    occurrences_expr x e
     |> List.map ~f:(fun y ->
         Result.ok_if_true
           (is_bind_variable y
-          && Option.value_map
-               (get_basic_type y.tau.var_type)
-               ~default:false ~f:(is_same_type tau_out))
+          && Option.value_map (get_basic_type y.tau.var_type) ~default:false
+               ~f:(fun tau_y -> contains_type tau_y tau_out))
           ~error:
             (Error.createf
                "Binder %s of a Bind over %s is annotated %s, expected a \
-                VarBind of type %s"
+                VarBind of a type containing %s"
                x (show_distribution mu)
                (show_annotated_var_type y.tau)
                (show_basic_var_type tau_out)))

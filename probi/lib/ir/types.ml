@@ -148,3 +148,26 @@ let rec is_same_type (tau1 : basic_var_type) (tau2 : basic_var_type) : bool =
       (* TODO: ignore pairing nesting *)
       is_same_type tau11 tau21 && is_same_type tau12 tau22
   | TPair _, _ -> false
+
+(** See the [.mli] for the contract. *)
+let rec contains_type (outer : basic_var_type) (inner : basic_var_type) : bool =
+  match (outer, inner) with
+  | TBoolean, TBoolean -> true
+  | TInteger, (TInteger | TIntegerBounded _) -> true
+  | TIntegerBounded n, TIntegerBounded m -> m <= n
+  | TReal, TReal -> true
+  | TPair (outer1, outer2), TPair (inner1, inner2) ->
+      contains_type outer1 inner1 && contains_type outer2 inner2
+  | (TBoolean | TInteger | TIntegerBounded _ | TReal | TPair _), _ -> false
+
+(** See the [.mli] for the contract. *)
+let equal_annotated_identifier_upto_bounds (x : annotated_identifier)
+    (y : annotated_identifier) : bool =
+  equal_identifier x.id y.id
+  && Option.equal Int.equal x.idx y.idx
+  && equal_var_qualifier x.tau.qualifier y.tau.qualifier
+  &&
+  match (x.tau.var_type, y.tau.var_type) with
+  | TBasic tau_x, TBasic tau_y | TDistribution tau_x, TDistribution tau_y ->
+      is_same_type tau_x tau_y
+  | (TBasic _ | TDistribution _), _ -> false

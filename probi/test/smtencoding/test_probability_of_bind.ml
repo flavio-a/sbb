@@ -141,3 +141,26 @@ let%expect_test "an open body emits a guarded sum over the whole support" =
     (let ((a!1 (ite (= (mod (+ 1 y) 2) 0) (/ 1.0 2.0) 0.0)))
       (+ (ite (= (mod y 2) 0) (/ 1.0 2.0) 0.0) a!1))
     |}]
+
+(* ========================================================================== *)
+(* Occurrences whose annotations drifted apart.
+
+   The binder is the only variable in this body, so nothing should reach Z3 as
+   a guard. It used to: replace_var_pure_expr matched occurrences with
+   structural equality, so it replaced the occurrence carrying the annotation
+   binder_annotation happened to pick and left the other one behind. *)
+
+let%expect_test "drifted binder annotations still settle in OCaml" =
+  (* x <- U(4); x + x, with the two occurrences annotated Int[4] and Int[8]. *)
+  let body =
+    binop Plus (TIntegerBounded 8)
+      (bvar "x" (TIntegerBounded 4))
+      (bvar "x" (TIntegerBounded 8))
+  in
+  let mu = bind_exn "x" (Uniform 4) body in
+  print_prob mu (IntegerV 4);
+  print_prob mu (IntegerV 3);
+  [%expect {|
+    (/ 1.0 4.0)
+    0.0
+    |}]
