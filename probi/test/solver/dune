@@ -1,6 +1,6 @@
 (library
  (name test_solver)
- (libraries ast ir ir_of_ast solver z3)
+ (libraries ast ir ir_of_ast solver z3 test_common)
  (inline_tests)
  (preprocess
   (pps ppx_expect)))

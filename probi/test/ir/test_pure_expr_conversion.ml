@@ -1,48 +1,33 @@
 open Ir.Types
 open Ir.Expr
 open Ir.Distribution
+open Test_common.Build
 open Base
-
-let mk_id (id : string) (tau : basic_var_type) : typed_expr =
-  {
-    expr =
-      Id
-        {
-          id;
-          idx = None;
-          tau = { var_type = TBasic tau; qualifier = VarProgram };
-        };
-    tau;
-  }
-
-let int_lit (n : int) : typed_expr = { expr = ValI n; tau = TInteger }
+module Show = Test_common.Show
 
 let print_pure (e : Ir.Expr_gen.pure_expr option) : unit =
-  (match e with
-    | None -> "None"
-    | Some e -> Ir.Expr_gen.show_typed_expr Ir.Expr_gen.pp_nothing e)
-  |> Stdlib.print_endline
+  Show.option (Ir.Expr_gen.show_typed_expr Ir.Expr_gen.pp_nothing) e
 
 (* ========================================================================== *)
 (* pure_of_typed_expr *)
 
 let%expect_test "a distribution-free expression converts" =
   (* (x + 1) % 10 *)
-  let x = mk_id "x" TInteger in
-  let sum = { expr = Binop (Plus, x, int_lit 1); tau = TInteger } in
-  let e = { expr = Binop (Mod, sum, int_lit 10); tau = TInteger } in
+  let x = var_e "x" TInteger in
+  let e =
+    binop_at Mod TInteger (binop_at Plus TInteger x (int_e 1)) (int_e 10)
+  in
   let pure = pure_of_typed_expr e in
   (* Round-tripping is the identity, which is the property that matters here:
      the conversion only changes the type index, never the term. *)
   Option.map pure ~f:(fun p -> equal_typed_expr (typed_expr_of_pure p) e)
-  |> Option.value_map ~default:"None" ~f:Bool.to_string
-  |> Stdlib.print_endline;
+  |> Show.option Bool.to_string;
   [%expect {| true |}]
 
 let%expect_test "program variables are not this function's business" =
   (* mk_bind is what rejects a program variable in a Bind body; the conversion
      itself is happy with one. *)
-  mk_id "x" TInteger |> pure_of_typed_expr |> print_pure;
+  var_e "x" TInteger |> pure_of_typed_expr |> print_pure;
   [%expect {| { expr = x; tau = Int } |}]
 
 let%expect_test "ProbOf does not convert" =
@@ -58,9 +43,8 @@ let%expect_test "DistributionEq does not convert" =
   [%expect {| None |}]
 
 let%expect_test "a distribution nested deep in the expression is still found" =
-  let x = mk_id "x" TInteger in
+  let x = var_e "x" TInteger in
   let prob = { expr = ProbOf (Uniform 10, IntegerV 3); tau = TReal } in
-  let inner = { expr = Binop (Plus, x, prob); tau = TReal } in
-  let e = { expr = Unop (Not, inner); tau = TBoolean } in
+  let e = unop_at Not TBoolean (binop_at Plus TReal x prob) in
   pure_of_typed_expr e |> print_pure;
   [%expect {| None |}]

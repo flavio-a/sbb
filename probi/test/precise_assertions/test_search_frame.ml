@@ -1,33 +1,22 @@
-(** Tests for computation of probability spaces of precise assertions *)
+(** Tests for syntactic frame inference: the part of [P] that is not needed to
+    prove [Q]. *)
 
 open Ast.Syntax
-open Ir.Types
 open Precise_assertions.Precise_assertion
 open Precise_assertions.Search_frame
-open Test_utils
+open Assertion_fixtures
 open Base
+module Show = Test_common.Show
 
-let print_frame_inferred_vars (vars : variables_environment) (p : assertion)
-    (q : assertion) : unit =
-  let p' =
-    Star
-      [
-        p;
-        Pure
-          (Binop
-             ( And,
-               Binop (LessOrEqual, ValR 0.0, Id "p"),
-               Binop (LessOrEqual, Id "p", ValR 1.0) ));
-      ]
+let print_frame_inferred ?(vars = vars) (p : assertion) (q : assertion) : unit =
+  let _, p_frames =
+    compute_frame ctx vars
+      (make_precise ~vars (with_prob_bounds p))
+      (make_precise ~vars q)
   in
-  let p_prec = make_precise_vars vars p' in
-  let q_prec = make_precise_vars vars q in
-  let _, p_frames = compute_frame ctx vars p_prec q_prec in
-  Stdlib.print_endline "Frames:";
+  Show.line "Frames:";
   List.iter p_frames ~f:(fun ppl ->
-      show_precise_assertion_leaf ppl |> Stdlib.print_endline)
-
-let print_frame_inferred = print_frame_inferred_vars vars
+      show_precise_assertion_leaf ppl |> Show.line)
 
 (* Conditioning: no frame to infer *)
 let%expect_test _ =

@@ -14,29 +14,16 @@
 open Ir.Types
 open Ir.Program_states
 open Ir.Expr_gen
-open Base
-
-let print_endline = Stdlib.print_endline
-
-let var (id : string) ?(idx : int option) (qualifier : var_qualifier)
-    (tau : basic_var_type) : annotated_identifier =
-  { id; idx; tau = { var_type = TBasic tau; qualifier } }
-
-let occ (x : annotated_identifier) : pure_expr =
-  {
-    expr = Id x;
-    tau =
-      (match x.tau.var_type with TBasic t -> t | _ -> failwith "fix the test");
-  }
+open Test_common.Build
+module Show = Test_common.Show
 
 let plus (a : pure_expr) (b : pure_expr) : pure_expr =
-  { expr = Binop (Plus, a, b); tau = TInteger }
+  binop_at Plus TInteger a b
 
 let print_replace (x : annotated_identifier) (v : value) (e : pure_expr) : unit
     =
-  match replace_var_pure_expr x v e with
-  | Ok e' -> show_expr pp_nothing e'.expr |> print_endline
-  | Error err -> print_endline ("Error: " ^ Error.to_string_hum err)
+  replace_var_pure_expr x v e
+  |> Show.or_error ~ok:(fun e' -> show_expr pp_nothing e'.expr)
 
 (* ========================================================================== *)
 (* Reached: same name, index and qualifier, differing only in integer width. *)
@@ -44,56 +31,56 @@ let print_replace (x : annotated_identifier) (v : value) (e : pure_expr) : unit
 let%expect_test "an occurrence with a wider annotation is replaced" =
   let body =
     plus
-      (occ (var "x" VarBind (TIntegerBounded 10)))
-      (occ (var "x" VarBind (TIntegerBounded 20)))
+      (var_e ~qualifier:VarBind "x" (TIntegerBounded 10))
+      (var_e ~qualifier:VarBind "x" (TIntegerBounded 20))
   in
-  print_replace (var "x" VarBind (TIntegerBounded 10)) (IntegerV 3) body;
+  print_replace
+    (ident ~qualifier:VarBind "x" (TIntegerBounded 10))
+    (IntegerV 3) body;
   [%expect {| 6 |}]
 
 let%expect_test "an occurrence with a narrower annotation is replaced" =
   let body =
     plus
-      (occ (var "x" VarBind (TIntegerBounded 20)))
-      (occ (var "x" VarBind (TIntegerBounded 10)))
+      (var_e ~qualifier:VarBind "x" (TIntegerBounded 20))
+      (var_e ~qualifier:VarBind "x" (TIntegerBounded 10))
   in
-  print_replace (var "x" VarBind (TIntegerBounded 20)) (IntegerV 3) body;
+  print_replace
+    (ident ~qualifier:VarBind "x" (TIntegerBounded 20))
+    (IntegerV 3) body;
   [%expect {| 6 |}]
 
 let%expect_test "TInteger and TIntegerBounded are the same variable" =
   let body =
     plus
-      (occ (var "x" VarBind TInteger))
-      (occ (var "x" VarBind (TIntegerBounded 10)))
+      (var_e ~qualifier:VarBind "x" TInteger)
+      (var_e ~qualifier:VarBind "x" (TIntegerBounded 10))
   in
-  print_replace (var "x" VarBind TInteger) (IntegerV 3) body;
+  print_replace (ident ~qualifier:VarBind "x" TInteger) (IntegerV 3) body;
   [%expect {| 6 |}]
 
 (* ========================================================================== *)
 (* Not reached: the relaxation stops at the width of the type. *)
 
 let%expect_test "a different world index is a different variable" =
-  let body =
-    plus
-      (occ (var "c" ~idx:1 VarProgram TInteger))
-      (occ (var "c" ~idx:2 VarProgram TInteger))
-  in
-  print_replace (var "c" ~idx:1 VarProgram TInteger) (IntegerV 3) body;
+  let body = plus (var_e ~idx:1 "c" TInteger) (var_e ~idx:2 "c" TInteger) in
+  print_replace (ident ~idx:1 "c" TInteger) (IntegerV 3) body;
   [%expect {| 3 + c |}]
 
 let%expect_test "a different qualifier is a different variable" =
   let body =
-    plus
-      (occ (var "x" VarUniversal TInteger))
-      (occ (var "x" VarProgram TInteger))
+    plus (var_e ~qualifier:VarUniversal "x" TInteger) (var_e "x" TInteger)
   in
-  print_replace (var "x" VarUniversal TInteger) (IntegerV 3) body;
+  print_replace (ident ~qualifier:VarUniversal "x" TInteger) (IntegerV 3) body;
   [%expect {| 3 + x |}]
 
 let%expect_test "a different name is a different variable" =
   let body =
-    plus (occ (var "x" VarBind TInteger)) (occ (var "y" VarBind TInteger))
+    plus
+      (var_e ~qualifier:VarBind "x" TInteger)
+      (var_e ~qualifier:VarBind "y" TInteger)
   in
-  print_replace (var "x" VarBind TInteger) (IntegerV 3) body;
+  print_replace (ident ~qualifier:VarBind "x" TInteger) (IntegerV 3) body;
   [%expect {| 3 + y |}]
 
 (* ========================================================================== *)
@@ -101,7 +88,9 @@ let%expect_test "a different name is a different variable" =
 
 let%expect_test "the substituted value is checked against the given annotation"
     =
-  let body = occ (var "x" VarBind (TIntegerBounded 20)) in
-  print_replace (var "x" VarBind (TIntegerBounded 10)) (IntegerV 15) body;
+  let body = var_e ~qualifier:VarBind "x" (TIntegerBounded 20) in
+  print_replace
+    (ident ~qualifier:VarBind "x" (TIntegerBounded 10))
+    (IntegerV 15) body;
   [%expect
     {| Error: Error in replacement: 15 is out of bounds for type Int[10] |}]

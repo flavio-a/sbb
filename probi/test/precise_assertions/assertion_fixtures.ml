@@ -1,4 +1,10 @@
-(** Values used to define tests *)
+(** The assertions the tests in this directory are written against, and the two
+    conversions that turn one into a precise assertion or a probability space.
+
+    The named assertions below are the same handful of one-time-pad ingredients
+    reused across every file here, written in surface syntax and converted
+    through [Ir_of_ast] so that their annotations are the ones the solver would
+    really build. *)
 
 open Ast.Types
 open Ast.Syntax
@@ -16,6 +22,9 @@ let syntax_vars : variables_types =
     ("p", { var_type = Basic Real; qualifier = VarProbability });
     ("v", { var_type = Basic Integer; qualifier = VarUniversal });
   ]
+
+let vars =
+  Ir_of_ast.Types.convert_variables_types syntax_vars |> Or_error.ok_exn |> fst
 
 let flip : distribution = BernoulliF 0.5
 
@@ -69,10 +78,19 @@ let purep01 : assertion =
   Pure
     (Binop (Or, Binop (Equal, Id "p", ValR 0.0), Binop (Equal, Id "p", ValR 1.0)))
 
-let print = Stdio.print_string
-
-let pspace_of_precise_assertion =
-  Precise_assertions.Prob_space.probspace_of_precise_assertion ctx
+(** [p * [0 <= p <= 1]]. [p] is a probability, so an assertion that quantifies
+    over it is only interesting on the values it can actually take; without this
+    the SMT solver is free to pick a model with, say, [p = 2]. *)
+let with_prob_bounds (p : assertion) : assertion =
+  Star
+    [
+      p;
+      Pure
+        (Binop
+           ( And,
+             Binop (GreaterOrEqual, Id "p", ValR 0.0),
+             Binop (LessOrEqual, Id "p", ValR 1.0) ));
+    ]
 
 (** [Or_error.ok_exn] for a [precise_encoding_failure], so a test that trips
     over one says which assertion was rejected and why, rather than
@@ -89,29 +107,16 @@ let ok_exn_precise
         (Precise_assertions.Make_precise_assertion
          .error_of_precise_encoding_failure e)
 
-let make_precise_vars vars p =
+let make_precise ?(vars = vars) (p : assertion) =
   p
   |> Ir_of_ast.Assertions.convert_assertion vars []
   |> Or_error.ok_exn
   |> Precise_assertions.Make_precise_assertion.precise_assertion_of_assertion
   |> ok_exn_precise
 
-let make_pspace_vars vars p =
-  make_precise_vars vars p |> pspace_of_precise_assertion vars
-
-let make_pspace_p vars p =
-  Star
-    [
-      p;
-      Pure
-        (Binop
-           ( And,
-             Binop (GreaterOrEqual, Id "p", ValR 0.0),
-             Binop (LessOrEqual, Id "p", ValR 1.0) ));
-    ]
-  |> make_pspace_vars vars
-
-let vars =
-  Ir_of_ast.Types.convert_variables_types syntax_vars |> Or_error.ok_exn |> fst
-
-let make_pspace = make_pspace_vars vars
+(** The probability space of [p]. Pass [~prob_bounds:true] to conjoin
+    {!with_prob_bounds} first. *)
+let make_pspace ?(vars = vars) ?(prob_bounds = false) (p : assertion) =
+  (if prob_bounds then with_prob_bounds p else p)
+  |> make_precise ~vars
+  |> Precise_assertions.Prob_space.probspace_of_precise_assertion ctx vars

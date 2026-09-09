@@ -1,25 +1,29 @@
-open Ir.Expr
 open Ir.Distribution
 open Ir.Assertions
 open Ir.Transformations
+open Test_common.Build
 open Base
+module Show = Test_common.Show
 
 let make_star ps = Star (List.map ps ~f:aoat)
 let make_and ps = And (List.map ps ~f:aoat)
-let make_sure n = Sure { expr = ValI n; tau = TInteger }
+let make_sure n = Sure (int_e n)
 
-let print_result (expected : assertion) (output : assertion) : string =
-  if equal_assertion expected output then "true"
-  else
-    Printf.sprintf "Expected:\n%s\nGot:\n%s" (show_assertion expected)
-      (show_assertion output)
+(** Prints [true] when the transformation produced what was expected, and both
+    assertions otherwise, so a failure says how they differ. *)
+let check_equal (expected : assertion) (output : assertion) : unit =
+  (if equal_assertion expected output then "true"
+   else
+     Printf.sprintf "Expected:\n%s\nGot:\n%s" (show_assertion expected)
+       (show_assertion output))
+  |> Show.line
 
 (* Test simplify_and_star, flatten star *)
 let%expect_test _ =
   let input =
     make_star
       [
-        Dist ({ expr = ValI 0; tau = TInteger }, Uniform 1);
+        Dist (int_e 0, Uniform 1);
         make_star
           [
             make_sure 100;
@@ -34,7 +38,7 @@ let%expect_test _ =
   let expected_output =
     make_star
       [
-        Dist ({ expr = ValI 0; tau = TInteger }, Uniform 1);
+        Dist (int_e 0, Uniform 1);
         make_sure 100;
         make_sure 110;
         make_sure 111;
@@ -44,12 +48,12 @@ let%expect_test _ =
       ]
     |> aoat ~and_star_simplified:true
   in
-  print_result expected_output (simplify_and_star input) |> Stdlib.print_endline;
+  check_equal expected_output (simplify_and_star input);
   [%expect {| true |}]
 
 (* Test sure_no_and *)
 let%expect_test _ =
-  let dist = Dist ({ expr = ValI 0; tau = TInteger }, Uniform 1) in
+  let dist = Dist (int_e 0, Uniform 1) in
   let input =
     make_and
       [
@@ -64,13 +68,13 @@ let%expect_test _ =
       [ make_and [ dist; dist ]; make_sure 100; make_sure 110; make_sure 200 ]
     |> aoat ~and_star_simplified:true
   in
-  print_result expected_output (sure_no_and input) |> Stdlib.print_endline;
+  check_equal expected_output (sure_no_and input);
   [%expect {| true |}]
 
 (* Test simplify_and_star, full thing *)
 let%expect_test _ =
-  let dist = Dist ({ expr = ValI 0; tau = TInteger }, Uniform 1) in
-  let pure_true = Pure { expr = ValB true; tau = TBoolean } in
+  let dist = Dist (int_e 0, Uniform 1) in
+  let pure_true = Pure (bool_e true) in
   let input =
     make_star
       [
@@ -96,6 +100,5 @@ let%expect_test _ =
       ]
     |> aoat ~and_star_simplified:true
   in
-  print_result expected_output (input |> simplify_and_star)
-  |> Stdlib.print_endline;
+  check_equal expected_output (input |> simplify_and_star);
   [%expect {| true |}]

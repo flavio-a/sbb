@@ -1,41 +1,22 @@
 open Ir.Types
-open Ir.Program_states
 open Ir.Expr
 open Ir.Distribution
 open Ir.Assertions
 open Solver.Match_distributions
 open Solver.Unifiers
 open Base
+open Test_common.Build
+open Solver_fixtures
+module Show = Test_common.Show
 
-let mk_id (id : string) (tau : basic_var_type) : typed_expr =
-  {
-    expr =
-      Id
-        {
-          id;
-          idx = None;
-          tau = { var_type = TBasic tau; qualifier = VarProgram };
-        };
-    tau;
-  }
-
-let mk_dist_evar (id : string) (tau : basic_var_type) : distribution =
-  Id
-    {
-      id;
-      idx = None;
-      tau = { var_type = TDistribution tau; qualifier = VarExistential };
-    }
-
-let pair (a : typed_expr) (b : typed_expr) : typed_expr =
-  { expr = Binop (Comma, a, b); tau = TPair (a.tau, b.tau) }
-
-let x1 = mk_id "x1" TBoolean
-let x2 = mk_id "x2" (TIntegerBounded 10)
+let x1 = var_e "x1" TBoolean
+let x2 = var_e "x2" (TIntegerBounded 10)
 let pair12 = pair x1 x2
 let flip = BernoulliF 0.5
 let unif10 = Uniform 10
-let ctx = Z3.mk_context []
+
+let mk_dist_evar (id : string) (tau : basic_var_type) : distribution =
+  dist_var ~qualifier:VarExistential id tau
 
 let string_of_distr_match (dm : distr_match) : string =
   match dm with
@@ -45,24 +26,22 @@ let string_of_distr_match (dm : distr_match) : string =
         (show_distribution mu)
   | DMConditioning _ -> "DMConditioning _"
 
-let string_of_unifier (u : unifier) : string =
-  match u with
-  | UEDistr (x, mu) -> Printf.sprintf "%s := %s" x.id (show_distribution mu)
-  | UEBasicV (x, v) -> Printf.sprintf "%s := %s" x.id (show_value v)
-  | UEBasicI (x, y) -> Printf.sprintf "%s := %s" x.id y.id
-
 (* A push-forward's binder is the constant "#x_pf" (renamed only to avoid
    capture), so these expectations can print it verbatim. *)
 let print_result (result : (distr_match * assertion list * unifier list) option)
     : unit =
-  (match result with
-    | None -> "None"
-    | Some (dm, rest, unifiers) ->
-        Stdlib.Printf.sprintf "%s\nrest: %s\nunifiers: [%s]"
-          (string_of_distr_match dm)
-          (Ir.Printer.string_of_assertion (Star rest |> aoat))
-          (List.map unifiers ~f:string_of_unifier |> String.concat ~sep:"; "))
-  |> Stdlib.print_endline
+  Show.option
+    (fun (dm, rest, unifiers) ->
+      Printf.sprintf "%s\nrest: %s\nunifiers: [%s]" (string_of_distr_match dm)
+        (Ir.Printer.string_of_assertion (Star rest |> aoat))
+        (List.map unifiers ~f:string_of_unifier |> String.concat ~sep:"; "))
+    result
+
+(** [find_matching_distr] with the flags every test below wants on, so that the
+    two that vary one of them say so at the call site. *)
+let find_matching ?(push_forward = true) ?(match_precise = true) ?(lambda = [])
+    p0 e mu =
+  find_matching_distr ~push_forward ~match_precise ctx lambda [] p0 e mu
 
 (* ========================================================================== *)
 (* find_matching_distr: pair-split fallback *)
@@ -70,9 +49,7 @@ let print_result (result : (distr_match * assertion list * unifier list) option)
 let%expect_test "pair-split matches a ground IndepProd against separate P facts"
     =
   let p0 = Star [ aoat (Dist (x1, flip)); aoat (Dist (x2, unif10)) ] |> aoat in
-  find_matching_distr ~push_forward:true ~match_precise:true ctx [] [] p0 pair12
-    (IndepProd (flip, unif10))
-  |> print_result;
+  find_matching p0 pair12 (IndepProd (flip, unif10)) |> print_result;
   [%expect
     {|
     DMDist ((x1{1} , x2{1}), Ber(0.50) ⊗ U(10))
@@ -84,7 +61,7 @@ let%expect_test
     "pair-split instantiates an unresolved existential mu to the matched \
      IndepProd" =
   let p0 = Star [ aoat (Dist (x1, flip)); aoat (Dist (x2, unif10)) ] |> aoat in
-  find_matching_distr ~push_forward:true ~match_precise:true ctx [] [] p0 pair12
+  find_matching p0 pair12
     (mk_dist_evar "?mu" (TPair (TBoolean, TIntegerBounded 10)))
   |> print_result;
   [%expect
@@ -104,7 +81,7 @@ let%expect_test
    levels it can go, so both levels fire and the whole match succeeds:
    ?mu_outer resolves to the IndepProd of all three, with nothing left over. *)
 let%expect_test "a doubly-nested existential pair is split all the way down" =
-  let x3 = mk_id "x3" TBoolean in
+  let x3 = var_e "x3" TBoolean in
   let mu3 = BernoulliF 0.25 in
   let p0 =
     Star
@@ -114,9 +91,7 @@ let%expect_test "a doubly-nested existential pair is split all the way down" =
     |> aoat
   in
   let e_nested = pair x1 (pair x2 x3) in
-  find_matching_distr ~push_forward:true ~match_precise:true ctx [] [] p0
-    e_nested
-    (mk_dist_evar "?mu_outer" e_nested.tau)
+  find_matching p0 e_nested (mk_dist_evar "?mu_outer" e_nested.tau)
   |> print_result;
   [%expect
     {|
@@ -127,26 +102,21 @@ let%expect_test "a doubly-nested existential pair is split all the way down" =
 
 let%expect_test "pair-split fails if only one component is owned by P" =
   let p0 = aoat (Dist (x1, flip)) in
-  find_matching_distr ~push_forward:true ~match_precise:true ctx [] [] p0 pair12
-    (IndepProd (flip, unif10))
-  |> print_result;
+  find_matching p0 pair12 (IndepProd (flip, unif10)) |> print_result;
   [%expect {| None |}]
 
 let%expect_test "pair-split leaves unrelated *-conjuncts in the leftover" =
-  let other = mk_id "y" TBoolean in
+  let other = var_e "y" TBoolean in
   let p0 =
     Star
       [
         aoat (Dist (x1, flip));
-        aoat
-          (Sure { expr = Id (Option.value_exn (is_id other)); tau = TBoolean });
+        aoat (Sure (id_e (Option.value_exn (is_id other))));
         aoat (Dist (x2, unif10));
       ]
     |> aoat
   in
-  find_matching_distr ~push_forward:true ~match_precise:true ctx [] [] p0 pair12
-    (IndepProd (flip, unif10))
-  |> print_result;
+  find_matching p0 pair12 (IndepProd (flip, unif10)) |> print_result;
   [%expect
     {|
     DMDist ((x1{1} , x2{1}), Ber(0.50) ⊗ U(10))
@@ -163,12 +133,9 @@ let%expect_test "pair-split leaves unrelated *-conjuncts in the leftover" =
    that shows up in test-inputs/temp/ot-indep-fixed-half-1-1 after a
    conditioning is instantiated. *)
 let%expect_test "a pair-split half is matched through UNIF-TRANS" =
-  let d = mk_id "d" TBoolean in
-  let not_d = { expr = Unop (Not, d); tau = TBoolean } in
+  let d = var_e "d" TBoolean in
   let p0 = Star [ aoat (Dist (x2, unif10)); aoat (Dist (d, flip)) ] |> aoat in
-  find_matching_distr ~push_forward:true ~match_precise:true ctx [] [] p0
-    (pair x2 not_d)
-    (IndepProd (unif10, flip))
+  find_matching p0 (pair x2 (unop Not d)) (IndepProd (unif10, flip))
   |> print_result;
   [%expect
     {|
@@ -180,22 +147,9 @@ let%expect_test "a pair-split half is matched through UNIF-TRANS" =
 (* ========================================================================== *)
 (* find_matching_distr: change of variable but not precise *)
 
-let k = mk_id "k" TBoolean
-let m = mk_id "m" TBoolean
-let xor k m = { expr = Binop (Xor, k, m); tau = TBoolean }
-
-let v : typed_expr =
-  {
-    expr =
-      Id
-        {
-          id = "v";
-          idx = None;
-          tau = { var_type = TBasic TBoolean; qualifier = VarConditioning };
-        };
-    tau = TBoolean;
-  }
-
+let k = var_e "k" TBoolean
+let m = var_e "m" TBoolean
+let v = var_e ~qualifier:VarConditioning "v" TBoolean
 let ber25 = BernoulliF 0.25
 
 (* When looking for a match with UNIF-TRANS a change of variable may be needed.
@@ -204,21 +158,19 @@ let ber25 = BernoulliF 0.25
    conditioning). *)
 let%expect_test "UNIF-TRANS not precise, program variable" =
   let p0 = Star [ aoat (Dist (k, flip)); aoat (Dist (m, ber25)) ] |> aoat in
-  find_matching_distr ~push_forward:true ~match_precise:false ctx
-    [ Solver.State_t.QIConditioning ("v", ber25) ]
-    [] p0 (xor k m) flip
+  find_matching ~match_precise:false
+    ~lambda:[ Solver.State_t.QIConditioning ("v", ber25) ]
+    p0 (binop Xor k m) flip
   |> print_result;
   [%expect {| None |}]
 
-(* When looking for a match with UNIF-TRANS a change of variable may be needed.
-   It can always happen with a quantified variable, but not with a owned
-   variable when the distribution being matched is not precise (eg. a
-   conditioning). *)
+(* Same, but the change of variable is on a quantified variable, which is
+   allowed even when the distribution is not precise. *)
 let%expect_test "UNIF-TRANS not precise, universal variable" =
   let p0 = Star [ aoat (Dist (k, flip)); aoat (Dist (m, ber25)) ] |> aoat in
-  find_matching_distr ~push_forward:true ~match_precise:false ctx
-    [ Solver.State_t.QIConditioning ("v", ber25) ]
-    [] p0 (xor k v) flip
+  find_matching ~match_precise:false
+    ~lambda:[ Solver.State_t.QIConditioning ("v", ber25) ]
+    p0 (binop Xor k v) flip
   |> print_result;
   [%expect
     {|
@@ -234,24 +186,12 @@ let%expect_test "UNIF-TRANS not precise, universal variable" =
    it reaches the search -- that it is tried last, that a Conditioning leaf
    only accepts an injective function, and what it does with the goal's evar. *)
 
-let mu123 : distribution =
-  Id
-    {
-      id = "mu123";
-      idx = None;
-      tau =
-        {
-          var_type = TDistribution (TPair (TBoolean, TIntegerBounded 10));
-          qualifier = VarUniversal;
-        };
-    }
+let mu123 = dist_var "mu123" (TPair (TBoolean, TIntegerBounded 10))
 
 let%expect_test "the goal's evar is instantiated to the push-forward" =
   (* P owns the pair, Q asks for the second component alone under an evar. *)
   let p0 = aoat (Dist (pair12, mu123)) in
-  find_matching_distr ~push_forward:true ~match_precise:true ctx [] [] p0 x2
-    (mk_dist_evar "nu" (TIntegerBounded 10))
-  |> print_result;
+  find_matching p0 x2 (mk_dist_evar "nu" (TIntegerBounded 10)) |> print_result;
   [%expect
     {|
     DMDist (x2{1}, (#x_pf <- mu123; snd(#x_pf)))
@@ -261,7 +201,7 @@ let%expect_test "the goal's evar is instantiated to the push-forward" =
 
 let%expect_test "with push_forward off, the same goal finds nothing" =
   let p0 = aoat (Dist (pair12, mu123)) in
-  find_matching_distr ~push_forward:false ~match_precise:true ctx [] [] p0 x2
+  find_matching ~push_forward:false p0 x2
     (mk_dist_evar "nu" (TIntegerBounded 10))
   |> print_result;
   [%expect {| None |}]
@@ -273,9 +213,7 @@ let%expect_test "the push-forward is tried last, after syntactic equality" =
   let p0 =
     Star [ aoat (Dist (pair12, mu123)); aoat (Dist (x2, unif10)) ] |> aoat
   in
-  find_matching_distr ~push_forward:true ~match_precise:true ctx [] [] p0 x2
-    (mk_dist_evar "nu" (TIntegerBounded 10))
-  |> print_result;
+  find_matching p0 x2 (mk_dist_evar "nu" (TIntegerBounded 10)) |> print_result;
   [%expect
     {|
     DMDist (x2{1}, U(10))
@@ -291,43 +229,25 @@ let%expect_test "a conditioning is not pushed forward along a projection" =
     Conditioning { eta = mu123; v = "v12"; exprs = [ pair12 ]; p = pure_true }
     |> aoat
   in
-  find_matching_distr ~push_forward:true ~match_precise:true ctx [] [] p0 x2
-    (mk_dist_evar "nu" (TIntegerBounded 10))
-  |> print_result;
+  find_matching p0 x2 (mk_dist_evar "nu" (TIntegerBounded 10)) |> print_result;
   [%expect {| None |}]
 
 let tau101 = TIntegerBounded 101
-let y1 = mk_id "y1" tau101
-let y2 = mk_id "y2" tau101
-let y3 = mk_id "y3" tau101
+let y1 = var_e "y1" tau101
+let y2 = var_e "y2" tau101
+let y3 = var_e "y3" tau101
 let y123 = pair (pair y1 y2) y3
-
-let mu_uvar (id : string) (tau : basic_var_type) : distribution =
-  Id
-    {
-      id;
-      idx = None;
-      tau = { var_type = TDistribution tau; qualifier = VarUniversal };
-    }
 
 (* The shape multiparty-sum-bluebell-conditioning-match needs: the goal folds
    two of the three components the premise owns, so the function is neither a
    projection nor injective, and only the push-forward can match it. *)
 let%expect_test "push-forward through a fold of two components" =
-  let p0 = aoat (Dist (y123, mu_uvar "mu123" y123.tau)) in
+  let p0 = aoat (Dist (y123, dist_var "mu123" y123.tau)) in
   let target =
     pair y1
-      {
-        expr =
-          Binop
-            ( Mod,
-              { expr = Binop (Plus, y2, y3); tau = tau101 },
-              { expr = ValI 101; tau = tau101 } );
-        tau = tau101;
-      }
+      (binop_at Mod tau101 (binop_at Plus tau101 y2 y3) (int_e ~tau:tau101 101))
   in
-  find_matching_distr ~push_forward:true ~match_precise:true ctx [] [] p0 target
-    (mk_dist_evar "nu" (TPair (tau101, tau101)))
+  find_matching p0 target (mk_dist_evar "nu" (TPair (tau101, tau101)))
   |> print_result;
   [%expect
     {|
@@ -341,19 +261,19 @@ let%expect_test "push-forward through a fold of two components" =
    be pushed along it. The DMConditioning carries P's own eta -- reconciling it
    with the Bind now in Q is C-CONS's job. *)
 let%expect_test "a conditioning is pushed forward along an injective function" =
-  let len = mk_id "len" TInteger in
-  let mu = mu_uvar "mu" TInteger in
+  let len = var_e "len" TInteger in
   let p0 =
-    aoat (Conditioning { eta = mu; v = "l"; exprs = [ len ]; p = pure_true })
+    aoat
+      (Conditioning
+         {
+           eta = dist_var "mu" TInteger;
+           v = "l";
+           exprs = [ len ];
+           p = pure_true;
+         })
   in
-  let len_plus_1 =
-    {
-      expr = Binop (Plus, len, { expr = ValI 1; tau = TInteger });
-      tau = TInteger;
-    }
-  in
-  find_matching_distr ~push_forward:true ~match_precise:true ctx [] [] p0
-    len_plus_1
+  find_matching p0
+    (binop_at Plus TInteger len (int_e 1))
     (mk_dist_evar "nu" TInteger)
   |> print_result;
   [%expect

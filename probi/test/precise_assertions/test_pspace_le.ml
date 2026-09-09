@@ -1,66 +1,73 @@
-(** Tests for computation of probability spaces of precise assertions *)
+(** Tests for the ordering on probability spaces, ie. entailment between precise
+    assertions. *)
 
 open Precise_assertions
-open Test_utils
+open Assertion_fixtures
 open Base
+module Show = Test_common.Show
 
 let solver = Z3.Solver.mk_simple_solver ctx
 
-let print_res = function
-  | Z3.Solver.UNSATISFIABLE -> print "entails"
-  | Z3.Solver.UNKNOWN -> print "unknown"
-  | Z3.Solver.SATISFIABLE -> print "not entails"
-
-let print_le_wrapped_vars vars p q =
-  let p_pspace = make_pspace_vars vars p in
-  let q_pspace = make_pspace_vars vars q in
+(** Prints whether [p] entails [q]. [~prob_bounds:true] conjoins [0 <= p <= 1]
+    to [q], for the goals that quantify over the Bernoulli parameter. *)
+let print_entails ?(vars = vars) ?prob_bounds p q =
+  let p_pspace = make_pspace ~vars p in
+  let q_pspace = make_pspace ~vars ?prob_bounds q in
   Z3.Solver.push solver;
   let res = Pspace_ordering.le ctx solver vars p_pspace q_pspace in
   Z3.Solver.pop solver 1;
-  print_res res
+  Show.str
+    (match res with
+    | Z3.Solver.UNSATISFIABLE -> "entails"
+    | Z3.Solver.UNKNOWN -> "unknown"
+    | Z3.Solver.SATISFIABLE -> "not entails")
 
-let print_le_wrapped p q =
-  let p_pspace = make_pspace_vars vars p in
-  let q_pspace = make_pspace_p vars q in
-  Z3.Solver.push solver;
-  let res = Pspace_ordering.le ctx solver vars p_pspace q_pspace in
-  Z3.Solver.pop solver 1;
-  print_res res
+(** Both directions of an equivalence, on one line. *)
+let print_equivalent ?vars ?prob_bounds p q =
+  print_entails ?vars ?prob_bounds p q;
+  Show.str " - ";
+  print_entails ?vars ?prob_bounds q p
 
 (* Reflexivity *)
 let%expect_test _ =
-  print_le_wrapped kflip kflip;
+  print_entails ~prob_bounds:true kflip kflip;
   [%expect {| entails |}]
 
 (* Unrelated spaces *)
 let%expect_test _ =
-  print_le_wrapped kflip cflip;
+  print_entails ~prob_bounds:true kflip cflip;
   [%expect {| not entails |}]
 
 (* Trivial inclusion *)
 let%expect_test _ =
-  print_le_wrapped kflip (Star [ kflip; cflip ]);
+  print_entails ~prob_bounds:true kflip (Star [ kflip; cflip ]);
   [%expect {| entails |}]
 
 (* One-time pad unary
    (k ~ flip) * (m ~ Ber(0.7)) * |(c = k ^ m)|  ⊢  (m ~ Ber(0.7)) * (c ~ flip) *)
 let%expect_test _ =
-  print_le_wrapped (Star [ mber7; cflip ]) (Star [ kflip; mber7; csure ]);
+  print_entails ~prob_bounds:true
+    (Star [ mber7; cflip ])
+    (Star [ kflip; mber7; csure ]);
   [%expect {| entails |}]
 
 (* Same as above but the probabilities don't match *)
 let%expect_test _ =
-  print_le_wrapped (Star [ mber7; cber6 ]) (Star [ kflip; mber7; csure ]);
+  print_entails ~prob_bounds:true
+    (Star [ mber7; cber6 ])
+    (Star [ kflip; mber7; csure ]);
   [%expect {| not entails |}]
 
 (* Same as above but symbolic (m ~ Ber(p)) *)
 let%expect_test _ =
-  print_le_wrapped (Star [ mber; cflip ]) (Star [ kflip; mber; csure ]);
+  print_entails ~prob_bounds:true
+    (Star [ mber; cflip ])
+    (Star [ kflip; mber; csure ]);
   [%expect {| entails |}]
 
 (* OTP but we don't have ownership of m so it doesn't work *)
 let%expect_test _ =
-  print_le_wrapped (Star [ cflip ]) (Star [ kflip; csure ]);
+  print_entails ~prob_bounds:true (Star [ cflip ]) (Star [ kflip; csure ]);
   [%expect {| not entails |}]
 
 (* This is roughly C-UNIT-R.
@@ -68,35 +75,25 @@ let%expect_test _ =
     ⊣⊢
    C Ber(p) -> mv . (k ~ flip) * |(m = mv)| * |(c = k ^ m)|   *)
 let%expect_test _ =
-  let p : Ast.Syntax.assertion = Star [ kflip; mber; csure ] in
-  let q : Ast.Syntax.assertion =
-    Conditioning (BernoulliI "p", "mv", Star [ kflip; mvequal; csure ])
-  in
-  print_le_wrapped p q;
-  print " - ";
-  print_le_wrapped q p;
+  print_equivalent ~prob_bounds:true
+    (Star [ kflip; mber; csure ])
+    (Conditioning (BernoulliI "p", "mv", Star [ kflip; mvequal; csure ]));
   [%expect {| entails - entails |}]
 
 (* C Ber(p) -> b . |b = true| ⊣⊢ [p = 1]  *)
 let%expect_test _ =
-  let p : Ast.Syntax.assertion =
-    Conditioning
-      (BernoulliI "p", "b", Sure (Binop (Equal, Id "b", ValB true), 1))
-  in
-  let q : Ast.Syntax.assertion = Pure (Binop (Equal, Id "p", ValR 1.0)) in
-  print_le_wrapped p q;
-  print " - ";
-  print_le_wrapped q p;
+  print_equivalent ~prob_bounds:true
+    (Conditioning
+       (BernoulliI "p", "b", Sure (Binop (Equal, Id "b", ValB true), 1)))
+    (Pure (Binop (Equal, Id "p", ValR 1.0)));
   [%expect {| entails - entails |}]
 
 (* bp := Ber(p)
    (m ~ bp) * (m ~ bp) * (m ~ bp)  ⊣⊢  (m ~ bp) * [(p = 0) \/ p = 1] *)
 let%expect_test _ =
-  let p : Ast.Syntax.assertion = Star [ mber; mber; mber ] in
-  let q : Ast.Syntax.assertion = Star [ mber; purep01 ] in
-  print_le_wrapped p q;
-  print " - ";
-  print_le_wrapped q p;
+  print_equivalent ~prob_bounds:true
+    (Star [ mber; mber; mber ])
+    (Star [ mber; purep01 ]);
   [%expect {| entails - entails |}]
 
 (* Degenerate Bernoullis, whose support holds a single boolean.
@@ -110,54 +107,60 @@ let%expect_test _ =
 
 (* c ~ Ber(1) ⊢ |(c = true)|, but not |(c = false)| *)
 let%expect_test _ =
-  print_le_wrapped_vars vars csure_true cber1;
-  print " - ";
-  print_le_wrapped_vars vars csure_false cber1;
+  print_entails csure_true cber1;
+  Show.str " - ";
+  print_entails csure_false cber1;
   [%expect {| entails - not entails |}]
 
 (* c ~ Ber(0) ⊢ |(c = false)|, but not |(c = true)| *)
 let%expect_test _ =
-  print_le_wrapped_vars vars csure_false cber0;
-  print " - ";
-  print_le_wrapped_vars vars csure_true cber0;
+  print_entails csure_false cber0;
+  Show.str " - ";
+  print_entails csure_true cber0;
   [%expect {| entails - not entails |}]
 
 (* The two are not interchangeable in either direction. Both used to be
    "entails": Ber(1) was read as "c = false with probability 1", which is what
    Ber(0) really says. *)
 let%expect_test _ =
-  print_le_wrapped_vars vars cber0 cber1;
-  print " - ";
-  print_le_wrapped_vars vars cber1 cber0;
+  print_equivalent cber0 cber1;
   [%expect {| not entails - not entails |}]
 
 (* Neither is interchangeable with a fair coin, in either direction *)
 let%expect_test _ =
-  print_le_wrapped_vars vars cflip cber1;
-  print " - ";
-  print_le_wrapped_vars vars cber1 cflip;
+  print_equivalent cflip cber1;
   [%expect {| not entails - not entails |}]
 
 (* private information retrieval - uniformity. It's an and, so we check the two
    entailments one after the other *)
 let%expect_test _ =
   let tau_boolbool : Ast.Syntax.syntax_basic_type = Pair (Boolean, Boolean) in
+  let bool_prog name =
+    (name, { Ast.Types.var_type = Basic Boolean; qualifier = VarProgram })
+  in
   let vars =
-    [
-      ("i0", { var_type = Basic Boolean; qualifier = VarProgram });
-      ("i1", { var_type = Basic Boolean; qualifier = VarProgram });
-      ("q00", { var_type = Basic Boolean; qualifier = VarProgram });
-      ("q01", { var_type = Basic Boolean; qualifier = VarProgram });
-      ("q10", { var_type = Basic Boolean; qualifier = VarProgram });
-      ("q11", { var_type = Basic Boolean; qualifier = VarProgram });
-      ("a00", { var_type = Basic Boolean; qualifier = VarProgram });
-      ("a01", { var_type = Basic Boolean; qualifier = VarProgram });
-      ("a10", { var_type = Basic Boolean; qualifier = VarProgram });
-      ("a11", { var_type = Basic Boolean; qualifier = VarProgram });
-      ("d0", { var_type = Basic Boolean; qualifier = VarProgram });
-      ("d1", { var_type = Basic Boolean; qualifier = VarProgram });
-      ("mui", { var_type = Distribution tau_boolbool; qualifier = VarUniversal });
-    ]
+    List.map ~f:bool_prog
+      [
+        "i0";
+        "i1";
+        "q00";
+        "q01";
+        "q10";
+        "q11";
+        "a00";
+        "a01";
+        "a10";
+        "a11";
+        "d0";
+        "d1";
+      ]
+    @ [
+        ( "mui",
+          {
+            Ast.Types.var_type = Distribution tau_boolbool;
+            qualifier = VarUniversal;
+          } );
+      ]
     |> Ir_of_ast.Types.convert_variables_types |> Or_error.ok_exn |> fst
   in
 
@@ -200,9 +203,9 @@ let%expect_test _ =
   let q3 : Ast.Syntax.assertion =
     Star [ Dist ((Id "q00", 1), flip); Dist ((Id "q01", 1), BernoulliF 0.7) ]
   in
-  print_le_wrapped_vars vars q1 p;
-  print " - ";
-  print_le_wrapped_vars vars q2 p;
-  print " - ";
-  print_le_wrapped_vars vars q3 p;
+  print_entails ~vars q1 p;
+  Show.str " - ";
+  print_entails ~vars q2 p;
+  Show.str " - ";
+  print_entails ~vars q3 p;
   [%expect {| entails - entails - not entails |}]

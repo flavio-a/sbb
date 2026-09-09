@@ -7,44 +7,21 @@
 
 open Ast.Syntax
 open Base
+open Input_fixtures
+module Show = Test_common.Show
 
-(* Wraps a single assertion body in a minimal, otherwise-empty input file. *)
-let wrap (p : string) : string =
-  Printf.sprintf
-    "// test\n\
-     x : Int[4]\n\
-     a : Int[4]\n\
-     b : Int[4]\n\
-     c : Int[4]\n\
-     d : Int[4]\n\
-     e : Int[4]\n\
-     m : Int[4]\n\
-     r0 : Int[4]\n\
-     r1 : Int[4]\n\
-     %%\n\
-     %%\n\n\
-     %%\n\n\
-     %s\n\
-     |-\n\
-     [true]\n"
-    p
-
-let parse_p (src : string) : assertion =
-  let lexbuf = Lexing.from_string src in
-  let _, (pf : My_parser.Parsed_file_t.parsed_file_ast) =
-    My_parser.File_parser.main My_parser.Lexer.next_token lexbuf
-  in
-  pf.ast_p
+let vars =
+  List.map [ "x"; "a"; "b"; "c"; "d"; "e"; "m"; "r0"; "r1" ] ~f:(fun v ->
+      v ^ " : Int[4]")
 
 let check (p_src : string) (expected : assertion) : unit =
-  let got = parse_p (wrap p_src) in
-  if equal_assertion got expected then Stdlib.print_endline "ok"
-  else Stdlib.print_endline "mismatch"
+  let got = parse_p (input_file ~vars p_src) in
+  Show.line (if equal_assertion got expected then "ok" else "mismatch")
 
 let check_parse_error (p_src : string) : unit =
-  match parse_p (wrap p_src) with
-  | _ -> Stdlib.print_endline "unexpected success"
-  | exception My_parser.File_parser.Error -> Stdlib.print_endline "parse error"
+  match parse_p (input_file ~vars p_src) with
+  | _ -> Show.line "unexpected success"
+  | exception My_parser.File_parser.Error -> Show.line "parse error"
 
 (* Boolean expression (comparison) used as a ternary guard.  *)
 let%expect_test _ =

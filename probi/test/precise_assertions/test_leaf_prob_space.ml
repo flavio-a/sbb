@@ -20,12 +20,14 @@ open Precise_assertions.Atoms
 open Precise_assertions.Precise_assertion
 open Precise_assertions.Prob_space_t
 open Smtencoding.Encode_program_states
-open Test_utils
+open Test_common.Build
+open Assertion_fixtures
+module Show = Test_common.Show
 
 (* The typed_expr for the program variable c, taken from a converted assertion
    so that its annotations are the ones the solver would really build. *)
 let c_expr : Ir.Expr.typed_expr =
-  match (make_precise_vars vars cflip).ps with
+  match (make_precise cflip).ps with
   | [ PreciseDist (e, _) ] -> e
   | _ -> failwith "cflip should convert to a single Dist leaf"
 
@@ -37,13 +39,13 @@ let print_leaf (mu : distribution) : unit =
   in
   all_atoms_of pspace.atoms
   |> List.iter ~f:(fun at ->
-      (* The measure is simplified (a Bind sums over the preimage, so it comes
-         out as an unevaluated sum); the state constraint is not, so that the
-         value each atom stands for stays visible. *)
+      (* The measure is simplified (a Bind sums over the preimage, so it
+            comes out as an unevaluated sum); the state constraint is not, so
+            that the value each atom stands for stays visible. *)
       Printf.sprintf "%s: state %s, mu = %s" (show_atom at)
         (Z3.Expr.to_string (pspace.mk_state_in_atom accessors at))
         (Z3.Expr.to_string (Z3.Expr.simplify (pspace.mu at) None))
-      |> Stdio.print_endline)
+      |> Show.line)
 
 (* ========================================================================== *)
 (* The non-degenerate case, where both outcomes are possible and the atom index
@@ -76,35 +78,22 @@ let%expect_test "Ber(0) is false with probability 1" =
    it binds is the third way to get here: x < 100 holds for every x in U(10),
    so the image is {true} even though the body's type is Bool. *)
 
+(* x < n, for x bound over U(10) *)
 let bind_body_lt (n : int) : Ir.Expr_gen.pure_expr =
-  let x : Ir.Expr_gen.pure_expr =
-    {
-      expr =
-        Id
-          {
-            id = "x";
-            idx = None;
-            tau =
-              { var_type = TBasic (TIntegerBounded 10); qualifier = VarBind };
-          };
-      tau = TIntegerBounded 10;
-    }
-  in
-  {
-    expr = Binop (LessThan, x, { expr = ValI n; tau = TIntegerBounded (n + 1) });
-    tau = TBoolean;
-  }
+  binop_at LessThan TBoolean
+    (var_e ~qualifier:VarBind "x" (TIntegerBounded 10))
+    (int_e ~tau:(TIntegerBounded (n + 1)) n)
 
 let%expect_test "a Bind whose image is {true}" =
-  print_leaf (mk_bind "x" (Uniform 10) (bind_body_lt 100) |> Or_error.ok_exn);
+  print_leaf (bind_exn "x" (Uniform 10) (bind_body_lt 100));
   [%expect {| (AtBase 0): state (= _u_st_c true), mu = 1.0 |}]
 
 let%expect_test "a Bind whose image is {false}" =
-  print_leaf (mk_bind "x" (Uniform 10) (bind_body_lt 0) |> Or_error.ok_exn);
+  print_leaf (bind_exn "x" (Uniform 10) (bind_body_lt 0));
   [%expect {| (AtBase 0): state (= _u_st_c false), mu = 1.0 |}]
 
 let%expect_test "a Bind whose image is both booleans" =
-  print_leaf (mk_bind "x" (Uniform 10) (bind_body_lt 5) |> Or_error.ok_exn);
+  print_leaf (bind_exn "x" (Uniform 10) (bind_body_lt 5));
   [%expect
     {|
     (AtBase 0): state (= _u_st_c false), mu = (/ 1.0 2.0)

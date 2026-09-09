@@ -1,6 +1,6 @@
 (library
  (name test_ir)
- (libraries ir)
+ (libraries ir test_common)
  (inline_tests)
  (preprocess
   (pps ppx_expect)))

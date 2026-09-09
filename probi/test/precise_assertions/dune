@@ -1,6 +1,6 @@
 (library
  (name test_precise_assertions)
- (libraries z3 ir ast ir_of_ast precise_assertions solver)
+ (libraries z3 ir ast ir_of_ast precise_assertions solver test_common)
  (inline_tests)
  (preprocess
   (pps ppx_expect)))

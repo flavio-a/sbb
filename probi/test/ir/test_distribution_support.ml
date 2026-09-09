@@ -1,16 +1,8 @@
 open Ir.Types
 open Ir.Program_states
 open Ir.Distribution
-open Base
-
-let print_endline = Stdlib.print_endline
-
-let print_support (mu : distribution) : unit =
-  match support_of_finite_distribution mu with
-  | Error e -> print_endline ("Error: " ^ Error.to_string_hum e)
-  | Ok supp ->
-      all_support supp |> List.map ~f:show_value |> String.concat ~sep:", "
-      |> print_endline
+open Test_common.Build
+module Show = Test_common.Show
 
 (* ========================================================================== *)
 (* Boolean supports.
@@ -23,31 +15,25 @@ let print_support (mu : distribution) : unit =
    makes the atoms of the induced probability space carry no mass at all. *)
 
 let%expect_test "Ber(0) is always false" =
-  print_support (BernoulliF 0.0);
+  Show.support (BernoulliF 0.0);
   [%expect {| (BooleanV false) |}]
 
 let%expect_test "Ber(1) is always true" =
-  print_support (BernoulliF 1.0);
+  Show.support (BernoulliF 1.0);
   [%expect {| (BooleanV true) |}]
 
 let%expect_test "Ber(0.5) can be either" =
-  print_support (BernoulliF 0.5);
+  Show.support (BernoulliF 0.5);
   [%expect {| (BooleanV false), (BooleanV true) |}]
 
 let%expect_test "a delta agrees with the same convention" =
-  print_support (DeltaV (BooleanV true));
-  print_support (DeltaV (BooleanV false));
+  Show.support (DeltaV (BooleanV true));
+  Show.support (DeltaV (BooleanV false));
   [%expect {|
     (BooleanV true)
     (BooleanV false)
     |}]
 
 let%expect_test "and so does an unknown Bernoulli parameter" =
-  print_support
-    (BernoulliI
-       {
-         id = "p";
-         idx = None;
-         tau = { var_type = TBasic TReal; qualifier = VarUniversal };
-       });
+  Show.support (BernoulliI (ident ~qualifier:VarUniversal "p" TReal));
   [%expect {| (BooleanV false), (BooleanV true) |}]

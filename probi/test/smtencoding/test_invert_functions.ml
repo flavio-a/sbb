@@ -1,21 +1,40 @@
 (** Characterization tests for [Smtencoding.Invert_functions.is_invertible],
     pinned against the current Z3-based implementation before the smtml
     migration. Cases are drawn from real invertibility checks that arise while
-    proving the goals in [test-inputs/]. *)
+    proving the goals in [test-inputs/].
+
+    The values are built directly, without the parser, so that they mirror the
+    shapes [is_invertible] sees when [Solver.Match_distributions] calls it on a
+    real proof goal. *)
 
 open Ir.Types
 open Ir.Expr
-open Test_utils
+open! Base
+open Test_common.Build
+open Smt_fixtures
+module Show = Test_common.Show
+
+let print_invertible ?timeout_ms (e : typed_expr)
+    (y_vec : annotated_identifier list) (x : annotated_identifier) =
+  let saved = Local_config.get () in
+  Option.iter timeout_ms ~f:(fun invert_functions_timeout ->
+      Local_config.init { saved with invert_functions_timeout });
+  let result = Smtencoding.Invert_functions.is_invertible ctx e y_vec x in
+  Local_config.init saved;
+  Show.bool result
+
+let print_injective (e : typed_expr) (y_vec : annotated_identifier list)
+    (x : annotated_identifier) =
+  Smtencoding.Invert_functions.is_injective ctx e y_vec x |> Show.bool
 
 (* otp-unary: |(c = k ^ m){1}|, matching k ~ flip against the goal's c ~ flip,
    with m ~ Ber(p) as the fixed parameter. XOR is self-inverse, so this
    should be invertible (Boolean targets get a full, non-affine-restricted
    SMT search). *)
 let%expect_test "otp-unary: k ^ m, solving for k" =
-  let k = var "k" TBoolean in
-  let m = var "m" TBoolean in
-  let e = binop Xor (id_e k) (id_e m) in
-  print_invertible e [ m ] k;
+  let k = ident "k" TBoolean in
+  let m = ident "m" TBoolean in
+  print_invertible (binop Xor (id_e k) (id_e m)) [ m ] k;
   [%expect {| true |}]
 
 (* otp-unary-scale-up: |(c = (k + m) % 32){1}|, matching k ~ U(32) against
@@ -25,10 +44,9 @@ let%expect_test "otp-unary: k ^ m, solving for k" =
    Despite being mathematically true, this caused a regression in smtml (see
    related branch). *)
 let%expect_test "otp-unary-scale-up: (k + m) % 32, solving for k" =
-  let k = var "k" (TIntegerBounded 32) in
-  let m = var "m" TInteger in
-  let e = binop Mod (binop Plus (id_e k) (id_e m)) (vali 32) in
-  print_invertible e [ m ] k;
+  let k = ident "k" (TIntegerBounded 32) in
+  let m = ident "m" TInteger in
+  print_invertible (binop Mod (binop Plus (id_e k) (id_e m)) (int_e 32)) [ m ] k;
   [%expect {| true |}]
 
 (* multiparty-sum-bluebell-inside: |(r23 = (x2 - r21 - r22) % 101){1}|. In the
@@ -37,16 +55,25 @@ let%expect_test "otp-unary-scale-up: (k + m) % 32, solving for k" =
    (subtraction mod n), so should be invertible. *)
 let%expect_test
     "multiparty-sum-bluebell-inside: (x2 - r21 - r22) % 101, solving for r21" =
-  let x2 = var "x2" TInteger in
-  let r21 = var "r21" (TIntegerBounded 101) in
-  let r22 = var "r22" (TIntegerBounded 101) in
+  let x2 = ident "x2" TInteger in
+  let r21 = ident "r21" (TIntegerBounded 101) in
+  let r22 = ident "r22" (TIntegerBounded 101) in
   let e =
     binop Mod
       (binop Minus (binop Minus (id_e x2) (id_e r21)) (id_e r22))
-      (vali 101)
+      (int_e 101)
   in
   print_invertible e [ x2; r22 ] r21;
   [%expect {| true |}]
+
+(* The polynomial hash shared by the next two cases:
+   (a0 + a1*x + a2*x*x) % 19. *)
+let poly_hash a0 a1 a2 x =
+  binop Mod
+    (binop Plus
+       (binop Plus (id_e a0) (binop Times (id_e a1) (id_e x)))
+       (binop Times (id_e a2) (binop Times (id_e x) (id_e x))))
+    (int_e 19)
 
 (* poly-hash-unif: |(hx = (a0 + (a1*x) + (a2*x*x)) % 19){1}|. Solved for a0
    (~ unifp), with a1, a2, x fixed, to show hx ~ unifp. NOT invertible under
@@ -60,18 +87,11 @@ let%expect_test
    genuinely UNSAT (not a timeout) by re-running the check with a 120s
    timeout, well above the 1s default. *)
 let%expect_test "poly-hash-unif: (a0 + a1*x + a2*x*x) % 19, solving for a0" =
-  let a0 = var "a0" (TIntegerBounded 19) in
-  let a1 = var "a1" (TIntegerBounded 19) in
-  let a2 = var "a2" (TIntegerBounded 19) in
-  let x = var ~qualifier:VarUniversal "x" (TIntegerBounded 16) in
-  let e =
-    binop Mod
-      (binop Plus
-         (binop Plus (id_e a0) (binop Times (id_e a1) (id_e x)))
-         (binop Times (id_e a2) (binop Times (id_e x) (id_e x))))
-      (vali 19)
-  in
-  print_invertible e [ a1; a2; x ] a0;
+  let a0 = ident "a0" (TIntegerBounded 19) in
+  let a1 = ident "a1" (TIntegerBounded 19) in
+  let a2 = ident "a2" (TIntegerBounded 19) in
+  let x = ident ~qualifier:VarUniversal "x" (TIntegerBounded 16) in
+  print_invertible (poly_hash a0 a1 a2 x) [ a1; a2; x ] a0;
   [%expect {| false |}]
 
 (* poly-hash-indep: same equation as above, but solving for x itself (~
@@ -80,18 +100,11 @@ let%expect_test "poly-hash-unif: (a0 + a1*x + a2*x*x) % 19, solving for a0" =
    term is quadratic in x, outside the affine-candidate search used for
    Integer-typed targets, and genuinely not a bijection in general. *)
 let%expect_test "poly-hash-indep: (a0 + a1*x + a2*x*x) % 19, solving for x" =
-  let a0 = var "a0" (TIntegerBounded 19) in
-  let a1 = var "a1" (TIntegerBounded 19) in
-  let a2 = var "a2" (TIntegerBounded 19) in
-  let x = var ~qualifier:VarUniversal "x" (TIntegerBounded 16) in
-  let e =
-    binop Mod
-      (binop Plus
-         (binop Plus (id_e a0) (binop Times (id_e a1) (id_e x)))
-         (binop Times (id_e a2) (binop Times (id_e x) (id_e x))))
-      (vali 19)
-  in
-  print_invertible e [ a0; a1; a2 ] x;
+  let a0 = ident "a0" (TIntegerBounded 19) in
+  let a1 = ident "a1" (TIntegerBounded 19) in
+  let a2 = ident "a2" (TIntegerBounded 19) in
+  let x = ident ~qualifier:VarUniversal "x" (TIntegerBounded 16) in
+  print_invertible (poly_hash a0 a1 a2 x) [ a0; a1; a2 ] x;
   [%expect {| false |}]
 
 (* ot-unif: |(f1c = ((c ? m1 : m0) + r1d) % 4){1}|, solving for r1d (~
@@ -109,14 +122,14 @@ let%expect_test "poly-hash-indep: (a0 + a1*x + a2*x*x) % 19, solving for x" =
    currently produce a false negative for this exact shape during real proof
    search. *)
 let%expect_test "ot-unif: ((c ? m1 : m0) + r1d) % 4, solving for r1d" =
-  let c = var "c" TBoolean in
-  let m0 = var "m0" TInteger in
-  let m1 = var "m1" TInteger in
-  let r1d = var "r1d" (TIntegerBounded 4) in
+  let c = ident "c" TBoolean in
+  let m0 = ident "m0" TInteger in
+  let m1 = ident "m1" TInteger in
+  let r1d = ident "r1d" (TIntegerBounded 4) in
   let e =
     binop Mod
       (binop Plus (ternary TInteger (id_e c) (id_e m1) (id_e m0)) (id_e r1d))
-      (vali 4)
+      (int_e 4)
   in
   print_invertible ~timeout_ms:30000 e [ c; m0; m1 ] r1d;
   [%expect {| true |}]
@@ -129,8 +142,8 @@ let%expect_test "ot-unif: ((c ? m1 : m0) + r1d) % 4, solving for r1d" =
    along (+1). That is only sound when the function is injective, which this
    is. *)
 let%expect_test "obiwan: x + 1 is injective in x" =
-  let x = var ~qualifier:VarBind "x" TInteger in
-  print_injective (binop Plus (id_e x) (vali 1)) [] x;
+  let x = ident ~qualifier:VarBind "x" TInteger in
+  print_injective (binop Plus (id_e x) (int_e 1)) [] x;
   [%expect {| true |}]
 
 (* The push-forward that multiparty-sum needs, (x1, x2, x3) |-> (x1, x2 + x3),
@@ -141,16 +154,14 @@ let%expect_test "obiwan: x + 1 is injective in x" =
    failwith on one), and a push-forward binder is pair-typed whenever the
    distribution it ranges over is. *)
 let%expect_test "a pair-typed binder answers false rather than raising" =
-  let v = var ~qualifier:VarBind "v" (TPair (TInteger, TInteger)) in
-  let fst_v = { expr = Unop (First, id_e v); tau = TInteger } in
-  print_injective fst_v [] v;
+  let v = ident ~qualifier:VarBind "v" (TPair (TInteger, TInteger)) in
+  print_injective (fst_e (id_e v)) [] v;
   [%expect {| false |}]
 
 let%expect_test "a pair-typed parameter answers false rather than raising" =
-  let x = var ~qualifier:VarBind "x" TInteger in
-  let y = var "y" (TPair (TInteger, TInteger)) in
-  let fst_y = { expr = Unop (First, id_e y); tau = TInteger } in
-  print_injective (binop Plus (id_e x) fst_y) [ y ] x;
+  let x = ident ~qualifier:VarBind "x" TInteger in
+  let y = ident "y" (TPair (TInteger, TInteger)) in
+  print_injective (binop Plus (id_e x) (fst_e (id_e y))) [ y ] x;
   [%expect {| false |}]
 
 (* ========================================================================== *)
@@ -171,7 +182,7 @@ let print_reuse (cached : Z3.Solver.status * int) (timeout : int) : unit =
     | Some Z3.Solver.SATISFIABLE -> "reuse SATISFIABLE"
     | Some Z3.Solver.UNSATISFIABLE -> "reuse UNSATISFIABLE"
     | Some Z3.Solver.UNKNOWN -> "reuse UNKNOWN")
-  |> Stdlib.print_endline
+  |> Show.line
 
 let%expect_test "a verdict is reused at any budget, even a smaller one" =
   print_reuse (Z3.Solver.SATISFIABLE, 30000) 1;

@@ -1,10 +1,11 @@
-(** Tests for computation of probability spaces of precise assertions *)
+(** Reading an inclusion map between two probability spaces back out of a Z3
+    model, for [test_inclusion_map.ml] to check. *)
 
 open Smtencoding.Encode_program_states
 open Precise_assertions.Atoms
 open Precise_assertions.Prob_space_t
 open Precise_assertions.Pspace_ordering
-open Test_utils
+open Assertion_fixtures
 open Base
 
 (** Returns a map from atoms of P2 to atoms of P1 corresponding to inclusion,
@@ -54,7 +55,6 @@ let get_inclusion_map (ctx : Z3.context) (vars : Ir.Types.variables_environment)
       inclusion_map.indicators |> List.map ~f:get_containing_atom |> fun at ->
       Some at
 
-let get_inclusion_map_wrapped p q =
-  let p_pspace = make_pspace p in
-  let q_pspace = make_pspace q in
-  get_inclusion_map ctx vars p_pspace q_pspace
+(** The inclusion map from the atoms of [q]'s probability space to [p]'s. *)
+let inclusion_map_of p q =
+  get_inclusion_map ctx vars (make_pspace p) (make_pspace q)

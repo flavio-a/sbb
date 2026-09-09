@@ -3,61 +3,28 @@ open Ir.Expr_gen
 open Ir.Distribution
 open Solver.Unifiers
 open Base
-
-(* Builders for Bind bodies. *)
+open Test_common.Build
+open Solver_fixtures
+module Show = Test_common.Show
 
 let tau10 = TIntegerBounded 10
-
-let bvar (x : string) : pure_expr =
-  {
-    expr =
-      Id
-        {
-          id = x;
-          idx = None;
-          tau = { var_type = TBasic tau10; qualifier = VarBind };
-        };
-    tau = tau10;
-  }
-
-let int_lit (n : int) : pure_expr = { expr = ValI n; tau = TIntegerBounded n }
+let bvar (x : string) : pure_expr = bind_var x tau10
 
 (* x % n *)
 let modn (n : int) (x : string) : pure_expr =
-  { expr = Binop (Mod, bvar x, int_lit n); tau = TIntegerBounded n }
-
-let bind_exn (x : string) (mu : distribution) (e : pure_expr) : distribution =
-  mk_bind x mu e |> Or_error.ok_exn
+  binop_at Mod (TIntegerBounded n) (bvar x) (int_lit n)
 
 let mu_evar (id : string) : distribution =
-  Id
-    {
-      id;
-      idx = None;
-      tau = { var_type = TDistribution tau10; qualifier = VarExistential };
-    }
+  dist_var ~qualifier:VarExistential id tau10
 
-let mu_uvar (id : string) : distribution =
-  Id
-    {
-      id;
-      idx = None;
-      tau = { var_type = TDistribution tau10; qualifier = VarUniversal };
-    }
+let mu_uvar (id : string) : distribution = dist_var id tau10
 
 let print_result (r : unifier list option) : unit =
-  (match r with
-    | None -> "None"
-    | Some us ->
-        List.map us ~f:(fun u ->
-            match u with
-            | UEDistr (x, mu) ->
-                Printf.sprintf "%s := %s" x.id (show_distribution mu)
-            | UEBasicV (x, v) ->
-                Printf.sprintf "%s := %s" x.id (Ir.Program_states.show_value v)
-            | UEBasicI (x, y) -> Printf.sprintf "%s := %s" x.id y.id)
-        |> String.concat ~sep:", " |> Printf.sprintf "Some [%s]")
-  |> Stdlib.print_endline
+  Show.option
+    (fun us ->
+      List.map us ~f:string_of_unifier
+      |> String.concat ~sep:", " |> Printf.sprintf "Some [%s]")
+    r
 
 (* ========================================================================== *)
 (* unify_distrs on Bind.

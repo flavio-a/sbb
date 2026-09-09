@@ -2,60 +2,32 @@
 
 open Ir.Types
 open Ir.Distribution
-open Ir.Expr
 open Ir.Assertions
 open Precise_assertions.Precise_assertion
 open Precise_assertions.Make_precise_assertion
-open Test_utils
-open Base
+open Test_common.Build
+open Assertion_fixtures
+module Show = Test_common.Show
 
-let p_var : annotated_identifier =
-  {
-    id = "p";
-    idx = None;
-    tau = { var_type = TBasic TReal; qualifier = VarUniversal };
-  }
-
-let v_var : annotated_identifier =
-  {
-    id = "v";
-    idx = None;
-    tau = { var_type = TBasic TBoolean; qualifier = VarConditioning };
-  }
+let p_var = ident ~qualifier:VarUniversal "p" TReal
+let v_var = ident ~qualifier:VarConditioning "v" TBoolean
 
 let p_eq : assertion =
-  Pure
-    {
-      expr =
-        Binop
-          ( Equal,
-            { expr = Id p_var; tau = TReal },
-            { expr = ValR 1.0; tau = TReal } );
-      tau = TBoolean;
-    }
-  |> aoat
+  Pure (binop_at Equal TBoolean (id_e p_var) (real_e 1.0)) |> aoat
 
 let v_eq : assertion =
-  Pure
-    {
-      expr =
-        Binop
-          ( Equal,
-            { expr = Id v_var; tau = TBoolean },
-            { expr = ValB false; tau = TBoolean } );
-      tau = TBoolean;
-    }
-  |> aoat
+  Pure (binop_at Equal TBoolean (id_e v_var) (bool_e false)) |> aoat
 
-let true_e : typed_expr = { expr = ValB true; tau = TBoolean }
+let true_e = bool_e true
+
+let print_precise (p : assertion_tree) : unit =
+  p |> aoat |> precise_assertion_of_assertion |> ok_exn_precise
+  |> show_precise_assertion |> Show.line
 
 let%expect_test _ =
-  let p : assertion_tree =
-    Conditioning
-      { eta = BernoulliI p_var; v = "v"; exprs = [ true_e ]; p = p_eq }
-  in
-  p |> aoat |> precise_assertion_of_assertion |> ok_exn_precise
-  |> show_precise_assertion |> Stdlib.print_endline;
+  print_precise
+    (Conditioning
+       { eta = BernoulliI p_var; v = "v"; exprs = [ true_e ]; p = p_eq });
   [%expect
     {|
     { conds = [(Ber(p), "v")];
@@ -63,19 +35,16 @@ let%expect_test _ =
     |}]
 
 let%expect_test _ =
-  let p : assertion_tree =
-    Star
-      [
-        Conditioning
-          { eta = BernoulliI p_var; v = "v"; exprs = [ true_e ]; p = p_eq }
-        |> aoat;
-        Conditioning
-          { eta = BernoulliI p_var; v = "p"; exprs = [ true_e ]; p = p_eq }
-        |> aoat;
-      ]
-  in
-  p |> aoat |> precise_assertion_of_assertion |> ok_exn_precise
-  |> show_precise_assertion |> Stdlib.print_endline;
+  print_precise
+    (Star
+       [
+         Conditioning
+           { eta = BernoulliI p_var; v = "v"; exprs = [ true_e ]; p = p_eq }
+         |> aoat;
+         Conditioning
+           { eta = BernoulliI p_var; v = "p"; exprs = [ true_e ]; p = p_eq }
+         |> aoat;
+       ]);
   [%expect
     {|
     { conds = [(Ber(p), "v@0"); (Ber(p), "p@1")];
@@ -86,19 +55,16 @@ let%expect_test _ =
     |}]
 
 let%expect_test _ =
-  let p : assertion_tree =
-    Star
-      [
-        Conditioning
-          { eta = BernoulliI p_var; v = "v"; exprs = [ true_e ]; p = v_eq }
-        |> aoat;
-        Conditioning
-          { eta = BernoulliI p_var; v = "v"; exprs = [ true_e ]; p = v_eq }
-        |> aoat;
-      ]
-  in
-  p |> aoat |> precise_assertion_of_assertion |> ok_exn_precise
-  |> show_precise_assertion |> Stdlib.print_endline;
+  print_precise
+    (Star
+       [
+         Conditioning
+           { eta = BernoulliI p_var; v = "v"; exprs = [ true_e ]; p = v_eq }
+         |> aoat;
+         Conditioning
+           { eta = BernoulliI p_var; v = "v"; exprs = [ true_e ]; p = v_eq }
+         |> aoat;
+       ]);
   [%expect
     {|
     { conds = [(Ber(p), "v@2"); (Ber(p), "v@3")];

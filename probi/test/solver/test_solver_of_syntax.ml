@@ -5,9 +5,11 @@
 open Base
 open Ast.Syntax
 open Ir.Printer
+open Solver_fixtures
+module Show = Test_common.Show
 
 let print_assertion (p : Ir.Assertions.assertion) : unit =
-  string_of_assertion p |> Stdio.print_endline
+  string_of_assertion p |> Show.line
 
 (* Basic things *)
 let%expect_test _ =
@@ -22,7 +24,7 @@ let%expect_test _ =
         ];
       Dist ((Id "m", 1), BernoulliI "p");
     ]
-  |> Test_utils.solver_of_syntax |> print_assertion;
+  |> solver_of_syntax |> print_assertion;
   [%expect
     {| [(0.00 ≠ p)] * (k{1} ~ Ber(0.50) ∧ |(c{1} = (k{1} ⊕ m{1}))|) * m{1} ~ Ber(p) |}]
 
@@ -44,13 +46,11 @@ let%expect_test _ =
             Dist ((Id "m", 1), BernoulliI "p");
             Sure (Binop (Equal, Id "v", Id "c"), 2);
           ] )
-    |> Test_utils.solver_of_syntax
+    |> solver_of_syntax
   in
   cond |> print_assertion;
   let exprs = (Ir.Assertions.is_conditioning cond |> Option.value_exn).exprs in
-  List.iter
-    ~f:(fun a -> Ir.Printer.string_of_expr a |> Stdio.print_endline)
-    exprs;
+  List.iter ~f:(fun a -> Ir.Printer.string_of_expr a |> Show.line) exprs;
   [%expect
     {|
     C Ber(0.50) -> v . ([(true ≠ v)] * |(c{1} = (k{1} ⊕ v))| * (k{1} ~ Ber(0.50) ∧ |(v = (k{1} ∨ m{1}))|) * m{1} ~ Ber(p) * |(v = c{2})|)

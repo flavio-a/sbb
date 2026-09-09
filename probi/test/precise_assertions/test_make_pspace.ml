@@ -3,22 +3,23 @@
 open Smtencoding.Encode_program_states
 open Precise_assertions.Atoms
 open Precise_assertions.Prob_space_t
-open Test_utils
+open Assertion_fixtures
 open Z3.Solver
 open Base
+module Show = Test_common.Show
 
 let print_pspace (pspace : prob_space) : unit =
   let solver = Z3.Solver.mk_solver ctx None in
   let accessors, _ = make_vars_accessors ~prefix:"_u_st_" ctx vars in
   match Z3.Solver.check solver [ pspace.has_model_constraint accessors ] with
-  | UNKNOWN -> Stdio.print_endline "SMT solver failure"
-  | UNSATISFIABLE -> Stdio.print_endline "invalid resource"
+  | UNKNOWN -> Show.line "SMT solver failure"
+  | UNSATISFIABLE -> Show.line "invalid resource"
   | SATISFIABLE ->
       all_atoms_of pspace.atoms
       |> List.iter ~f:(fun at ->
           Printf.sprintf "mu%s = %s" (show_atom at)
             (Z3.Expr.to_string (pspace.mu at))
-          |> Stdio.print_endline)
+          |> Show.line)
 
 (* Probability space for a simple Dist assertion: k<1> ~ flip *)
 let%expect_test _ =
