@@ -7,6 +7,7 @@ open Ir.Transformations
 open State_t
 open Unifiers
 open Match_uniform_transfer
+open Option_utils
 open Base
 open Base.Option.Let_syntax
 
@@ -308,9 +309,9 @@ let rec find_matching_distr_equality ~(make_matches : matcher_builder)
         let%bind p', ps'', unifiers = res in
         return (p', ps'' @ ps', unifiers)
   in
-  Option.first_some (go p0)
-    (find_matching_distr_pair_split ~find_matching_distr_equality ~make_matches
-       p0 e mu)
+  first_some_thunk (go p0) (fun () ->
+      find_matching_distr_pair_split ~find_matching_distr_equality ~make_matches
+        p0 e mu)
 
 (** See the [.mli] for documentation. *)
 let find_matching_distr ?(restrict_to : assertion option) ~(push_forward : bool)
@@ -333,11 +334,9 @@ let find_matching_distr ?(restrict_to : assertion option) ~(push_forward : bool)
   let constant_match =
     let%bind mu_e = constant_expr_distribution lambda e in
     let%bind unifiers = unify_distrs mu_e mu in
-    checks_all_unifiers_deps lambda (DMDist (e, mu_e), [ p ], unifiers)
+    return (DMDist (e, mu_e), [ p ], unifiers)
   in
-  match constant_match with
-  | Some _ -> constant_match
-  | None ->
+  first_some_thunk constant_match (fun () ->
       (* Only the *search* is narrowed by [restrict_to]. The matchers keep
          closing over the whole premise, because what they use it for is
          UNIF-TRANS's determinism check, and a change of variable rewrites P
@@ -368,8 +367,9 @@ let find_matching_distr ?(restrict_to : assertion option) ~(push_forward : bool)
          The second pass re-runs the cheaper rules rather than only the
          push-forward, so that a pair-split whose halves need different rules
          still resolves. It therefore repeats UNIF-TRANS's invertibility
-         queries, which are the expensive part of this search. *)
-      Option.first_some
-        (search ~with_push_forward:false)
-        (if push_forward then search ~with_push_forward:true else None)
-      >>= checks_all_unifiers_deps lambda
+         queries, which are the expensive part of this search -- hence
+         [first_some_thunk], which doesn't run it once the first pass has
+         answered. *)
+      first_some_thunk (search ~with_push_forward:false) (fun () ->
+          if push_forward then search ~with_push_forward:true else None))
+  >>= checks_all_unifiers_deps lambda

@@ -11,6 +11,7 @@ open Ir.Assertions
 open Ir.Transformations
 open Smtencoding.Invert_functions
 open State_t
+open Option_utils
 open Base
 open Base.Option.Let_syntax
 
@@ -96,7 +97,9 @@ let check_determinism ~(match_precise : bool)
   in
   (* Helper that only triggers if the thing to match is precise *)
   let is_owned = if match_precise then is_owned_in_p else Fn.const None in
-  let is_deterministic y = Option.first_some (is_quantified y) (is_owned y) in
+  let is_deterministic y =
+    first_some_thunk (is_quantified y) (fun () -> is_owned y)
+  in
   List.map y_vex ~f:is_deterministic |> Option.all_unit
 
 (** Uses SMT solver to check if [e1], as a function of [x], is invertible.
@@ -126,11 +129,7 @@ let match_uniform_transform_option ~(ctx : Z3.context) ~(match_precise : bool)
   (* e1 must appear as a subexpression of e2 *)
   let fv_e2 = fv_expr e2 in
   let e1_prefix = "#x_inv" in
-  (* Deterministic when it can be: the name only has to avoid capturing
-     something already free in e2, so draw from the global counter only in the
-     case where the plain prefix would capture. Keeping it stable is what lets
-     [Invert_functions.is_invertible] recognize a question it has already
-     answered -- the search asks the same one repeatedly. *)
+  (* The name only has to avoid capturing something already free in e2. *)
   let e1_name =
     if mem fv_e2 e1_prefix then fresh_name ~prefix:e1_prefix fv_e2
     else e1_prefix

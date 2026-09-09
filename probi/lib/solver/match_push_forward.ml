@@ -50,7 +50,12 @@ let push_forward ~(require_injective : bool) (ctx : Z3.context)
   (* The binder ranges over mu1's output. mk_bind wants it qualified VarBind
      and typed accordingly. *)
   let tau_x = output_type_of_distribution mu1 in
-  let x = fresh_name ~prefix:"#x_pf" (union (fv_expr e1) (fv_expr target)) in
+  (* A constant name rather than a counter draw, to improve caching. *)
+  let x_prefix = "#x_pf" in
+  let taken = union (fv_expr e1) (fv_expr target) in
+  let x =
+    if mem taken x_prefix then fresh_name ~prefix:x_prefix taken else x_prefix
+  in
   let x_annotated =
     {
       id = x;

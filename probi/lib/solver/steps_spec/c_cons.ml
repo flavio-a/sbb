@@ -28,12 +28,10 @@ type binder_relation =
     Beyond the identical case, accepts a Q that conditions on [Bind (x, eta, f)]
     -- the push-forward of P's own [eta] along [f], which is what
     {!Solver.Match_push_forward} produces when it matches a goal's conditioning
-    against P's. Sound only when [f] is injective: the fibre of the pushed
-    distribution over an outcome is a *mixture* of the states P's conditioning
-    decomposes into, and [*] is not closed under mixtures, so a fibre has to be
-    a singleton. [ctx] is the permission to check that, and its absence is the
-    permission to skip the whole case -- which is how the normalizing use of
-    this rule stays a pure syntactic step. *)
+    against P's. Sound only when [f] is injective. [ctx] is the permission to
+    check that, and its absence is the permission to skip the whole case --
+    which is how the normalizing use of this rule stays a pure syntactic step.
+*)
 let relate_binders ?(pushforward_ctx : Z3.context option) (eta : distribution)
     (etaq : distribution) : binder_relation option =
   if equal_distribution eta etaq then return Same
@@ -71,12 +69,12 @@ let c_cons_inner ?(pushforward_ctx : Z3.context option)
   (* Check that both p and q are conditioning with the same eta at top level *)
   let%bind { eta; v; p = p'; exprs = exprsp } = is_conditioning p in
   let%bind { eta = etaq; v = vq; p = q'; exprs = exprsq } = is_conditioning q in
-  (* Check the two distributions line up *)
-  let%bind relation = relate_binders ?pushforward_ctx eta etaq in
   (* If "only_invertible" looks for an expression in the intersection *)
-  let%bind _ =
+  let%bind () =
     Option.some_if ((not only_invertible) || expr_common exprsp exprsq) ()
   in
+  (* Check the two distributions line up *)
+  let%bind relation = relate_binders ?pushforward_ctx eta etaq in
   (* Apply the rule *)
   let tau_v : annotated_var_type =
     {

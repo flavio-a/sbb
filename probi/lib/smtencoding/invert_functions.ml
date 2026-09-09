@@ -159,25 +159,14 @@ let ask_invertible (ctx : Z3.context) (e : typed_expr)
 (** What {!ask_invertible} has already answered, and at which timeout.
 
     Worth remembering because the same question is asked over and over and each
-    one is expensive: [Solver.Match_distributions] walks the premise more than
-    once per goal -- the pair-split fallback retries a half against conjuncts
-    the outer search already visited, and the push-forward pass revisits all of
-    them -- and a query the solver cannot settle costs a full
-    [invert_functions_timeout] every single time.
+    one is expensive.
 
     The timeout is stored as part of the *answer* rather than as part of the
     key, because of how it can matter: it never changes a [SATISFIABLE] or an
     [UNSATISFIABLE], which are facts about the function, and can only turn what
     would have been one of those into [UNKNOWN]. So a decided answer is reusable
     at any timeout, and an [UNKNOWN] is only worth re-asking at a *larger* one.
-
-    Getting this wrong is not academic. [test-inputs/ot-unif] hinges on a query
-    that is [UNKNOWN] at the default 1s and [SATISFIABLE] at 30s (see
-    [test_invert_functions.ml]); caching that [UNKNOWN] as a plain "not
-    invertible" loses the proof.
-
-    The [Z3.context] is not part of the key -- whether a function is invertible
-    is a property of the function. *)
+*)
 let invertible_cache :
     ( typed_expr * annotated_identifier list * annotated_identifier,
       Z3.Solver.status * int )
@@ -204,15 +193,19 @@ let status_of_invertible (ctx : Z3.context) (e : typed_expr)
     Z3.Solver.status =
   let timeout = (Local_config.get ()).invert_functions_timeout in
   let key = (e, y_vec, x) in
-  match
-    ignore key;
-    None
-  with
+  let answer = Hashtbl.find invertible_cache key in
+  match Option.( >>= ) answer (reusable_answer timeout) with
   | Some status -> status
   | None ->
       let status = ask_invertible ctx e y_vec x in
       Hashtbl.set invertible_cache ~key ~data:(status, timeout);
       status
+
+let is_pair_typed (y : annotated_identifier) : bool =
+  (* y.tau.var_type |> get_basic_type |> Option.map ~f:is_pair_type |> Option.is_some *)
+  match get_basic_type y.tau.var_type with
+  | Some (TPair _) -> true
+  | Some (TBoolean | TInteger | TIntegerBounded _ | TReal) | None -> false
 
 (** Performs the invertibility check. y_vec are the free variables of e.
 
@@ -220,9 +213,11 @@ let status_of_invertible (ctx : Z3.context) (e : typed_expr)
     it's not. *)
 let is_invertible (ctx : Z3.context) (e : typed_expr)
     (y_vec : annotated_identifier list) (x : annotated_identifier) : bool =
-  match status_of_invertible ctx e y_vec x with
-  | Z3.Solver.UNSATISFIABLE | Z3.Solver.UNKNOWN -> false
-  | Z3.Solver.SATISFIABLE -> true
+  if List.exists (x :: y_vec) ~f:is_pair_typed then false
+  else
+    match status_of_invertible ctx e y_vec x with
+    | Z3.Solver.UNSATISFIABLE | Z3.Solver.UNKNOWN -> false
+    | Z3.Solver.SATISFIABLE -> true
 
 (** Checks if [e], as a function of [x], is injective for every value of
     [y_vec].
@@ -242,18 +237,5 @@ let is_invertible (ctx : Z3.context) (e : typed_expr)
       pushed-forward distribution is not a mixture.
 
     The natural refinement is the direct query [e[x1] = e[x2] ==> x1 = x2],
-    restricted to the support of the distribution rather than to [x]'s type.
-
-    Pair types are rejected outright rather than asked about: the encoding below
-    raises on them (see [mk_constraint_of_type] and [declare_f_inv]), and a
-    push-forward binder is pair-typed whenever the distribution it ranges over
-    is. *)
-let is_injective (ctx : Z3.context) (e : typed_expr)
-    (y_vec : annotated_identifier list) (x : annotated_identifier) : bool =
-  let is_pair_typed (y : annotated_identifier) =
-    match get_basic_type y.tau.var_type with
-    | Some (TPair _) -> true
-    | Some (TBoolean | TInteger | TIntegerBounded _ | TReal) | None -> false
-  in
-  if List.exists (x :: y_vec) ~f:is_pair_typed then false
-  else is_invertible ctx e y_vec x
+    restricted to the support of the distribution rather than to [x]'s type. *)
+let is_injective = is_invertible

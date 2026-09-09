@@ -32,18 +32,12 @@ let mu_uvar (id : string) (tau : basic_var_type) : distribution =
       tau = { var_type = TDistribution tau; qualifier = VarUniversal };
     }
 
-(* The binder gets its name from the global fresh-name counter, so printing it
-   verbatim would pin these expectations to how many names the rest of the test
-   library happened to draw first. Erase the "@n" suffix. *)
-let erase_counter (s : string) : string =
-  String.split_on_chars s ~on:[ '@' ]
-  |> List.mapi ~f:(fun i chunk ->
-      if i = 0 then chunk else String.lstrip ~drop:Char.is_digit chunk)
-  |> String.concat
-
+(* The binder is the constant "#x_pf" (renamed only to avoid capture), so these
+   expectations can print it verbatim -- and they are what would catch it going
+   back to a counter draw, which would cost Invert_functions' cache every hit. *)
 let print_result (mu : distribution option) : unit =
   Option.value_map mu ~default:"None" ~f:show_distribution
-  |> erase_counter |> Stdlib.print_endline
+  |> Stdlib.print_endline
 
 (* ========================================================================== *)
 (* push_forward *)

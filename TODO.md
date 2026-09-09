@@ -40,10 +40,13 @@
     - how does this interact with existentials? I have to force a unique resolution (which is bad because one side may not have enough information to resolve the existential)
   - [x] match `e ~ µ` with `e' ~ µ'` when there exists a function `f` not necessarily invertible such that `e = f(e')`
     - `Solver.Match_push_forward`, answering `µ = Bind(x, µ', f(x))`
-    - through a conditioning it additionally needs `f` injective, or the fibre is a mixture and `*` is not closed under those (for Flavio: ??? think about this)
+    - when `e' ~ µ'` appears directly in P, applies `e' ~ µ' |- e ~ Bind(x, µ', f(x))` (sound but loses information), then usual matching facility
+    - when `e' ~ µ'` appears as a conditioning, requires `f` to be injective (invertible on the image)
+      - [ ] improve this to use C-FUSE and "marginals", see handwritten notes
     - [x] wired two ways, chosen by `--push-forward`. `inline`: one more rule in `find_matching_distr`, last, and as a second pass so it stays last across the whole premise. `backtracking`: `Solver.Push_forward_step` enumerates one candidate per (Q-conjunct, premise conjunct) pair and `Solver_search` takes the first whose subtree closes
       - `backtracking` only offers matches the ordinary rules cannot make. Offering the others repeats a step the search already took, and does not terminate when that step makes no progress on its own
       - on the corpus it solves everything `inline` does, and leaves `multiparty-sum-bluebell` and `otp-binary-simpl` on the path they took before the rule existed -- it only fires where the ordinary rules are stuck. Slower on the goals where it does fire (`ot-indep-inspired` 0.6s -> 2.7s), since a dead end is explored before being abandoned. It is the default
+      - [ ] think is backtracking is actually useful (if `e = f'(e')` and `e' ~ µ`, is it possible that `e'' ~ µ''` separately in `P` with `e = f''(e'')`? Maybe it's unsat)
 - [ ] `ot-unif` intermittently answers `SMTFailure` after ~32s instead of solving in ~6s
   - roughly 1 run in 10, in every `--push-forward` mode (1/15 with `off`, 2/15 with `backtracking`), so it is not the push-forward step
   - a Z3 coin flip on a query that runs out the whole `--invert-functions-timeout`: raising the budget to 8s does not help, it only makes every run proportionally slower. The 3s of `invert_functions_timeout` reduces the rate rather than removing it
@@ -175,7 +178,7 @@ dropped from `Λ` by `remove_variables`.
 - [x] [ot-indep](test-inputs/ot-indep): invalid
 - [x] [ot-indep-inspired](test-inputs/ot-indep-inspired): match otp + instantiation through existentials
 - [ ] [ot-indep-inspired2](test-inputs/ot-indep-inspired2): delayed change of variable
-- [ ] [ot-indep-fixed](test-inputs/ot-indep-fixed): this is actually the hardest input by far (I'm not even sure how to solve it on paper without going down to the model)
+- [ ] [ot-indep-fixed](test-inputs/ot-indep-fixed): this is actually the hardest input by far (I'm not even sure how to solve it on paper without full conditioning)
 - [ ] [otp-binary](test-inputs/otp-binary): invalid and idk if it can be fixed
 - [x] [otp-unary](test-inputs/otp-unary): basic
 - [x] [otp-unary-scale-out](test-inputs/otp-unary-scale-out): basic (performance: conditionals instantiation)

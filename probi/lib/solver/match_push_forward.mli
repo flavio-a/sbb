@@ -25,11 +25,10 @@ val push_forward :
 
     [f] is found by rewriting rather than by search: [e1] and, when it is a
     literal pair, each of its structural halves, are replaced in [target] by the
-    matching projection of a fresh binder (see
-    {!Ir.Expr.replace_subexpressions}). So a [target] mentioning [x2] where P
-    owns [((x1, x2), x3)] is expressed via [snd (fst _)], which is what a plain
-    subexpression replacement could not do. [None] when nothing was replaced,
-    ie. [target] does not mention [e1] at all.
+    matching projection of the binder (see {!Ir.Expr.replace_subexpressions}).
+    So a [target] mentioning [x2] where P owns [((x1, x2), x3)] is expressed via
+    [snd (fst _)], which is what a plain subexpression replacement could not do.
+    [None] when nothing was replaced, ie. [target] does not mention [e1] at all.
 
     The rule's real side condition -- that [f] be a *deterministic* function,
     depending on no randomness besides [e1] -- is enforced by

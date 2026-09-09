@@ -51,19 +51,8 @@ let string_of_unifier (u : unifier) : string =
   | UEBasicV (x, v) -> Printf.sprintf "%s := %s" x.id (show_value v)
   | UEBasicI (x, y) -> Printf.sprintf "%s := %s" x.id y.id
 
-(* A push-forward's binder is drawn from the global fresh-name counter, so
-   printing it verbatim would pin these expectations to how many names the rest
-   of the test library happened to draw first. "#x_pf@7" prints as "#x_pf". *)
-let erase_pf_counter (s : string) : string =
-  match String.split_on_chars s ~on:[ '@' ] with
-  | [] -> s
-  | first :: rest ->
-      List.fold rest ~init:(first, first) ~f:(fun (acc, prev) chunk ->
-          if String.is_suffix prev ~suffix:"#x_pf" then
-            (acc ^ String.lstrip chunk ~drop:Char.is_digit, chunk)
-          else (acc ^ "@" ^ chunk, chunk))
-      |> fst
-
+(* A push-forward's binder is the constant "#x_pf" (renamed only to avoid
+   capture), so these expectations can print it verbatim. *)
 let print_result (result : (distr_match * assertion list * unifier list) option)
     : unit =
   (match result with
@@ -73,7 +62,7 @@ let print_result (result : (distr_match * assertion list * unifier list) option)
           (string_of_distr_match dm)
           (Ir.Printer.string_of_assertion (Star rest |> aoat))
           (List.map unifiers ~f:string_of_unifier |> String.concat ~sep:"; "))
-  |> erase_pf_counter |> Stdlib.print_endline
+  |> Stdlib.print_endline
 
 (* ========================================================================== *)
 (* find_matching_distr: pair-split fallback *)

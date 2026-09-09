@@ -33,18 +33,15 @@ let c_unit_r (e : typed_expr) (mu : distribution) (v : identifier) :
     v;
     exprs = [ e ];
     p =
-      (* simplify_expr rather than just normalize_equalities (which it ends
-         with anyway): a pair-typed [v = e] splits into an equality per
-         component, so what reaches Gamma is [fst v = e1] and [snd v = e2]
-         rather than one opaque pair equality that nothing downstream can use
-         unless the conditioning gets instantiated. *)
       Sure ({ expr = Binop (Equal, v_expr, e); tau = TBoolean } |> simplify_expr)
       |> aoat;
   }
 
 let c_frame ({ eta; v; exprs; p } : decorated_conditioning)
     (ps : assertion list) : assertion =
-  Conditioning { eta; v; exprs; p = Star (p :: ps) |> aoat } |> aoat
+  Conditioning
+    { eta; v; exprs; p = Star (p :: ps) |> aoat |> simplify_and_star }
+  |> aoat
 
 type step_inner_param = {
   prog_vars : var_type definitions;
@@ -60,7 +57,7 @@ type step_inner_output =
   | SIContinue of bool * step_inner_param  (** bool = made progress *)
   | SIStop of goal
 
-(* C-UNIT-R and C-FRAME-L in P, then C-CONS *)
+(* C-UNIT-R and C-FRAME in P, then C-CONS *)
 let conditioning_helper_p (ctx : Z3.context) prog_vars lambda gamma' q'
     (v : string) p_match ps' : goal step_stmonad =
   (* mu in P and eta in Q should be equal after unifiers *)
