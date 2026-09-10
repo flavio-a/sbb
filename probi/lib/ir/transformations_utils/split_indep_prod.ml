@@ -26,24 +26,41 @@ open Base
     when [q] isn't already a literal pair. *)
 let split_indep_prod (p : assertion) : assertion * bool =
   let fired = ref false in
+  (* A subtree in which nothing split is returned as it is, rather than rebuilt
+     from equal parts. Not just tidiness: [aoat] recomputes the [precise] memo
+     field, and the normalizing loop calls this on the whole of Q after every
+     step, so rebuilding unconditionally makes every goal pay for a rule that
+     fires on almost none of them. [phys_equal] is exactly the right test --
+     [go] returns its own argument when it changes nothing. *)
   let rec go (p : assertion) : assertion =
     match p.p with
     | Pure _ | Sure _ | Relational _ -> p
-    | Dist (e, mu) -> go_dist e mu
-    | And ps -> And (List.map ps ~f:go) |> aoat
-    | Star ps -> Star (List.map ps ~f:go) |> aoat
-    | Exist (x, tau, p') -> Exist (x, tau, go p') |> aoat
-    | Conditioning { eta; v; exprs; p = p' } ->
-        Conditioning { eta; v; exprs; p = go p' } |> aoat
-  and go_dist (e : typed_expr) (mu : distribution) : assertion =
+    | Dist (e, mu) -> go_dist p e mu
+    | And ps -> go_list p (fun ps -> And ps) ps
+    | Star ps -> go_list p (fun ps -> Star ps) ps
+    | Exist (x, tau, p') ->
+        let p'' = go p' in
+        if phys_equal p'' p' then p else Exist (x, tau, p'') |> aoat
+    | Conditioning ({ p = p'; _ } as cond) ->
+        let p'' = go p' in
+        if phys_equal p'' p' then p
+        else Conditioning { cond with p = p'' } |> aoat
+  and go_list (p : assertion) (mk : assertion list -> assertion_tree)
+      (ps : assertion list) : assertion =
+    let ps' = List.map ps ~f:go in
+    if List.for_all2_exn ps ps' ~f:phys_equal then p else mk ps' |> aoat
+  and go_dist (p : assertion) (e : typed_expr) (mu : distribution) : assertion =
     match (mu, is_pair_type e.tau) with
     | IndepProd (mu1, mu2), Some (tau1, tau2) ->
         fired := true;
         let proj (op : expr_un_op) (tau : basic_var_type) : typed_expr =
           { expr = Unop (op, e); tau } |> simplify_expr
         in
-        Star [ go_dist (proj First tau1) mu1; go_dist (proj Second tau2) mu2 ]
-        |> aoat
+        let half op tau mu =
+          let e' = proj op tau in
+          go_dist (Dist (e', mu) |> aoat) e' mu
+        in
+        Star [ half First tau1 mu1; half Second tau2 mu2 ] |> aoat
     (* A well-typed [IndepProd] always has a pair output type, so the second
        case is unreachable rather than a silent decline -- but this is a
        rewrite, not a typechecker, so it leaves the leaf alone either way. *)
@@ -51,7 +68,7 @@ let split_indep_prod (p : assertion) : assertion * bool =
     | ( ( BernoulliF _ | BernoulliI _ | Uniform _ | DeltaV _ | DeltaI _
         | Marginal _ | Bind _ | Id _ ),
         _ ) ->
-        Dist (e, mu) |> aoat
+        p
   in
   let p' = go p in
   (p', !fired)
