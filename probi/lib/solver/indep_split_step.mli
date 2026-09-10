@@ -21,6 +21,10 @@ val guard_both : guard
     precondition the match-level pair split used to enforce, so it is the
     closest analogue of the behaviour this step replaces.
 
+    A half that is itself pair-typed is recursed into rather than asked about
+    whole -- it will be split in its turn, and the distribution search has no
+    rule for a pair target at all, so asking would refuse every nested pair.
+
     Two deliberate approximations, both acceptable in something that is a filter
     rather than a decision procedure:
     - the two probes each see the whole premise and are not threaded, so a

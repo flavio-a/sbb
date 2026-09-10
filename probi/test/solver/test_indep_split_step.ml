@@ -100,6 +100,34 @@ let%expect_test "a pair-typed evar splits, with the halves quantified before it"
     unifiers: [?mu := !mu_split@0 ⊗ !mu_split@1]
     |}]
 
+(* The capability the match-level pair split used to provide, now reached this
+   way: the guard probes each projection with the ordinary search, so a half
+   that only matches through UNIF-TRANS still lets the split fire. P owns d, and
+   the goal's [snd] is ¬d, an invertible function of it. This is the shape
+   test-inputs/temp/ot-indep-fixed-half-1-1 produces after a conditioning is
+   instantiated; without it the goal falls through to the SMT fallback, where a
+   precise goal at that scale does not terminate in reasonable time. *)
+let%expect_test "a half reachable only through UNIF-TRANS still splits" =
+  let d = var_e "d" TBoolean in
+  let mu, qi = evar "?mu" (TPair (TIntegerBounded 10, TBoolean)) in
+  goal ~lambda:[ qi ]
+    ~p:(Star [ dist x2 unif10; dist d flip ] |> aoat)
+    ~q:(dist (pair x2 (unop Not d)) mu)
+  |> print_alternatives;
+  [%expect
+    {|
+    --- alternative 0 ---
+    Lambda:
+      ∃ !mu_split@0 : Distr(Int[10])
+      ∃ !mu_split@1 : Distr(Bool)
+      ∃ ?mu : Distr((Int[10], Bool))
+    Gamma:
+
+    P: x2{1} ~ U(10) * d{1} ~ Ber(0.50)
+    Q: (x2{1} , ¬(d{1})) ~ !mu_split@0 ⊗ !mu_split@1
+    unifiers: [?mu := !mu_split@0 ⊗ !mu_split@1]
+    |}]
+
 let%expect_test "the guard refuses when P owns only one half" =
   let mu, qi = evar "?mu" (TPair (TBoolean, TIntegerBounded 10)) in
   goal ~lambda:[ qi ] ~p:(dist x1 flip) ~q:(dist (pair x1 x2) mu)

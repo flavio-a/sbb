@@ -1,5 +1,5 @@
 (** Matching a goal's [e ~ mu] against the premise, via syntactic equality,
-    constant expressions, UNIF-TRANS and pair-splitting. *)
+    constant expressions and UNIF-TRANS. *)
 
 open Ir.Distribution
 open Ir.Expr
@@ -13,8 +13,8 @@ type distr_match =
   | DMDist of typed_expr * distribution
       (** A plain [e1 ~ mu1] leaf of [P] justifying the goal: either a [Dist]
           leaf found directly in [P], or one implicitly derived (constant
-          expression, change of variable via UNIF-TRANS, or a pair-split
-          recombination) -- see {!find_matching_distr}. *)
+          expression, or a change of variable via UNIF-TRANS) -- see
+          {!find_matching_distr}. *)
   | DMConditioning of decorated_conditioning
       (** A [Conditioning] node of [P] whose list of expressions contains a
           match for the goal's expression. *)
@@ -42,8 +42,12 @@ val find_matching_distr :
       follows [Bind (x, µ1, f x)]. See {!Match_push_forward}. Last because it is
       the most permissive: it subsumes many premises that are not on the way to
       a proof, and it consumes the leaf it matches whole.
-    + failing all of the above on a pair-typed [e], the pair-split fallback,
-      which retries the two halves separately with these same rules.
+
+    A pair-typed [e] gets no special treatment here. Splitting it into
+    [fst e ~ µ1 * snd e ~ µ2] is done at the goal level instead, by
+    {!Ir.Transformations.split_indep_prod} and {!Indep_split_step}, so that each
+    half is a Q-conjunct the whole solver can work on rather than one this
+    search has to justify by itself.
 
     Arguments:
     - [ctx] is the Z3 context, needed by UNIF-TRANS to check invertibility.

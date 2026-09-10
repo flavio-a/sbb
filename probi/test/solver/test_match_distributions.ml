@@ -44,103 +44,41 @@ let find_matching ?(push_forward = true) ?(match_precise = true) ?(lambda = [])
   find_matching_distr ~push_forward ~match_precise ctx lambda [] p0 e mu
 
 (* ========================================================================== *)
-(* find_matching_distr: pair-split fallback *)
+(* find_matching_distr: a pair target is not this function's job *)
 
-let%expect_test "pair-split matches a ground IndepProd against separate P facts"
-    =
-  let p0 = Star [ aoat (Dist (x1, flip)); aoat (Dist (x2, unif10)) ] |> aoat in
-  find_matching p0 pair12 (IndepProd (flip, unif10)) |> print_result;
-  [%expect
-    {|
-    DMDist ((x1{1} , x2{1}), Ber(0.50) ⊗ U(10))
-    rest:
-    unifiers: []
-    |}]
+(* Splitting a pair-typed goal used to be a fallback in here. It is done at the
+   goal level now -- Ir.Transformations.split_indep_prod for a ground IndepProd
+   and Solver.Indep_split_step for an unresolved evar -- so that each half
+   becomes a Q-conjunct the whole solver can work on. These pin that the search
+   itself declines, which is what makes the guard in Indep_split_step recurse
+   into a pair-typed half rather than ask about it whole. *)
 
 let%expect_test
-    "pair-split instantiates an unresolved existential mu to the matched \
-     IndepProd" =
+    "a ground IndepProd against separate P facts is not matched here" =
+  let p0 = Star [ aoat (Dist (x1, flip)); aoat (Dist (x2, unif10)) ] |> aoat in
+  find_matching p0 pair12 (IndepProd (flip, unif10)) |> print_result;
+  [%expect {| None |}]
+
+let%expect_test "an unresolved evar at a pair type is not matched here" =
   let p0 = Star [ aoat (Dist (x1, flip)); aoat (Dist (x2, unif10)) ] |> aoat in
   find_matching p0 pair12
     (mk_dist_evar "?mu" (TPair (TBoolean, TIntegerBounded 10)))
   |> print_result;
-  [%expect
-    {|
-    DMDist ((x1{1} , x2{1}), Ber(0.50) ⊗ U(10))
-    rest:
-    unifiers: [?mu := Ber(0.50) ⊗ U(10)]
-    |}]
-
-(* P owns x1, x2 and x3 all separately, and the goal is a doubly-nested
-   existential pair (x1, (x2, x3)) ~ ?mu_outer. Resolving this needs TWO
-   levels of existential-driven splitting (one for the outer pair, one for
-   (x2, x3) once fst/snd projections reach it) -- and since the recursion is
-   structurally decreasing on the TYPE of the searched expression rather than
-   on the expression itself (see the comment on
-   find_matching_distr_pair_split), there is no budget capping how many
-   levels it can go, so both levels fire and the whole match succeeds:
-   ?mu_outer resolves to the IndepProd of all three, with nothing left over. *)
-let%expect_test "a doubly-nested existential pair is split all the way down" =
-  let x3 = var_e "x3" TBoolean in
-  let mu3 = BernoulliF 0.25 in
-  let p0 =
-    Star
-      [
-        aoat (Dist (x1, flip)); aoat (Dist (x2, unif10)); aoat (Dist (x3, mu3));
-      ]
-    |> aoat
-  in
-  let e_nested = pair x1 (pair x2 x3) in
-  find_matching p0 e_nested (mk_dist_evar "?mu_outer" e_nested.tau)
-  |> print_result;
-  [%expect
-    {|
-    DMDist ((x1{1} , (x2{1} , x3{1})), Ber(0.50) ⊗ U(10) ⊗ Ber(0.25))
-    rest:
-    unifiers: [?mu_outer := Ber(0.50) ⊗ U(10) ⊗ Ber(0.25)]
-    |}]
-
-let%expect_test "pair-split fails if only one component is owned by P" =
-  let p0 = aoat (Dist (x1, flip)) in
-  find_matching p0 pair12 (IndepProd (flip, unif10)) |> print_result;
   [%expect {| None |}]
 
-let%expect_test "pair-split leaves unrelated *-conjuncts in the leftover" =
-  let other = var_e "y" TBoolean in
-  let p0 =
-    Star
-      [
-        aoat (Dist (x1, flip));
-        aoat (Sure (id_e (Option.value_exn (is_id other))));
-        aoat (Dist (x2, unif10));
-      ]
-    |> aoat
-  in
-  find_matching p0 pair12 (IndepProd (flip, unif10)) |> print_result;
-  [%expect
-    {|
-    DMDist ((x1{1} , x2{1}), Ber(0.50) ⊗ U(10))
-    rest: |y{1}|
-    unifiers: []
-    |}]
-
-(* ========================================================================== *)
-(* find_matching_distr: UNIF-TRANS reaches inside a pair-split half *)
-
-(* The half of a pair-split is searched with the caller's matching policy, not
-   with bare syntactic equality, so UNIF-TRANS applies to it: P owns d, and the
-   goal's [snd] is ¬d, which is an invertible function of d. This is the shape
-   that shows up in test-inputs/temp/ot-indep-fixed-half-1-1 after a
-   conditioning is instantiated. *)
-let%expect_test "a pair-split half is matched through UNIF-TRANS" =
+(* The projections of such a goal, on the other hand, are matched here as
+   ordinary targets -- including through UNIF-TRANS, which is what makes the
+   split worth offering. P owns d, and the goal's [snd] is ¬d, an invertible
+   function of it. This is the shape test-inputs/temp/ot-indep-fixed-half-1-1
+   produces after a conditioning is instantiated. *)
+let%expect_test "a projection of a pair goal is matched through UNIF-TRANS" =
   let d = var_e "d" TBoolean in
   let p0 = Star [ aoat (Dist (x2, unif10)); aoat (Dist (d, flip)) ] |> aoat in
-  find_matching p0 (pair x2 (unop Not d)) (IndepProd (unif10, flip))
-  |> print_result;
+  find_matching p0 (unop Not d) flip |> print_result;
   [%expect
     {|
-    DMDist ((x2{1} , ¬(d{1})), U(10) ⊗ Ber(0.50))
-    rest:
+    DMDist (¬(d{1}), Ber(0.50))
+    rest: x2{1} ~ U(10)
     unifiers: []
     |}]
 

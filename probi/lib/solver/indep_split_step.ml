@@ -53,20 +53,37 @@ let guard_both (ctx : Z3.context) ({ lambda; gamma; p; _ } : goal)
         if mem taken name_prefix then fresh_name ~prefix:name_prefix taken
         else name_prefix
       in
-      let probe (op : expr_un_op) (tau : basic_var_type) : bool =
+      let matches (target : typed_expr) : bool =
         let probe_mu =
           Id
             {
               id = name;
               idx = None;
-              tau = { var_type = TDistribution tau; qualifier = VarExistential };
+              tau =
+                {
+                  var_type = TDistribution target.tau;
+                  qualifier = VarExistential;
+                };
             }
         in
         find_matching_distr ~push_forward:false ~match_precise:true ctx lambda
-          gamma p (proj e op tau) probe_mu
+          gamma p target probe_mu
         |> Option.is_some
       in
-      probe First tau1 && probe Second tau2
+      (* A half that is itself pair-typed will be split in its turn, so asking
+         only whether the search matches it whole would refuse every nested
+         pair: the search has no rule for a pair target at all. Recurse instead,
+         which terminates on the pair-nesting depth of the type. *)
+      let rec will_match (target : typed_expr) : bool =
+        matches target
+        ||
+        match is_pair_type target.tau with
+        | None -> false
+        | Some (t1, t2) ->
+            will_match (proj target First t1)
+            && will_match (proj target Second t2)
+      in
+      will_match (proj e First tau1) && will_match (proj e Second tau2)
 
 (** Whether [x] is quantified as an existential in [lambda] -- the precondition
     of {!insert_evars_before}, checked separately so a candidate can be declined
