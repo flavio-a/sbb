@@ -6,6 +6,23 @@ open Expr
 open Assertions
 open Base
 
+(** Whether any [Dist] leaf reachable by {!split_indep_prod} carries an
+    [IndepProd]. Allocation-free and short-circuiting.
+
+    The normalizing loop runs the rewrite over the whole of Q after every step,
+    to a fixpoint, and on the corpus it fires on almost no goal at all. So the
+    common answer is "nothing to do", and it is worth reaching it without
+    building anything: measured on [ot-indep-inspired], which never fires,
+    walking and rebuilding cost 0.25s -> 0.43s. *)
+let rec has_indep_prod (p : assertion) : bool =
+  match p.p with
+  | Pure _ | Sure _ | Relational _ -> false
+  | Dist (_, IndepProd _) -> true
+  | Dist (_, _) -> false
+  | And ps | Star ps -> List.exists ps ~f:has_indep_prod
+  | Exist (_, _, p') -> has_indep_prod p'
+  | Conditioning { p = p'; _ } -> has_indep_prod p'
+
 (** Splits a [Dist] leaf over an [IndepProd] into the [*] of its two halves.
 
     [E ~ µ1 ⊗ µ2] and [fst E ~ µ1 * snd E ~ µ2] are the same assertion: an
@@ -27,11 +44,10 @@ open Base
 let split_indep_prod (p : assertion) : assertion * bool =
   let fired = ref false in
   (* A subtree in which nothing split is returned as it is, rather than rebuilt
-     from equal parts. Not just tidiness: [aoat] recomputes the [precise] memo
-     field, and the normalizing loop calls this on the whole of Q after every
-     step, so rebuilding unconditionally makes every goal pay for a rule that
-     fires on almost none of them. [phys_equal] is exactly the right test --
-     [go] returns its own argument when it changes nothing. *)
+     from equal parts, so that a goal with one [IndepProd] in it does not have
+     the rest of Q rebuilt around it. [aoat] recomputes the [precise] memo
+     field, so this is not only about allocation. [phys_equal] is exactly the
+     right test -- [go] returns its own argument when it changes nothing. *)
   let rec go (p : assertion) : assertion =
     match p.p with
     | Pure _ | Sure _ | Relational _ -> p
@@ -70,5 +86,7 @@ let split_indep_prod (p : assertion) : assertion * bool =
         _ ) ->
         p
   in
-  let p' = go p in
-  (p', !fired)
+  if has_indep_prod p then
+    let p' = go p in
+    (p', !fired)
+  else (p, false)
