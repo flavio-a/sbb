@@ -58,8 +58,8 @@ let stabilize_fresh_names (s : string) : string =
 (* The candidates are printed as whole goals: what these tests are about is
    where the two fresh evars land in Λ and what Q becomes once the unifier is
    applied, and neither reads without the other. *)
-let print_alternatives (state : goal) : unit =
-  match make_step_q_alternatives ctx state with
+let print_alternatives ?(guard : guard = guard_both) (state : goal) : unit =
+  match make_step_q_alternatives ~guard ctx state with
   | [] -> Show.line "no alternatives"
   | alternatives ->
       List.iteri alternatives ~f:(fun i alternative ->
@@ -132,6 +132,35 @@ let%expect_test "the guard refuses when P owns only one half" =
   let mu, qi = evar "?mu" (TPair (TBoolean, TIntegerBounded 10)) in
   goal ~lambda:[ qi ] ~p:(dist x1 flip) ~q:(dist (pair x1 x2) mu)
   |> print_alternatives;
+  [%expect {| no alternatives |}]
+
+(* The same goal is the one guard_either exists for: a half the search cannot
+   justify does not have to sink the whole split. Sound here for the same
+   reason it is in multiparty-sum-bluebell -- the split only asserts that the
+   halves are independent -- but it leaves x2 ~ ?mu_split@1 for the rest of the
+   solver, which is why it is not the default. *)
+let%expect_test "guard_either splits on one matched half" =
+  let mu, qi = evar "?mu" (TPair (TBoolean, TIntegerBounded 10)) in
+  goal ~lambda:[ qi ] ~p:(dist x1 flip) ~q:(dist (pair x1 x2) mu)
+  |> print_alternatives ~guard:guard_either;
+  [%expect
+    {|
+    --- alternative 0 ---
+    Lambda:
+      ∃ !mu_split@0 : Distr(Bool)
+      ∃ !mu_split@1 : Distr(Int[10])
+      ∃ ?mu : Distr((Bool, Int[10]))
+    Gamma:
+
+    P: x1{1} ~ Ber(0.50)
+    Q: (x1{1} , x2{1}) ~ !mu_split@0 ⊗ !mu_split@1
+    unifiers: [?mu := !mu_split@0 ⊗ !mu_split@1]
+    |}]
+
+let%expect_test "guard_either still needs one half to match" =
+  let mu, qi = evar "?mu" (TPair (TBoolean, TIntegerBounded 10)) in
+  goal ~lambda:[ qi ] ~p:(dist x3 flip) ~q:(dist (pair x1 x2) mu)
+  |> print_alternatives ~guard:guard_either;
   [%expect {| no alternatives |}]
 
 let%expect_test "no candidate for a non-pair-typed goal" =

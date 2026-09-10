@@ -84,7 +84,20 @@
     - the split is guarded, since it is not invertible and a dead end is
       expensive: `Indep_split_step.guard_both` asks that the ordinary search
       match both projections, recursing into one that is itself pair-typed.
-      The guard is a parameter, so trying `either`/`always` is a one-line change.
+      The guard is a parameter, so swapping it is a one-line change.
+    - `guard_either` is written and measured, and is not the default. It changes
+      no verdict; it costs `ot-indep-fixed` 0.032s -> 0.050s while offering the
+      same candidates, because `&&` stops when the first projection fails while
+      `||` must go on and pay the second one's invertibility queries. It admits
+      candidates on `multiparty-sum-bluebell` alone, where `guard_both` admits
+      none.
+  - [ ] `find_matching_distr` cannot match a pair target as a whole
+    - so `guard_both` has to recurse into a pair-typed half, which is the wrong
+      question for a half that is not itself an independent product: it asks
+      for both of *that* half's projections, and with `&&` the refusal sinks
+      the whole split. `guard_either` sidesteps it rather than fixing it.
+    - the fix is a rule in the search matching a pair `E` against a premise leaf
+      that owns it whole, not a change to any guard
   - [x] implement `P ⊢ |E<i>| * Q` iff `P ⊢ |E<i>|` and `P * |E<i>| ⊢ Q`, but with constraints on evars
   - [x] match `fst` and `snd` against conditionings, not only plain `E ~ µ`
     - free with the goal-level split: a half is a `*`-conjunct, so

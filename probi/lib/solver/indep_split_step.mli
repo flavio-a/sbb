@@ -34,6 +34,38 @@ val guard_both : guard
       out of {!Local_config.invert_functions_timeout} twice per candidate.
       UNIF-TRANS still applies, which is what a half like [¬d] needs. *)
 
+val guard_either : guard
+(** {!guard_both} with [||]: one matched projection is enough.
+
+    Strictly more permissive, and the reason to want it is a half that has to be
+    matched *whole* because it is not itself an independent product. The
+    recursion in {!guard_both} refuses such a half -- it asks for both of *its*
+    projections, which is the wrong question -- and with [&&] that refusal sinks
+    the entire split. Under [||] the other half carries the candidate, and the
+    awkward one becomes an ordinary conjunct for the rest of the solver to deal
+    with.
+
+    Properly, the search would learn to match a pair target whole, which is a
+    change to {!Match_distributions.find_matching_distr} rather than to a guard.
+    Until then this is the cheaper way to stop that case being refused outright.
+
+    Not the default, on the measurements below. It changes no verdict on the
+    corpus, and it costs more than it looks like it should:
+    - [ot-indep-fixed] goes 0.032s -> 0.050s while offering the *same* four
+      candidates. The cost is not exploration but the guard itself: [&&] stops
+      as soon as the first projection fails, whereas [||] must then go on and
+      probe the second, paying its UNIF-TRANS invertibility queries. So [||] is
+      the more expensive test precisely on the candidates both guards refuse.
+    - it admits candidates on one input, [multiparty-sum-bluebell] (two, one of
+      them a dead end), where {!guard_both} admits none. The goal there is
+      [(x2, v1) ~ ?µ] with [v1] a conditioning variable, so the [snd] half is a
+      delta and matches while [fst] does not. Splitting it is soundly valid -- a
+      deterministic half is independent of everything -- but [x2 ~ ?µ1] is then
+      unprovable, and the verdict does not move.
+
+    So it is real, and it is the case this guard exists for, but on this corpus
+    it buys nothing and is charged for on a goal that never needed it. *)
+
 val make_step_q_alternatives :
   ?guard:guard -> Z3.context -> goal -> goal step_stmonad list
 (** Every goal reachable from [state] by instantiating one pair-typed

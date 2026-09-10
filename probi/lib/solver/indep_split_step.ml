@@ -38,52 +38,67 @@ let fresh_distr_evar ~(prefix : string) (avoid : var_set) (tau : basic_var_type)
         tau = { var_type = TDistribution tau; qualifier = VarExistential };
       } )
 
-(** See the [.mli] for documentation. *)
-let guard_both (ctx : Z3.context) ({ lambda; gamma; p; _ } : goal)
-    (e : typed_expr) : bool =
+(** Whether the ordinary distribution search can be expected to justify [target]
+    eventually: either it matches it now, or [target] is pair-typed and will be
+    split in its turn into halves it can match.
+
+    The recursion is not optional. The search has no rule for a pair target at
+    all, so without it every nested pair would be refused. It terminates on the
+    pair-nesting depth of [target.tau].
+
+    Run without the push-forward rule, to keep the guard cheap and out of
+    [invert_functions_timeout] twice per candidate. UNIF-TRANS still applies,
+    which is what a half like [¬d] needs. *)
+let will_match (ctx : Z3.context) ({ lambda; gamma; p; _ } : goal)
+    (e : typed_expr) : typed_expr -> bool =
+  (* A constant name rather than a counter draw: the probe's binding is read
+     for nothing but whether it exists, and drawing here would move the global
+     counter on every candidate the guard merely looks at. *)
+  let name_prefix = "#mu_guard" in
+  let taken = union (fv_expr e) (fv p) in
+  let name =
+    if mem taken name_prefix then fresh_name ~prefix:name_prefix taken
+    else name_prefix
+  in
+  let matches (target : typed_expr) : bool =
+    let probe_mu =
+      Id
+        {
+          id = name;
+          idx = None;
+          tau =
+            { var_type = TDistribution target.tau; qualifier = VarExistential };
+        }
+    in
+    find_matching_distr ~push_forward:false ~match_precise:true ctx lambda gamma
+      p target probe_mu
+    |> Option.is_some
+  in
+  let rec go (target : typed_expr) : bool =
+    matches target
+    ||
+    match is_pair_type target.tau with
+    | None -> false
+    | Some (t1, t2) -> go (proj target First t1) && go (proj target Second t2)
+  in
+  go
+
+(** Applies [combine] to the two projections of a pair-typed [e]. [combine]
+    takes the second as a thunk, so a guard that has already decided does not
+    pay for the second half's invertibility queries. *)
+let guard_of ~(combine : bool -> (unit -> bool) -> bool) : guard =
+ fun ctx state e ->
   match is_pair_type e.tau with
   | None -> false
   | Some (tau1, tau2) ->
-      (* A constant name rather than a counter draw: the probe's binding is
-         read for nothing but whether it exists, and drawing here would move
-         the global counter on every candidate the guard merely looks at. *)
-      let name_prefix = "#mu_guard" in
-      let taken = union (fv_expr e) (fv p) in
-      let name =
-        if mem taken name_prefix then fresh_name ~prefix:name_prefix taken
-        else name_prefix
-      in
-      let matches (target : typed_expr) : bool =
-        let probe_mu =
-          Id
-            {
-              id = name;
-              idx = None;
-              tau =
-                {
-                  var_type = TDistribution target.tau;
-                  qualifier = VarExistential;
-                };
-            }
-        in
-        find_matching_distr ~push_forward:false ~match_precise:true ctx lambda
-          gamma p target probe_mu
-        |> Option.is_some
-      in
-      (* A half that is itself pair-typed will be split in its turn, so asking
-         only whether the search matches it whole would refuse every nested
-         pair: the search has no rule for a pair target at all. Recurse instead,
-         which terminates on the pair-nesting depth of the type. *)
-      let rec will_match (target : typed_expr) : bool =
-        matches target
-        ||
-        match is_pair_type target.tau with
-        | None -> false
-        | Some (t1, t2) ->
-            will_match (proj target First t1)
-            && will_match (proj target Second t2)
-      in
-      will_match (proj e First tau1) && will_match (proj e Second tau2)
+      let wm = will_match ctx state e in
+      combine (wm (proj e First tau1)) (fun () -> wm (proj e Second tau2))
+
+(** See the [.mli] for documentation. *)
+let guard_both : guard = guard_of ~combine:(fun a b -> a && b ())
+
+(** See the [.mli] for documentation. *)
+let guard_either : guard = guard_of ~combine:(fun a b -> a || b ())
 
 (** Whether [x] is quantified as an existential in [lambda] -- the precondition
     of {!insert_evars_before}, checked separately so a candidate can be declined
