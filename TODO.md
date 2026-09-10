@@ -72,16 +72,38 @@
   - [ ] arbitrary length tuples, normalize tuples of tuples
   - [x] split pair equalities
   - [x] match distribution/equality of pairs against separate `fst` and `snd`
-    - `find_matching_distr_pair_split` extends to an unresolved existential
-      `µ`: each half is matched against a fresh existential and, on success,
-      `µ` is instantiated to their `IndepProd`.
-    - each half is searched with the caller's own matcher (not bare syntactic
-      equality), re-instantiated at that half's projection, so UNIF-TRANS
-      applies to the halves too.
+    - done at the goal level, in two rules. `Ir.Transformations.split_indep_prod`
+      always rewrites `E ~ µ1 ⊗ µ2` in `Q` into `fst E ~ µ1 * snd E ~ µ2` (the
+      two are the same assertion, so it is a normalizing step);
+      `Solver.Indep_split_step` offers `?µ := ?µ1 ⊗ ?µ2` for a pair-typed evar
+      as a backtracking alternative, which triggers the rewrite.
+    - replaced `find_matching_distr_pair_split`, which did both at once inside
+      the distribution search. Every corpus verdict and timing is unchanged
+      with it removed, and each half is now an ordinary `*`-conjunct that the
+      whole solver can work on rather than one the search must justify alone.
+    - the split is guarded, since it is not invertible and a dead end is
+      expensive: `Indep_split_step.guard_both` asks that the ordinary search
+      match both projections, recursing into one that is itself pair-typed.
+      The guard is a parameter, so trying `either`/`always` is a one-line change.
   - [x] implement `P ⊢ |E<i>| * Q` iff `P ⊢ |E<i>|` and `P * |E<i>| ⊢ Q`, but with constraints on evars
-  - [ ] match `fst` and `snd` against conditionings, not only plain `E ~ µ`
-    - I think this is needed for (and enough to solve) `pir-indep`
-    - this requires merging two conditionings, so it must be guarded by precision checks
+  - [x] match `fst` and `snd` against conditionings, not only plain `E ~ µ`
+    - free with the goal-level split: a half is a `*`-conjunct, so
+      `find_matching_distr` may answer `DMConditioning` for it, which the
+      match-level split had to refuse.
+    - it was *not* enough to solve `pir-indep`, only to move where it blocks:
+      the first branch's `(q00, q01) ~ ?µ` now goes through (each half matches a
+      different `C flip -> v`), and the search blocks on the second branch's
+      `(q10, q11) ~ ?µ` instead. The verdict is still `EVar`, so this shows up
+      only in the step trace, not in `test-all-inputs-output.txt`.
+  - [ ] `pir-indep`: `(q10, q11) ~ ?µ` needs a change of variable through a
+    non-deterministic `i0`/`i1` (`q10 = v0 ⊕ i0`), which UNIF-TRANS declines
+  - [ ] split a pair-typed *conditioning*, not only a `Dist` leaf
+    - the match-level split fired for a Q-side `Conditioning`'s distribution
+      too; the goal-level rules do not, so that case is currently uncovered
+    - the equivalent move is `C µ1 ⊗ µ2 -> (v1, v2) . P` into
+      `C µ1 -> v1 . C µ2 -> v2 . P`, but `*` is commutative while the order of
+      two conditionings matters a lot to the solver, so both orders would have
+      to be tried
 - [ ] `solve_goal_precise` can hang (not time out) on a precise goal of modest size.
   - Repro: with `mu0, mu1 : Distr(Int[32])` universal, `P = m0 ~ mu0 * m1 ~ mu1 * d ~ Ber(0.5) * r0 ~ U(32) * r1 ~ U(32) ⊢ ((r1, r0), ¬d) ~ U(32) ⊗ U(32) ⊗ Ber(0.5)` runs for minutes with no output
   - needs either a size guard before encoding, or a wall-clock budget around the whole of `solve_goal_precise`.
@@ -185,6 +207,7 @@ dropped from `Λ` by `remove_variables`.
 - [x] [otp-unary-scale-up](test-inputs/otp-unary-scale-up): basic (performance: conditionals instantiation)
 - [x] [ot-unif](test-inputs/ot-unif): either frame inference or match_uniform_transform
 - [ ] [pir-indep](test-inputs/pir-indep): matching existential otp through marginals
+  - now blocks on `(q10, q11) ~ ?µ` rather than `(q00, q01) ~ ?µ`
 - [x] [pir-unif](test-inputs/pir-unif): split ∧ and solve precise
 - [x] [von-neumann-extractor](test-inputs/von-neumann-extractor): matching existential
 - [x] [von-neumann-extractor-obiwan](test-inputs/von-neumann-extractor-obiwan): distributions push-forward with functions, through a conditioning
