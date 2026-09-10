@@ -48,7 +48,13 @@ let solver_search (ctx : Z3.context) (solver : Z3.Solver.solver) (state : goal)
         else myprint ">>> make_step_q found something, recursion";
         go new_state info'
     | Unsolvable _ -> (
-        match try_push_forward state info with
+        (* The indep-split first: its guard already demands that both halves
+           match by the ordinary rules, so it is the more conservative move of
+           the two, and evaluating it costs no invertibility query. *)
+        match
+          Option_utils.first_some_thunk (try_indep_split state info) (fun () ->
+              try_push_forward state info)
+        with
         | Some solved -> solved
         | None -> (
             myprint ">>> Not solved with make_step_q, trying instantiation";
@@ -65,39 +71,48 @@ let solver_search (ctx : Z3.context) (solver : Z3.Solver.solver) (state : goal)
                 | Progress ((), info') ->
                     myprint ">>> Not solved with instantiation, solved with SMT";
                     Progress ((), info'))))
-  (* Tries each push-forward match in turn, keeping the first whose subtree
-     closes. Unlike every other step here this one does not commit: a match
-     consumes the premise leaf it matched, so a wrong choice is a dead end
-     rather than a slower path, and there is no telling which is which without
-     trying. Backtracking costs nothing to undo -- [step_info] is threaded
-     through the arguments, so a branch that fails leaves nothing behind. *)
+  (* Tries each alternative in turn, keeping the first whose subtree closes.
+     Unlike every other step here these do not commit: an alternative either
+     takes a premise leaf away or decides an independence, so a wrong choice is
+     a dead end rather than a slower path, and there is no telling which is
+     which without trying. Backtracking costs nothing to undo -- [step_info] is
+     threaded through the arguments, so a branch that fails leaves nothing
+     behind. *)
+  and try_alternatives ~(name : string) (alternatives : goal step_stmonad list)
+      (info : step_info) : unit step_output option =
+    match alternatives with
+    | [] -> None
+    | alternatives ->
+        myprint
+          (Printf.sprintf
+             ">>> Not solved with make_step_q, trying %d %s alternatives"
+             (List.length alternatives) name);
+        List.find_mapi alternatives ~f:(fun i alternative ->
+            myprint (Printf.sprintf ">>> %s alternative %d" name i);
+            match alternative info with
+            | Unsolvable _ -> None
+            | Progress (new_state, info') -> (
+                match go new_state info' with
+                | Unsolvable _ ->
+                    myprint
+                      (Printf.sprintf ">>> %s alternative %d is a dead end" name
+                         i);
+                    None
+                | Progress ((), info'') ->
+                    myprint
+                      (Printf.sprintf ">>> Solved with %s alternative %d" name i);
+                    Some (Progress ((), info''))))
   and try_push_forward (state : goal) (info : step_info) :
       unit step_output option =
     if not (push_forward_backtracking ()) then None
     else
-      match Push_forward_step.make_step_q_alternatives ctx state with
-      | [] -> None
-      | alternatives ->
-          myprint
-            (Printf.sprintf
-               ">>> Not solved with make_step_q, trying %d push-forward \
-                alternatives"
-               (List.length alternatives));
-          List.find_mapi alternatives ~f:(fun i alternative ->
-              myprint (Printf.sprintf ">>> Push-forward alternative %d" i);
-              match alternative info with
-              | Unsolvable _ -> None
-              | Progress (new_state, info') -> (
-                  match go new_state info' with
-                  | Unsolvable _ ->
-                      myprint
-                        (Printf.sprintf
-                           ">>> Push-forward alternative %d is a dead end" i);
-                      None
-                  | Progress ((), info'') ->
-                      myprint
-                        (Printf.sprintf
-                           ">>> Solved with push-forward alternative %d" i);
-                      Some (Progress ((), info''))))
+      try_alternatives ~name:"push-forward"
+        (Push_forward_step.make_step_q_alternatives ctx state)
+        info
+  and try_indep_split (state : goal) (info : step_info) :
+      unit step_output option =
+    try_alternatives ~name:"indep-split"
+      (Indep_split_step.make_step_q_alternatives ctx state)
+      info
   in
   go state
