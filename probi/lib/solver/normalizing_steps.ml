@@ -19,6 +19,7 @@ let apply_normalizing_steps (state : goal) : goal list =
       (* Other steps *)
       C_cons.c_cons ~only_invertible:true;
       And_split.and_split;
+      Split_indep_prod_q.split_indep_prod_q;
       Exists_premise.exists_premise;
       (* We rewrite and then eliminate variables *)
       As_rewrite.as_rewrite;
