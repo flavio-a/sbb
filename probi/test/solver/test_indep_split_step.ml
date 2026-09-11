@@ -68,11 +68,15 @@ let print_alternatives ?(guard : guard = guard_both) (state : goal) : unit =
           | Solver.Step_output_monad.Unsolvable reason ->
               show_failure_reason reason |> Show.line
           | Progress (state', info) ->
-              (* Goal and unifiers renumbered together, so a name reads the
-                 same in both. *)
-              Printf.sprintf "%s\nunifiers: [%s]"
+              (* Goal, unifiers and introduced evars renumbered together, so a
+                 name reads the same in all three. *)
+              Printf.sprintf "%s\nunifiers: [%s]\nintroduced: [%s]"
                 (Solver.Printer.string_of_goal state')
                 (List.map info.unifiers ~f:string_of_unifier
+                |> String.concat ~sep:", ")
+                (List.map info.introduced
+                   ~f:(fun { Solver.Step_output_monad.qi; anchor } ->
+                     show_quantified_identifier qi ^ " before " ^ anchor)
                 |> String.concat ~sep:", ")
               |> stabilize_fresh_names |> Show.line)
 
@@ -98,6 +102,7 @@ let%expect_test "a pair-typed evar splits, with the halves quantified before it"
     P: x1{1} ~ Ber(0.50) * x2{1} ~ U(10)
     Q: (x1{1} , x2{1}) ~ !mu_split@0 ⊗ !mu_split@1
     unifiers: [?mu := !mu_split@0 ⊗ !mu_split@1]
+    introduced: [∃ !mu_split@1 : Distr(Int[10]) before ?mu, ∃ !mu_split@0 : Distr(Bool) before ?mu]
     |}]
 
 (* The capability the match-level pair split used to provide, now reached this
@@ -126,6 +131,7 @@ let%expect_test "a half reachable only through UNIF-TRANS still splits" =
     P: x2{1} ~ U(10) * d{1} ~ Ber(0.50)
     Q: (x2{1} , ¬(d{1})) ~ !mu_split@0 ⊗ !mu_split@1
     unifiers: [?mu := !mu_split@0 ⊗ !mu_split@1]
+    introduced: [∃ !mu_split@1 : Distr(Bool) before ?mu, ∃ !mu_split@0 : Distr(Int[10]) before ?mu]
     |}]
 
 let%expect_test "the guard refuses when P owns only one half" =
@@ -155,6 +161,7 @@ let%expect_test "guard_either splits on one matched half" =
     P: x1{1} ~ Ber(0.50)
     Q: (x1{1} , x2{1}) ~ !mu_split@0 ⊗ !mu_split@1
     unifiers: [?mu := !mu_split@0 ⊗ !mu_split@1]
+    introduced: [∃ !mu_split@1 : Distr(Int[10]) before ?mu, ∃ !mu_split@0 : Distr(Bool) before ?mu]
     |}]
 
 let%expect_test "guard_either still needs one half to match" =
@@ -213,6 +220,7 @@ let%expect_test "one candidate per pair-typed evar conjunct, in Q order" =
     P: x1{1} ~ Ber(0.50) * x2{1} ~ U(10) * x3{1} ~ Ber(0.50)
     Q: (x1{1} , x2{1}) ~ !mu_split@0 ⊗ !mu_split@1 * (x2{1} , x3{1}) ~ ?mu_b
     unifiers: [?mu_a := !mu_split@0 ⊗ !mu_split@1]
+    introduced: [∃ !mu_split@1 : Distr(Int[10]) before ?mu_a, ∃ !mu_split@0 : Distr(Bool) before ?mu_a]
     --- alternative 1 ---
     Lambda:
       ∃ ?mu_a : Distr((Bool, Int[10]))
@@ -224,6 +232,7 @@ let%expect_test "one candidate per pair-typed evar conjunct, in Q order" =
     P: x1{1} ~ Ber(0.50) * x2{1} ~ U(10) * x3{1} ~ Ber(0.50)
     Q: (x1{1} , x2{1}) ~ ?mu_a * (x2{1} , x3{1}) ~ !mu_split@0 ⊗ !mu_split@1
     unifiers: [?mu_b := !mu_split@0 ⊗ !mu_split@1]
+    introduced: [∃ !mu_split@1 : Distr(Bool) before ?mu_b, ∃ !mu_split@0 : Distr(Int[10]) before ?mu_b]
     |}]
 
 let%expect_test "a nested pair splits one level per step" =
@@ -248,4 +257,5 @@ let%expect_test "a nested pair splits one level per step" =
     P: x1{1} ~ Ber(0.50) * x2{1} ~ U(10) * x3{1} ~ Ber(0.50)
     Q: (x1{1} , (x2{1} , x3{1})) ~ !mu_split@0 ⊗ !mu_split@1
     unifiers: [?mu := !mu_split@0 ⊗ !mu_split@1]
+    introduced: [∃ !mu_split@1 : Distr((Int[10], Bool)) before ?mu, ∃ !mu_split@0 : Distr(Bool) before ?mu]
     |}]

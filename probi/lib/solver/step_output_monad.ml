@@ -1,15 +1,30 @@
 (** Output of a step, and its monad *)
 
+open Ir.Types
 open Unifiers
 open State_t
 open Precise_assertions.Make_precise_assertion
 open Base
 
-type step_info = { unifiers : unifier list } [@@deriving eq]
-(** The type of extra information that can be produced by a step. Useful to
-    thread state through sequences of calls *)
+type introduced_evar = { qi : quantified_identifier; anchor : identifier }
+[@@deriving eq]
+(** An existential a step added to [Λ] mid-search, and where: [qi] was inserted
+    immediately before [anchor]. Recorded so that a [Λ] built from a snapshot
+    taken before the step ran -- {!Solve_steps.instantiate_conditioning_var}'s
+    per-branch [Λ] -- can be brought up to date with it, rather than the step's
+    unifiers mentioning an evar the snapshot has never heard of. *)
 
-let default_step_info = { unifiers = [] }
+type step_info = { unifiers : unifier list; introduced : introduced_evar list }
+[@@deriving eq]
+(** The type of extra information that can be produced by a step. Useful to
+    thread state through sequences of calls.
+
+    Both lists are newest-first: recording prepends. A unifier may mention an
+    evar bound by a later (hence earlier in the list) unifier, so whoever
+    applies the list to a goal that has seen none of them must apply it
+    oldest-first -- see {!apply_unifiers_recorded}. *)
+
+let default_step_info = { unifiers = []; introduced = [] }
 
 type 'a step_output =
   | Unsolvable of failure_reason
@@ -98,8 +113,23 @@ let get (info : step_info) : step_info step_output = return info info
 let put (new_info : step_info) (_old_info : step_info) : unit step_output =
   return () new_info
 
-let put_unifiers (unifiers : unifier list) : unit step_stmonad =
-  put { unifiers }
-
 let modify_unifiers (f : unifier list -> unifier list) : unit step_stmonad =
-  bind get ~f:(fun { unifiers } -> put { unifiers = f unifiers })
+  bind get ~f:(fun info -> put { info with unifiers = f info.unifiers })
+
+(** Records that a step inserted [evars] into [Λ], given in the order they now
+    sit there; see {!introduced_evar}. Reversed on the way in, so that the
+    recorded list is newest-first through and through. *)
+let record_introduced (evars : introduced_evar list) : unit step_stmonad =
+  bind get ~f:(fun info ->
+      put { info with introduced = List.rev evars @ info.introduced })
+
+(** Applies a newest-first list of recorded unifiers to a goal that has seen
+    none of them: oldest first, so that an evar a unifier introduces on its
+    right-hand side is then bound by the later unifier that binds it. *)
+let apply_unifiers_recorded (unifiers : unifier list)
+    (q : Ir.Assertions.assertion) : Ir.Assertions.assertion =
+  apply_unifiers (List.rev unifiers) q
+
+let apply_unifiers_recorded_expr (unifiers : unifier list)
+    (e : Ir.Expr.typed_expr) : Ir.Expr.typed_expr =
+  apply_unifiers_expr (List.rev unifiers) e

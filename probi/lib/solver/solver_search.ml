@@ -50,7 +50,9 @@ let solver_search (ctx : Z3.context) (solver : Z3.Solver.solver) (state : goal)
     | Unsolvable _ -> (
         (* The indep-split first: its guard already demands that both halves
            match by the ordinary rules, so it is the more conservative move of
-           the two, and evaluating it costs no invertibility query. *)
+           the two. Not the cheaper one, though: the guard's probes skip the
+           push-forward rule but still run UNIF-TRANS, and so still pay its
+           invertibility queries. *)
         match
           Option_utils.first_some_thunk (try_indep_split state info) (fun () ->
               try_push_forward state info)

@@ -308,6 +308,39 @@ let split_first ~(p : 'a -> bool) (xs : 'a list) : 'a list * 'a list =
   in
   (List.map ~f:fst pre, List.map ~f:fst post)
 
+(** Inserts [qi] immediately before [anchor] in [lambda]; [None] if [anchor] is
+    not there. *)
+let insert_before (lambda : quantified_identifier list) (anchor : identifier)
+    (qi : quantified_identifier) : quantified_identifier list option =
+  match
+    List.split_while lambda ~f:(fun qi' ->
+        not (equal_identifier (to_identifier qi') anchor))
+  with
+  | _, [] -> None
+  | before, after -> Some (before @ (qi :: after))
+
+(** Brings [above_x] up to date with the evars a branch introduced above [x]:
+    each [introduced] whose anchor is in [above_x] is spliced in before that
+    anchor. Returns the extended [above_x] and the entries that went in, newest
+    first like the input.
+
+    Only those. An evar anchored below [x] -- or to something the branch itself
+    appended at the end of its [Λ], such as a [Q]-side existential -- may be
+    bound differently per branch, exactly like the rest of [below_x], so the
+    later branches need not know it. And the anchor being above [x] is what
+    makes the introduced evar above [x] as well: the step put it before its
+    anchor. *)
+let splice_introduced (above_x : quantified_identifier list)
+    (introduced : introduced_evar list) :
+    quantified_identifier list * introduced_evar list =
+  (* Walked oldest first, so that an evar anchored to an evar introduced
+     earlier in the same branch finds its anchor already spliced in. *)
+  List.fold (List.rev introduced) ~init:(above_x, [])
+    ~f:(fun (above_x, spliced) ({ qi; anchor } as ev) ->
+      match insert_before above_x anchor qi with
+      | None -> (above_x, spliced)
+      | Some above_x' -> (above_x', ev :: spliced))
+
 (** Instantiate a conditioning variable in Λ, transforming the goal in a list of
     goals, then solve them all using the provided strategy.
 
@@ -315,11 +348,20 @@ let split_first ~(p : 'a -> bool) (xs : 'a list) : 'a list * 'a list =
     unification of existential variables that appeared above x is forced to all
     subsequent goals in the instantiation. If all goals solve with the same
     unifications for evars, then the unifications can be lifted above the
-    instantiation and everything is sound. *)
+    instantiation and everything is sound.
+
+    "Appeared above x" is judged against a [Λ] snapshot taken before any branch
+    runs, and a branch can add evars above [x] of its own (the indep-split does:
+    [?µ := ?µ1 ⊗ ?µ2] with [?µ1], [?µ2] inserted before [?µ]). Those are above
+    [x] too, so their bindings must be forced as well -- but they are not in the
+    snapshot, so on its own the snapshot would force [?µ]'s unifier and let the
+    other branches re-bind [?µ1], [?µ2] at will. Hence each branch reports what
+    it introduced ({!Step_output_monad.introduced_evar}) and the snapshot is
+    extended with it before the next branch runs. *)
 let instantiate_conditioning_var ~(strategy : goal -> unit step_stmonad)
     (x : identifier) (mu : distribution) (state : goal) : unit step_stmonad =
   (* Splits lambda on conditioned variable x *)
-  let above_x, below_x =
+  let above_x0, below_x =
     split_first state.lambda ~p:(fun qi ->
         match qi with
         | QIConditioning (y, _) -> equal_identifier x y
@@ -347,27 +389,32 @@ let instantiate_conditioning_var ~(strategy : goal -> unit step_stmonad)
         };
     }
   in
-  (* Gets the initial info (the initial unifiers) *)
+  (* Gets the initial info; it is hidden from the branches (each starts from
+     [default_step_info]) so that what a branch reports through [get] is that
+     branch's own doing. *)
   let%bind info0 = get in
-  (* Hide other unifiers (they are not relevant for current instantiation) *)
-  let%bind () = put_unifiers [] in
-  (* Goes through the goals 1 by 1, keeping a list of "active" unifiers. Active
-     unifiers are the unifiers that were found during this conditioning.
-     Initially there is no active unifier. Before solving a goal, the active
-     unifiers are applied. Every time the resolution of a goal produces some
-     new unifiers, they are added to the list of active unifiers. In the end,
-     restore the list of initial unifiers info0 together with all the active
-     unifiers (by definition, they are the unifiers that were found during the
-     resolution of the goal through instantiation). *)
-  let replace_goal unifiers v : goal =
+  (* Goes through the goals 1 by 1, keeping a list of "active" unifiers and
+     the Λ above x. Active unifiers are the unifiers that were found during
+     this conditioning for evars above x. Initially there is no active
+     unifier. Before solving a goal, the active unifiers are applied. Every
+     time the resolution of a goal produces some new unifiers, they are added
+     to the list of active unifiers; and every time it introduces evars above
+     x, the Λ above x grows by them, so that the next goals quantify them and
+     unifiers binding them are recognised as above x. In the end, restore the
+     initial info0 together with all the active unifiers and the introduced
+     evars that went above x (by definition, what the resolution of the goal
+     through instantiation contributed). *)
+  let replace_goal above_x unifiers v : goal =
     let lambda = above_x @ below_x in
     let p =
       replace_var x_annotated v state.p
-      |> Or_error.ok_exn |> apply_unifiers unifiers
+      |> Or_error.ok_exn
+      |> apply_unifiers_recorded unifiers
     in
     let q =
       replace_var x_annotated v state.q
-      |> Or_error.ok_exn |> apply_unifiers unifiers
+      |> Or_error.ok_exn
+      |> apply_unifiers_recorded unifiers
     in
     let gamma =
       (* Adds the constraint that mu(v) != 0 *)
@@ -382,31 +429,40 @@ let instantiate_conditioning_var ~(strategy : goal -> unit step_stmonad)
       :: List.map state.gamma ~f:(fun e ->
           replace_var_expr x_annotated v e
           |> Or_error.ok_exn
-          |> apply_unifiers_expr unifiers)
+          |> apply_unifiers_recorded_expr unifiers)
     in
     { prog_vars = state.prog_vars; lambda; gamma; p; q }
   in
   (* Goals are obtained by replacing x with a value from the domain *)
-  let%bind active_unifiers =
-    fold_step_output (all_support x_domain) ~init:[]
-      ~f:(fun active_unifiers v ->
-        let state' = replace_goal active_unifiers v in
+  let%bind _, active_unifiers, active_introduced =
+    fold_step_output (all_support x_domain) ~init:(above_x0, [], [])
+      ~f:(fun (above_x, active_unifiers, active_introduced) v ->
+        let state' = replace_goal above_x active_unifiers v in
+        let%bind () = put default_step_info in
         let%bind () = strategy state' in
-        (* Checks for any new unifier to add to active unifiers *)
-        let%bind new_unifiers = get in
+        let%bind branch_info = get in
+        (* First what the branch put above x, so that a unifier binding one of
+           those counts as above x just below *)
+        let above_x, spliced =
+          splice_introduced above_x branch_info.introduced
+        in
         (* Only keep unifiers for variables above x, variables below x can be
            unified differently in different cases *)
         let new_active_u =
-          List.filter new_unifiers.unifiers ~f:(fun u ->
+          List.filter branch_info.unifiers ~f:(fun u ->
               let u_id = evar_of_unifier u in
-              List.find above_x ~f:(fun qi ->
-                  equal_identifier u_id (to_identifier qi))
-              |> Option.is_some)
+              List.exists above_x ~f:(fun qi ->
+                  equal_identifier u_id (to_identifier qi)))
         in
-        return (new_active_u @ active_unifiers))
+        return
+          (above_x, new_active_u @ active_unifiers, spliced @ active_introduced))
   in
-  let new_info = { unifiers = info0.unifiers @ active_unifiers } in
-  put new_info
+  (* Newest first, as everywhere in [step_info] *)
+  put
+    {
+      unifiers = active_unifiers @ info0.unifiers;
+      introduced = active_introduced @ info0.introduced;
+    }
 
 (** Instantiate the first conditioning on a domain of a given max size. *)
 let instantiate_conditioning_max_size ~(strategy : goal -> unit step_stmonad)

@@ -91,6 +91,15 @@
       `||` must go on and pay the second one's invertibility queries. It admits
       candidates on `multiparty-sum-bluebell` alone, where `guard_both` admits
       none.
+    - [x] the split inside an instantiation branch was unsound: the halves
+      `?µ1 ?µ2` live only in that branch's `Λ`, so `instantiate_conditioning_var`
+      (which forces from a `Λ` snapshot taken before the branches) forced
+      `?µ := ?µ1 ⊗ ?µ2` but let each branch bind the halves on its own.
+      `conditional-indep-pair-wrong` is the repro; it was `Solved`. Fixed by
+      having the step record what it inserted in `step_info.introduced` and
+      the instantiation splice that into its snapshot after each branch. The
+      forced unifiers are now also applied oldest-first, which a chain
+      `?µ := ?µ1 ⊗ ?µ2; ?µ1 := U(3)` needs.
   - [ ] `find_matching_distr` cannot match a pair target as a whole
     - so `guard_both` has to recurse into a pair-typed half, which is the wrong
       question for a half that is not itself an independent product: it asks
@@ -208,6 +217,7 @@ dropped from `Λ` by `remove_variables`.
 
 # Test inputs
 - [x] [conditional-indep](test-inputs/conditional-indep): conditionals instantiation
+- [x] [conditional-indep-pair-wrong](test-inputs/conditional-indep-pair-wrong): invalid; the pair evar above the conditioning must not be split differently per branch
 - [x] [multiparty-sum-psl](test-inputs/multiparty-sum-psl)
 - [ ] [multiparty-sum-bluebell](test-inputs/multiparty-sum-bluebell): distributions push-forward with functions (the body of the conditioning it can prove)
 - [x] [ot-indep](test-inputs/ot-indep): invalid

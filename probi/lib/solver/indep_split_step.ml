@@ -117,11 +117,15 @@ let is_quantified_evar (lambda : quantified_identifier list) (x : identifier) :
     Mildly over-restrictive -- a half that later wants to depend on something
     between them is refused -- and accepted as such.
 
-    And [x] is kept rather than dropped, even though the unifier determines it:
-    {!Solve_steps.instantiate_conditioning_var} decides which unifiers to force
-    across instantiation branches by where their evar sits in [Λ], so an evar
-    removed from [Λ] would silently stop being forced. [Remove_variables] takes
-    it out once nothing refers to it. *)
+    [x] is left in place even though the unifier now determines it. Nothing
+    depends on that: {!Solve_steps.instantiate_conditioning_var} decides which
+    unifiers to force across instantiation branches from the [Λ] it snapshots
+    before any branch runs, not from the branch's own [Λ], and
+    [Remove_variables] drops [x] at the next normalization anyway. It is simply
+    not this function's job.
+
+    The insertion itself, though, that instantiation must hear about, since its
+    snapshot predates it: see {!apply_split}. *)
 let insert_evars_before (lambda : quantified_identifier list) (x : identifier)
     (new_qis : quantified_identifier list) : quantified_identifier list option =
   let rec go (acc : quantified_identifier list)
@@ -135,12 +139,21 @@ let insert_evars_before (lambda : quantified_identifier list) (x : identifier)
   in
   go [] lambda
 
-(** Records [unifiers] and applies them to Q and Γ -- not to P: the evar is a
-    goal-side one, and this is what {!Solve_steps.conditioning_helper_inner_q}
-    touches when it applies the unifiers a match produced. *)
+(** Records [unifiers] and [introduced], and applies the unifiers to Q and Γ --
+    not to P: the evar is a goal-side one, and this is what
+    {!Solve_steps.conditioning_helper_inner_q} touches when it applies the
+    unifiers a match produced.
+
+    [introduced] is recorded for the sake of any conditioning instantiation this
+    step runs inside: that instantiation forces the unifier [?µ := ?µ1 ⊗ ?µ2]
+    onto its other branches, and their [Λ] must then contain [?µ1], [?µ2] for
+    the bindings of those to be forced too. See
+    {!Step_output_monad.introduced_evar}. *)
 let apply_split (state : goal) (lambda : quantified_identifier list)
-    (unifiers : unifier list) : goal step_stmonad =
+    (introduced : introduced_evar list) (unifiers : unifier list) :
+    goal step_stmonad =
   let%bind () = modify_unifiers (fun us -> unifiers @ us) in
+  let%bind () = record_introduced introduced in
   return
     {
       state with
@@ -165,14 +178,16 @@ let candidate_of_dist ~(guard : guard) (ctx : Z3.context) (state : goal)
   let avoid = union (fv q) (of_list (List.map lambda ~f:to_identifier)) in
   let id1, mu1 = fresh_distr_evar ~prefix:"!mu_split" avoid tau1 in
   let id2, mu2 = fresh_distr_evar ~prefix:"!mu_split" avoid tau2 in
-  let%bind lambda' =
-    insert_evars_before lambda x.id
-      [
-        QIExistential (id1, TDistribution tau1);
-        QIExistential (id2, TDistribution tau2);
-      ]
+  let new_qis =
+    [
+      QIExistential (id1, TDistribution tau1);
+      QIExistential (id2, TDistribution tau2);
+    ]
   in
-  return (apply_split state lambda' [ UEDistr (x, IndepProd (mu1, mu2)) ])
+  let%bind lambda' = insert_evars_before lambda x.id new_qis in
+  let introduced = List.map new_qis ~f:(fun qi -> { qi; anchor = x.id }) in
+  return
+    (apply_split state lambda' introduced [ UEDistr (x, IndepProd (mu1, mu2)) ])
 
 (** See the [.mli] for documentation. *)
 let make_step_q_alternatives ?(guard : guard = guard_both) (ctx : Z3.context)
