@@ -26,7 +26,6 @@ let lift_exists_bunch = lift_exists_bunch
     [∃ mu12 . ([marginals(mu12) = (mu1, mu2)] ∧ (x1, x2) ~ mu12)]. *)
 let merge_and_dist : assertion -> assertion = merge_and_dist
 
-(** Transform every [E ~ µ1 ⊗ µ2] leaf into [fst E ~ µ1 * snd E ~ µ2], including
-    under a [Conditioning] but never on its [eta]. Also returns whether it fired
-    anywhere. *)
+(** Transform every [E ~ µ1 ⊗ µ2] leaf into [fst E ~ µ1 * snd E ~ µ2]. Also
+    returns whether it fired anywhere. *)
 let split_indep_prod : assertion -> assertion * bool = split_indep_prod

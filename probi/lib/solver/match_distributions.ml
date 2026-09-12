@@ -31,6 +31,16 @@ type matches_function = typed_expr -> distribution -> distribution option
     the image of µ1 through the function relating the two. [None] when the
     premise leaf does not justify the target at all. *)
 
+type matcher_builder = require_injective:bool -> typed_expr -> matches_function
+(** Builds the {!matches_function} for one *target* expression E.
+
+    A builder rather than a plain {!matches_function} because
+    [require_injective] is decided by the *premise* leaf being looked at, not by
+    the target, so {!find_matching_distr_equality} instantiates the same builder
+    once per branch. A rule that only relates E and E1 ignores it; the ones that
+    change the distribution need it, because a conditioning may only be pushed
+    forward along an injective function. *)
+
 (* ========================================================================== *)
 (* Constant expressions *)
 
@@ -93,19 +103,6 @@ let constant_expr_distribution (lambda : quantified_identifier list)
         None
   in
   go e
-
-(* ========================================================================== *)
-(* Constant expressions *)
-
-type matcher_builder = require_injective:bool -> typed_expr -> matches_function
-(** Builds the {!matches_function} for one *target* expression E.
-
-    A builder rather than a plain {!matches_function} because
-    [require_injective] is decided by the *premise* leaf being looked at, not by
-    the target, so {!find_matching_distr_equality} instantiates the same builder
-    once per branch. A rule that only relates E and E1 ignores it; the ones that
-    change the distribution need it, because a conditioning may only be pushed
-    forward along an injective function. *)
 
 (* ========================================================================== *)
 (* find_match_distr, parametric on the matching of expressions *)

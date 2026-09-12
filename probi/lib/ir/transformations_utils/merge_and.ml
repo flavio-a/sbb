@@ -1,4 +1,5 @@
-(** Syntactic transformations of assertions that preserve the semantics *)
+(** [x1 ~ mu1 ∧ x2 ~ mu2 ⊣⊢ ∃ mu12 . ([marginals(mu12) = (mu1, mu2)] ∧ (x1, x2)
+     ~ mu12)] *)
 
 open Basic
 open Types

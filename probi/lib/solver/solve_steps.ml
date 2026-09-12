@@ -440,16 +440,14 @@ let instantiate_conditioning_var ~(strategy : goal -> unit step_stmonad)
         let state' = replace_goal above_x active_unifiers v in
         let%bind () = put default_step_info in
         let%bind () = strategy state' in
-        let%bind branch_info = get in
+        let%bind { unifiers; introduced } = get in
         (* First what the branch put above x, so that a unifier binding one of
            those counts as above x just below *)
-        let above_x, spliced =
-          splice_introduced above_x branch_info.introduced
-        in
+        let above_x, spliced = splice_introduced above_x introduced in
         (* Only keep unifiers for variables above x, variables below x can be
            unified differently in different cases *)
         let new_active_u =
-          List.filter branch_info.unifiers ~f:(fun u ->
+          List.filter unifiers ~f:(fun u ->
               let u_id = evar_of_unifier u in
               List.exists above_x ~f:(fun qi ->
                   equal_identifier u_id (to_identifier qi)))

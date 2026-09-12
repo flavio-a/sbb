@@ -1,4 +1,4 @@
-(** Syntactic transformations of assertions that preserve the semantics *)
+(** [∃ x . (P(x) * Q) ⊣⊢ (∃ x . P(x)) * Q] if [x ∉ fv(Q)] *)
 
 open Types
 open Assertions

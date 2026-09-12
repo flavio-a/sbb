@@ -77,10 +77,6 @@
       two are the same assertion, so it is a normalizing step);
       `Solver.Indep_split_step` offers `?µ := ?µ1 ⊗ ?µ2` for a pair-typed evar
       as a backtracking alternative, which triggers the rewrite.
-    - replaced `find_matching_distr_pair_split`, which did both at once inside
-      the distribution search. Every corpus verdict and timing is unchanged
-      with it removed, and each half is now an ordinary `*`-conjunct that the
-      whole solver can work on rather than one the search must justify alone.
     - the split is guarded, since it is not invertible and a dead end is
       expensive: `Indep_split_step.guard_both` asks that the ordinary search
       match both projections, recursing into one that is itself pair-typed.
@@ -91,41 +87,18 @@
       `||` must go on and pay the second one's invertibility queries. It admits
       candidates on `multiparty-sum-bluebell` alone, where `guard_both` admits
       none.
-    - [x] the split inside an instantiation branch was unsound: the halves
-      `?µ1 ?µ2` live only in that branch's `Λ`, so `instantiate_conditioning_var`
-      (which forces from a `Λ` snapshot taken before the branches) forced
-      `?µ := ?µ1 ⊗ ?µ2` but let each branch bind the halves on its own.
-      `conditional-indep-pair-wrong` is the repro; it was `Solved`. Fixed by
-      having the step record what it inserted in `step_info.introduced` and
-      the instantiation splice that into its snapshot after each branch. The
-      forced unifiers are now also applied oldest-first, which a chain
-      `?µ := ?µ1 ⊗ ?µ2; ?µ1 := U(3)` needs.
-  - [ ] `find_matching_distr` cannot match a pair target as a whole
-    - so `guard_both` has to recurse into a pair-typed half, which is the wrong
-      question for a half that is not itself an independent product: it asks
-      for both of *that* half's projections, and with `&&` the refusal sinks
-      the whole split. `guard_either` sidesteps it rather than fixing it.
-    - the fix is a rule in the search matching a pair `E` against a premise leaf
-      that owns it whole, not a change to any guard
   - [x] implement `P ⊢ |E<i>| * Q` iff `P ⊢ |E<i>|` and `P * |E<i>| ⊢ Q`, but with constraints on evars
   - [x] match `fst` and `snd` against conditionings, not only plain `E ~ µ`
     - free with the goal-level split: a half is a `*`-conjunct, so
       `find_matching_distr` may answer `DMConditioning` for it, which the
       match-level split had to refuse.
-    - it was *not* enough to solve `pir-indep`, only to move where it blocks:
-      the first branch's `(q00, q01) ~ ?µ` now goes through (each half matches a
-      different `C flip -> v`), and the search blocks on the second branch's
-      `(q10, q11) ~ ?µ` instead. The verdict is still `EVar`, so this shows up
-      only in the step trace, not in `test-all-inputs-output.txt`.
   - [ ] `pir-indep`: `(q10, q11) ~ ?µ` needs a change of variable through a
     non-deterministic `i0`/`i1` (`q10 = v0 ⊕ i0`), which UNIF-TRANS declines
   - [ ] split a pair-typed *conditioning*, not only a `Dist` leaf
-    - the match-level split fired for a Q-side `Conditioning`'s distribution
-      too; the goal-level rules do not, so that case is currently uncovered
-    - the equivalent move is `C µ1 ⊗ µ2 -> (v1, v2) . P` into
-      `C µ1 -> v1 . C µ2 -> v2 . P`, but `*` is commutative while the order of
-      two conditionings matters a lot to the solver, so both orders would have
-      to be tried
+    - the equivalent of `E ~ µ1 ⊗ µ2 ⊣⊢ fst E ~ µ1 * snd E ~ µ2` is
+      `C µ1 ⊗ µ2 -> (v1, v2) . P ⊣⊢ C µ1 -> v1 . C µ2 -> v2 . P`, but `*` is
+      commutative while the order of two conditionings matters a lot to the
+      solver, so both orders would have to be tried.
 - [ ] `solve_goal_precise` can hang (not time out) on a precise goal of modest size.
   - Repro: with `mu0, mu1 : Distr(Int[32])` universal, `P = m0 ~ mu0 * m1 ~ mu1 * d ~ Ber(0.5) * r0 ~ U(32) * r1 ~ U(32) ⊢ ((r1, r0), ¬d) ~ U(32) ⊗ U(32) ⊗ Ber(0.5)` runs for minutes with no output
   - needs either a size guard before encoding, or a wall-clock budget around the whole of `solve_goal_precise`.
@@ -229,8 +202,7 @@ dropped from `Λ` by `remove_variables`.
 - [x] [otp-unary-scale-out](test-inputs/otp-unary-scale-out): basic (performance: conditionals instantiation)
 - [x] [otp-unary-scale-up](test-inputs/otp-unary-scale-up): basic (performance: conditionals instantiation)
 - [x] [ot-unif](test-inputs/ot-unif): either frame inference or match_uniform_transform
-- [ ] [pir-indep](test-inputs/pir-indep): matching existential otp through marginals
-  - now blocks on `(q10, q11) ~ ?µ` rather than `(q00, q01) ~ ?µ`
+- [ ] [pir-indep](test-inputs/pir-indep): matching existential otp through conditioning
 - [x] [pir-unif](test-inputs/pir-unif): split ∧ and solve precise
 - [x] [von-neumann-extractor](test-inputs/von-neumann-extractor): matching existential
 - [x] [von-neumann-extractor-obiwan](test-inputs/von-neumann-extractor-obiwan): distributions push-forward with functions, through a conditioning

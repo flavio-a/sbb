@@ -43,12 +43,6 @@ val find_matching_distr :
       the most permissive: it subsumes many premises that are not on the way to
       a proof, and it consumes the leaf it matches whole.
 
-    A pair-typed [e] gets no special treatment here. Splitting it into
-    [fst e ~ µ1 * snd e ~ µ2] is done at the goal level instead, by
-    {!Ir.Transformations.split_indep_prod} and {!Indep_split_step}, so that each
-    half is a Q-conjunct the whole solver can work on rather than one this
-    search has to justify by itself.
-
     Arguments:
     - [ctx] is the Z3 context, needed by UNIF-TRANS to check invertibility.
     - [lambda] is Λ, the goal's list of quantified identifiers (order matters);

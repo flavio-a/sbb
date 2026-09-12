@@ -42,10 +42,6 @@ let fresh_distr_evar ~(prefix : string) (avoid : var_set) (tau : basic_var_type)
     eventually: either it matches it now, or [target] is pair-typed and will be
     split in its turn into halves it can match.
 
-    The recursion is not optional. The search has no rule for a pair target at
-    all, so without it every nested pair would be refused. It terminates on the
-    pair-nesting depth of [target.tau].
-
     Run without the push-forward rule, to keep the guard cheap and out of
     [invert_functions_timeout] twice per candidate. UNIF-TRANS still applies,
     which is what a half like [¬d] needs. *)
@@ -167,14 +163,14 @@ let candidate_of_dist ~(guard : guard) (ctx : Z3.context) (state : goal)
     (e : typed_expr) (mu : distribution) : goal step_stmonad option =
   let open Option.Let_syntax in
   let { lambda; q; _ } = state in
-  let%bind x = match mu with Id x -> Some x | _ -> None in
+  let%bind x = is_distribution_id mu in
   let%bind () = Option.some_if (is_existential_variable x) () in
   let%bind tau1, tau2 = is_pair_type e.tau in
+  let%bind () = Option.some_if (is_quantified_evar lambda x.id) () in
+  let%bind () = Option.some_if (guard ctx state e) () in
   (* Everything that can decline comes before the two draws below, so that a
      candidate the search never sees does not move the global fresh-name
      counter. *)
-  let%bind () = Option.some_if (is_quantified_evar lambda x.id) () in
-  let%bind () = Option.some_if (guard ctx state e) () in
   let avoid = union (fv q) (of_list (List.map lambda ~f:to_identifier)) in
   let id1, mu1 = fresh_distr_evar ~prefix:"!mu_split" avoid tau1 in
   let id2, mu2 = fresh_distr_evar ~prefix:"!mu_split" avoid tau2 in

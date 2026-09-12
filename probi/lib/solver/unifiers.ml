@@ -48,6 +48,17 @@ let apply_unifiers_distr (unifiers : unifier list) (eta : distribution) :
     distribution =
   List.fold unifiers ~init:eta ~f:apply_unifier_distr
 
+(** Applies a newest-first list of recorded unifiers to a goal that has seen
+    none of them: oldest first, so that an evar a unifier introduces on its
+    right-hand side is then bound by the later unifier that binds it. *)
+let apply_unifiers_recorded (unifiers : unifier list) (q : assertion) :
+    assertion =
+  apply_unifiers (List.rev unifiers) q
+
+let apply_unifiers_recorded_expr (unifiers : unifier list) (e : typed_expr) :
+    typed_expr =
+  apply_unifiers_expr (List.rev unifiers) e
+
 (** Check that a unifier doesn't depend on variables defined below the
     existential variable it's unifying. *)
 let checks_unifier_deps (lambda : quantified_identifier list) (u : unifier) :

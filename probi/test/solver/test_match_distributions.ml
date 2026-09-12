@@ -44,14 +44,7 @@ let find_matching ?(push_forward = true) ?(match_precise = true) ?(lambda = [])
   find_matching_distr ~push_forward ~match_precise ctx lambda [] p0 e mu
 
 (* ========================================================================== *)
-(* find_matching_distr: a pair target is not this function's job *)
-
-(* Splitting a pair-typed goal used to be a fallback in here. It is done at the
-   goal level now -- Ir.Transformations.split_indep_prod for a ground IndepProd
-   and Solver.Indep_split_step for an unresolved evar -- so that each half
-   becomes a Q-conjunct the whole solver can work on. These pin that the search
-   itself declines, which is what makes the guard in Indep_split_step recurse
-   into a pair-typed half rather than ask about it whole. *)
+(* find_matching_distr: splitting a pair target is not this function's job *)
 
 let%expect_test
     "a ground IndepProd against separate P facts is not matched here" =
@@ -65,6 +58,20 @@ let%expect_test "an unresolved evar at a pair type is not matched here" =
     (mk_dist_evar "?mu" (TPair (TBoolean, TIntegerBounded 10)))
   |> print_result;
   [%expect {| None |}]
+
+let%expect_test
+    "an unresolved evar at a pair type is matched here if the pair is explicit \
+     in P" =
+  let p0 = aoat (Dist (pair12, IndepProd (flip, unif10))) in
+  find_matching p0 pair12
+    (mk_dist_evar "?mu" (TPair (TBoolean, TIntegerBounded 10)))
+  |> print_result;
+  [%expect
+    {|
+    DMDist ((x1{1} , x2{1}), Ber(0.50) ⊗ U(10))
+    rest:
+    unifiers: [?mu := Ber(0.50) ⊗ U(10)]
+    |}]
 
 (* The projections of such a goal, on the other hand, are matched here as
    ordinary targets -- including through UNIF-TRANS, which is what makes the

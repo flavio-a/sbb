@@ -17,9 +17,7 @@ type guard = Z3.context -> goal -> Ir.Expr.typed_expr -> bool
 
 val guard_both : guard
 (** Fires only when the ordinary distribution search can match *both*
-    projections of [E] against a fresh evar. That is essentially the
-    precondition the match-level pair split used to enforce, so it is the
-    closest analogue of the behaviour this step replaces.
+    projections of [E] against a fresh evar.
 
     A half that is itself pair-typed is recursed into rather than asked about
     whole -- it will be split in its turn, and the distribution search has no
@@ -74,10 +72,7 @@ val make_step_q_alternatives :
 
     A goal [E ~ ?µ] with [E] pair-typed says nothing about whether [E]'s two
     components are independent. Choosing [?µ := ?µ1 ⊗ ?µ2] decides that they
-    are, which {!Ir.Transformations.split_indep_prod} then turns into
-    [fst E ~ ?µ1 * snd E ~ ?µ2] -- two ordinary conjuncts, each free to be
-    proved by any rule in the solver rather than only by the distribution
-    search. That is sound (it proves a stronger goal) but not invertible: the
+    are, which is sound (it proves a stronger goal) but not invertible: the
     components may well be correlated, and then the choice is a dead end. Hence
     alternatives to backtrack over, and hence [guard].
 

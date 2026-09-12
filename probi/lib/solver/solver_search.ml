@@ -59,20 +59,20 @@ let solver_search (ctx : Z3.context) (solver : Z3.Solver.solver) (state : goal)
         with
         | Some solved -> solved
         | None -> (
-            myprint ">>> Not solved with make_step_q, trying instantiation";
+            myprint ">>> Not solved, trying instantiation";
             (* Instantiate conditionings, commit to it *)
             match instantiate_conditioning_max_size ~strategy:go state info with
-            | Progress ((), info') ->
+            | Progress _ as res ->
                 myprint ">>> Solved with instantiation";
-                Progress ((), info')
+                res
             | Unsolvable _ -> (
-                myprint ">>> Not solved with instantiation, failure";
+                myprint ">>> Not solved, failure";
                 (* SMT is the last *)
                 match solve_goal_precise ctx solver state info with
                 | Unsolvable reason -> fail reason info
-                | Progress ((), info') ->
-                    myprint ">>> Not solved with instantiation, solved with SMT";
-                    Progress ((), info'))))
+                | Progress _ as res ->
+                    myprint ">>> Solved with SMT";
+                    res)))
   (* Tries each alternative in turn, keeping the first whose subtree closes.
      Unlike every other step here these do not commit: an alternative either
      takes a premise leaf away or decides an independence, so a wrong choice is
@@ -86,8 +86,7 @@ let solver_search (ctx : Z3.context) (solver : Z3.Solver.solver) (state : goal)
     | [] -> None
     | alternatives ->
         myprint
-          (Printf.sprintf
-             ">>> Not solved with make_step_q, trying %d %s alternatives"
+          (Printf.sprintf ">>> Not solved, trying %d %s alternatives"
              (List.length alternatives) name);
         List.find_mapi alternatives ~f:(fun i alternative ->
             myprint (Printf.sprintf ">>> %s alternative %d" name i);
@@ -100,10 +99,10 @@ let solver_search (ctx : Z3.context) (solver : Z3.Solver.solver) (state : goal)
                       (Printf.sprintf ">>> %s alternative %d is a dead end" name
                          i);
                     None
-                | Progress ((), info'') ->
+                | Progress _ as res ->
                     myprint
                       (Printf.sprintf ">>> Solved with %s alternative %d" name i);
-                    Some (Progress ((), info''))))
+                    Some res))
   and try_push_forward (state : goal) (info : step_info) :
       unit step_output option =
     if not (push_forward_backtracking ()) then None

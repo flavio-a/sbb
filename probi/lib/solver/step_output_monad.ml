@@ -121,15 +121,4 @@ let modify_unifiers (f : unifier list -> unifier list) : unit step_stmonad =
     recorded list is newest-first through and through. *)
 let record_introduced (evars : introduced_evar list) : unit step_stmonad =
   bind get ~f:(fun info ->
-      put { info with introduced = List.rev evars @ info.introduced })
-
-(** Applies a newest-first list of recorded unifiers to a goal that has seen
-    none of them: oldest first, so that an evar a unifier introduces on its
-    right-hand side is then bound by the later unifier that binds it. *)
-let apply_unifiers_recorded (unifiers : unifier list)
-    (q : Ir.Assertions.assertion) : Ir.Assertions.assertion =
-  apply_unifiers (List.rev unifiers) q
-
-let apply_unifiers_recorded_expr (unifiers : unifier list)
-    (e : Ir.Expr.typed_expr) : Ir.Expr.typed_expr =
-  apply_unifiers_expr (List.rev unifiers) e
+      put { info with introduced = List.rev_append evars info.introduced })
