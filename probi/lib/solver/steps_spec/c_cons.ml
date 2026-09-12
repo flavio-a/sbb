@@ -67,11 +67,14 @@ let c_cons_inner ?(pushforward_ctx : Z3.context option)
     ~(only_invertible : bool) ({ prog_vars; lambda; gamma; p; q } : goal) :
     goal option =
   (* Check that both p and q are conditioning with the same eta at top level *)
-  let%bind { eta; v; p = p'; exprs = exprsp } = is_conditioning p in
-  let%bind { eta = etaq; v = vq; p = q'; exprs = exprsq } = is_conditioning q in
+  let%bind ({ eta; v; p = p' } as p_cond) = is_conditioning p in
+  let%bind ({ eta = etaq; v = vq; p = q' } as q_cond) = is_conditioning q in
   (* If "only_invertible" looks for an expression in the intersection *)
   let%bind () =
-    Option.some_if ((not only_invertible) || expr_common exprsp exprsq) ()
+    Option.some_if
+      ((not only_invertible)
+      || expr_common (partition_exprs p_cond) (partition_exprs q_cond))
+      ()
   in
   (* Check the two distributions line up *)
   let%bind relation = relate_binders ?pushforward_ctx eta etaq in

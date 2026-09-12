@@ -42,7 +42,9 @@ let rec check_mu_uniform (mu : distribution) : basic_var_type option =
     - (2) it doesn't pull all the tricks, but only attempts basic matching.
 
     - the simple [E ~ µ] matches
-    - a conditional [C µ -> v . |v = E|] matches *)
+    - a conditional [C µ -> v . |v = E|] matches: deliberately only the aliases
+      of [v] ({!Ir.Assertions.partition_exprs}), not the other equations of the
+      body -- this is the light-weight check [check_determinism] runs. *)
 let find_ownership (p0 : assertion) (e : typed_expr) : unit option =
   let e = recompute_types e in
   let p0 = simplify_and_star p0 in
@@ -53,9 +55,9 @@ let find_ownership (p0 : assertion) (e : typed_expr) : unit option =
     | And _ -> None
     | Exist (_, _, _) -> None
     | Dist (e1, _mu1) -> Option.some_if (matches (recompute_types e1)) ()
-    | Conditioning { exprs; _ } ->
-        (* Look for an expression that matches E *)
-        let%bind _ = List.find exprs ~f:matches in
+    | Conditioning cond ->
+        (* Look for a partition expression that matches E *)
+        let%bind _ = List.find (partition_exprs cond) ~f:matches in
         return ()
     | Star ps -> List.find_map ~f:go ps (* Find if there's any match *)
   in

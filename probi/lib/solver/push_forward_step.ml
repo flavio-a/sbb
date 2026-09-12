@@ -67,8 +67,9 @@ let make_step_q_alternatives (ctx : Z3.context) (state : goal) :
   (* A conditioning is justified by any of the expressions partitioning it, so
      those multiply the alternatives too. *)
   let matches_for_conditioning ~(match_precise : bool)
-      ({ eta; exprs; _ } : decorated_conditioning) : distr_match_result list =
-    List.concat_map exprs ~f:(fun e -> matches_per_premise ~match_precise e eta)
+      ({ eta; _ } as cond : decorated_conditioning) : distr_match_result list =
+    List.concat_map (partition_exprs cond) ~f:(fun e ->
+        matches_per_premise ~match_precise e eta)
   in
   match q.p with
   | Dist (e, mu) ->

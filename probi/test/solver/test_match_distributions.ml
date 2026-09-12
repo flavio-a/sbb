@@ -18,6 +18,11 @@ let unif10 = Uniform 10
 let mk_dist_evar (id : string) (tau : basic_var_type) : distribution =
   dist_var ~qualifier:VarExistential id tau
 
+(* [|v = e|], the body making [e] partition a conditioning on [v] *)
+let alias (v : string) (e : typed_expr) : assertion =
+  Sure (binop_at Equal TBoolean (var_e ~qualifier:VarConditioning v e.tau) e)
+  |> aoat
+
 let string_of_distr_match (dm : distr_match) : string =
   match dm with
   | DMDist (e, mu) ->
@@ -171,8 +176,7 @@ let%expect_test "a conditioning is not pushed forward along a projection" =
      singletons and C-CONS could not be applied soundly afterwards. The same
      premise as a plain Dist leaf matches (first test above). *)
   let p0 =
-    Conditioning { eta = mu123; v = "v12"; exprs = [ pair12 ]; p = pure_true }
-    |> aoat
+    Conditioning { eta = mu123; v = "v12"; p = alias "v12" pair12 } |> aoat
   in
   find_matching p0 x2 (mk_dist_evar "nu" (TIntegerBounded 10)) |> print_result;
   [%expect {| None |}]
@@ -209,13 +213,7 @@ let%expect_test "a conditioning is pushed forward along an injective function" =
   let len = var_e "len" TInteger in
   let p0 =
     aoat
-      (Conditioning
-         {
-           eta = dist_var "mu" TInteger;
-           v = "l";
-           exprs = [ len ];
-           p = pure_true;
-         })
+      (Conditioning { eta = dist_var "mu" TInteger; v = "l"; p = alias "l" len })
   in
   find_matching p0
     (binop_at Plus TInteger len (int_e 1))

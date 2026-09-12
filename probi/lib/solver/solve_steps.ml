@@ -31,16 +31,14 @@ let c_unit_r (e : typed_expr) (mu : distribution) (v : identifier) :
   {
     eta = mu;
     v;
-    exprs = [ e ];
     p =
       Sure ({ expr = Binop (Equal, v_expr, e); tau = TBoolean } |> simplify_expr)
       |> aoat;
   }
 
-let c_frame ({ eta; v; exprs; p } : decorated_conditioning)
-    (ps : assertion list) : assertion =
-  Conditioning
-    { eta; v; exprs; p = Star (p :: ps) |> aoat |> simplify_and_star }
+let c_frame ({ eta; v; p } : decorated_conditioning) (ps : assertion list) :
+    assertion =
+  Conditioning { eta; v; p = Star (p :: ps) |> aoat |> simplify_and_star }
   |> aoat
 
 type step_inner_param = {
@@ -197,10 +195,10 @@ let make_step_q_inner ~(push_forward : bool) (ctx : Z3.context)
           (* Not found: goes on *)
           return (SIContinue (false, params))
       | Some found -> apply_dist_match ctx params e mu found)
-  | Conditioning { eta; v = _; exprs; p = p' } -> (
+  | Conditioning ({ eta; v = _; p = p' } as cond) -> (
       (* Q' is a conditioning: looks for a matching distribution in P *)
       match
-        List.find_map exprs ~f:(fun e ->
+        List.find_map (partition_exprs cond) ~f:(fun e ->
             find_matching_distr ~push_forward ~match_precise:p'.precise ctx
               lambda gamma p e eta)
       with
@@ -284,10 +282,10 @@ let make_step_q ~(push_forward : bool) (ctx : Z3.context) (state : goal) :
       in
       let new_lambda = lambda @ [ QIExistential (x', tau_x) ] in
       return { prog_vars; lambda = new_lambda; gamma; p; q = q' }
-  | Conditioning { eta; v; exprs; p = q' } -> (
+  | Conditioning ({ eta; v; p = q' } as cond) -> (
       (* Q is a conditioning: looks for a matching distribution in P and applies C-CONS *)
       match
-        List.find_map exprs ~f:(fun e ->
+        List.find_map (partition_exprs cond) ~f:(fun e ->
             find_matching_distr ~push_forward ~match_precise:q'.precise ctx
               lambda gamma p e eta)
       with

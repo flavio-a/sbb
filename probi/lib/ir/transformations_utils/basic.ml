@@ -18,8 +18,8 @@ let rec simplify_and_star (p : assertion) : assertion =
     match p.p with
     | Pure _ | Sure _ | Dist _ | Relational _ -> aoat p.p
     | Exist (x, tau, p) -> Exist (x, tau, simplify_and_star p) |> aoat
-    | Conditioning { eta; v; p; exprs } ->
-        Conditioning { eta; v; exprs; p = simplify_and_star p } |> aoat
+    | Conditioning { eta; v; p } ->
+        Conditioning { eta; v; p = simplify_and_star p } |> aoat
     | And ps -> (
         List.map ps ~f:simplify_and_star
         |> List.concat_map ~f:and_to_list
@@ -35,10 +35,7 @@ let rec simplify_and_star (p : assertion) : assertion =
 
 (** Given an assertion, returns the list of assertions in the top level bunch,
     ie. in the biggest tree of *- and ∧-conjuncts *)
-let rec bunched_assertions (p : assertion) : assertion list =
-  match p.p with
-  | And ps | Star ps -> List.concat_map ~f:bunched_assertions ps
-  | Pure _ | Exist _ | Sure _ | Conditioning _ | Relational _ | Dist _ -> [ p ]
+let bunched_assertions = Assertions.bunched_assertions
 
 let is_sure_pure (p : assertion) : bool =
   match p.p with
@@ -50,8 +47,8 @@ let rec sure_no_and_inner (p : assertion) : assertion =
   match p.p with
   | Pure _ | Sure _ | Dist _ | Relational _ -> p
   | Exist (x, tau, p) -> Exist (x, tau, sure_no_and_inner p) |> aoat
-  | Conditioning { eta; v; p; exprs } ->
-      Conditioning { eta; v; exprs; p = sure_no_and_inner p } |> aoat
+  | Conditioning { eta; v; p } ->
+      Conditioning { eta; v; p = sure_no_and_inner p } |> aoat
   | Star _ | And _ ->
       let rest, sures = sure_no_and_helper p in
       Star (rest :: sures) |> aoat
@@ -63,8 +60,8 @@ and sure_no_and_helper (p : assertion) : assertion * assertion list =
   match p.p with
   | Pure _ | Sure _ | Dist _ | Relational _ -> (p, [])
   | Exist (x, tau, p) -> (Exist (x, tau, sure_no_and_inner p) |> aoat, [])
-  | Conditioning { eta; v; p; exprs } ->
-      (Conditioning { eta; v; exprs; p = sure_no_and_inner p } |> aoat, [])
+  | Conditioning { eta; v; p } ->
+      (Conditioning { eta; v; p = sure_no_and_inner p } |> aoat, [])
   | Star ps ->
       let sures_top, rest = List.partition_tf ps ~f:is_sure_pure in
       let rest', sures_inner =

@@ -18,9 +18,6 @@ type assertion = {
 and decorated_conditioning = {
   eta : distribution;
   v : identifier;
-  exprs : typed_expr list;
-      (* Expressions |E = v| that partitions a conditioning. We only store the
-         E (v must be the conditioning variable) *)
   p : assertion;
 }
 
@@ -35,6 +32,72 @@ and assertion_tree =
   | Conditioning of decorated_conditioning
 [@@deriving eq, show { with_path = false }]
 
+(** Given an assertion, returns the list of assertions in the top level bunch,
+    ie. in the biggest tree of *- and ∧-conjuncts *)
+let rec bunched_assertions (p : assertion) : assertion list =
+  match p.p with
+  | And ps | Star ps -> List.concat_map ~f:bunched_assertions ps
+  | Pure _ | Exist _ | Sure _ | Conditioning _ | Relational _ | Dist _ -> [ p ]
+
+(** See the [.mli]. *)
+let sure_equalities (p : assertion) : (typed_expr * typed_expr) list =
+  bunched_assertions p
+  |> List.concat_map ~f:(fun p' ->
+      match p'.p with Sure b -> split_and b | _ -> [])
+  |> List.filter_map ~f:(fun b ->
+      match b.expr with Binop (Equal, a1, a2) -> Some (a1, a2) | _ -> None)
+
+(** See the [.mli]. *)
+let partition_exprs ({ eta; v; p } : decorated_conditioning) : typed_expr list =
+  (* The projections applied to v to reach an expression, outermost last: [snd
+     (fst v)] is [[First; Second]], v itself is [[]]. *)
+  let rec path_of (e : typed_expr) : expr_un_op list option =
+    match e.expr with
+    | Id x when equal_identifier v x.id -> Some []
+    | Unop (((First | Second) as op), e') ->
+        Option.map (path_of e') ~f:(fun path -> path @ [ op ])
+    | _ -> None
+  in
+  (* Both orientations, since the body is not normalized: a fresh [c_unit_r]
+     body has v on the left, [simplify_expr] may put it on the right. *)
+  let entries =
+    List.concat_map (sure_equalities p) ~f:(fun (a1, a2) ->
+        List.filter_map
+          [ (a1, a2); (a2, a1) ]
+          ~f:(fun (proj, other) ->
+            Option.map (path_of proj) ~f:(fun path -> (path, other))))
+  in
+  let equal_path = List.equal equal_expr_un_op in
+  (* At [path], of type [tau]: the equations on [path] itself, in body order,
+     then every pair one can put together from the aliases of the two
+     components -- so an alias split by [simplify_expr] into its components is
+     found again. *)
+  let rec reassemble (path : expr_un_op list) (tau : basic_var_type) :
+      typed_expr list =
+    let direct =
+      List.filter_map entries ~f:(fun (path', e) ->
+          Option.some_if (equal_path path path') e)
+    in
+    let pairs =
+      match tau with
+      | TPair (t1, t2) ->
+          List.concat_map
+            (reassemble (path @ [ First ]) t1)
+            ~f:(fun e1 ->
+              List.map
+                (reassemble (path @ [ Second ]) t2)
+                ~f:(fun e2 ->
+                  { expr = Binop (Comma, e1, e2); tau = TPair (e1.tau, e2.tau) }))
+      | TBoolean | TIntegerBounded _ | TInteger | TReal -> []
+    in
+    direct @ pairs
+  in
+  (* Order-preserving dedup: [|v = x| * |v = x|] aliases x once *)
+  reassemble [] (output_type_of_distribution eta)
+  |> List.fold ~init:[] ~f:(fun acc e ->
+      if List.mem acc e ~equal:equal_typed_expr then acc else e :: acc)
+  |> List.rev
+
 (** Check if an assertion is precise (conservative approximation) *)
 let compute_is_precise (p : assertion_tree) : bool =
   match p with
@@ -44,8 +107,8 @@ let compute_is_precise (p : assertion_tree) : bool =
   | Exist _ -> false
   | Dist _ -> true
   | Sure _ -> true
-  | Conditioning { p; eta = _eta; v = _v; exprs } ->
-      (not (List.is_empty exprs)) && p.precise
+  | Conditioning ({ p; _ } as cond) ->
+      (not (List.is_empty (partition_exprs cond))) && p.precise
   | Relational _ -> false
 
 let assertion_of_assertion_tree ?(and_star_simplified : bool = false)
@@ -96,8 +159,7 @@ let rec fv (p : assertion) : var_set =
   | Exist (x, _t, p) -> remove (fv p) x
   | Dist (a, mu) -> union (fv_expr a) (fv_distribution mu)
   | Sure b -> fv_expr b
-  | Conditioning { eta; v; p; exprs = _ } ->
-      union (fv_distribution eta) (remove (fv p) v)
+  | Conditioning { eta; v; p } -> union (fv_distribution eta) (remove (fv p) v)
   | Relational b -> fv_expr b
 
 (* Substitutions *)
@@ -115,16 +177,11 @@ let rec rename_variable (oldx : identifier) (newx : annotated_identifier)
     | Dist (ia, mu) ->
         Dist (rename_var_expr oldx newx ia, rename_var_distribution oldx newx mu)
     | Sure b -> Sure (rename_var_expr oldx newx b)
-    | Conditioning { eta; v; p; exprs } ->
+    | Conditioning { eta; v; p } ->
         if equal_identifier v oldx then p.p
         else
           Conditioning
-            {
-              eta = rename_var_distribution oldx newx eta;
-              v;
-              p = r p;
-              exprs = List.map ~f:(rename_var_expr oldx newx) exprs;
-            }
+            { eta = rename_var_distribution oldx newx eta; v; p = r p }
     | Relational ib -> Relational (rename_var_expr oldx newx ib))
   |> aoat
 
@@ -152,14 +209,11 @@ let replace_var (x : annotated_identifier) (v : value) (p : assertion) :
       | Sure b ->
           let%map b = replace_var_expr x v b in
           Sure b
-      | Conditioning { eta; v = v_cond; p; exprs } ->
+      | Conditioning { eta; v = v_cond; p } ->
           if equal_identifier v_cond x.id then return p.p
           else
-            let%bind p' = go p in
-            let%map exprs' =
-              List.map ~f:(replace_var_expr x v) exprs |> Or_error.all
-            in
-            Conditioning { eta; v = v_cond; p = p'; exprs = exprs' }
+            let%map p' = go p in
+            Conditioning { eta; v = v_cond; p = p' }
       | Relational ib ->
           let%map ib' = replace_var_expr x v ib in
           Relational ib')
@@ -191,14 +245,11 @@ let subst_var (x : annotated_identifier) (subst : typed_expr) (p : assertion) :
       | Sure b ->
           let%map b = subst_var_expr x subst b in
           Sure b
-      | Conditioning { eta; v = v_cond; p; exprs } ->
+      | Conditioning { eta; v = v_cond; p } ->
           if equal_identifier v_cond x.id then return p.p
           else
-            let%bind p' = go p in
-            let%map exprs' =
-              List.map ~f:(subst_var_expr x subst) exprs |> Or_error.all
-            in
-            Conditioning { eta; v = v_cond; p = p'; exprs = exprs' }
+            let%map p' = go p in
+            Conditioning { eta; v = v_cond; p = p' }
       | Relational ib ->
           let%map ib' = subst_var_expr x subst ib in
           Relational ib')
@@ -252,15 +303,11 @@ let replace_distr (x : annotated_identifier) (eta : distribution)
     | Exist (name, tau, p) ->
         let%map p = if equal_identifier name x.id then return p else go p in
         Exist (name, tau, p) |> aoat
-    | Conditioning { eta = eta_cond; v = v_cond; p; exprs } ->
+    | Conditioning { eta = eta_cond; v = v_cond; p } ->
         if equal_identifier v_cond x.id then return p
         else
           let%bind p' = go p in
-          let%bind eta_cond = replace_distr_distribution x eta eta_cond in
-          let%map exprs' =
-            List.map ~f:(replace_distr_expr x eta) exprs |> Or_error.all
-          in
-          Conditioning { eta = eta_cond; v = v_cond; p = p'; exprs = exprs' }
-          |> aoat
+          let%map eta_cond = replace_distr_distribution x eta eta_cond in
+          Conditioning { eta = eta_cond; v = v_cond; p = p' } |> aoat
   in
   go p

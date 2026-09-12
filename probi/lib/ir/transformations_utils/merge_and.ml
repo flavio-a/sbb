@@ -148,6 +148,6 @@ let rec merge_and_dist (p : assertion) : assertion =
   | Exist (x, tau, p') ->
       let p'' = merge_and_dist p' in
       Exist (x, tau, p'') |> aoat
-  | Conditioning { eta; v; exprs; p } ->
+  | Conditioning { eta; v; p } ->
       let p' = merge_and_dist p in
-      Conditioning { eta; v; exprs; p = p' } |> aoat
+      Conditioning { eta; v; p = p' } |> aoat

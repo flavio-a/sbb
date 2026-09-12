@@ -13,17 +13,6 @@ open Base
 open Base.Or_error
 open Base.Or_error.Let_syntax
 
-(* Checks if p has the shape |E = v|. Returns Some E if true, None otherwise *)
-let match_partition_expression (v : identifier) (p : assertion) :
-    typed_expr option =
-  let is_v (a : typed_expr) : bool =
-    match a.expr with Id x -> equal_identifier v x.id | _ -> false
-  in
-  match p.p with
-  | Sure { expr = Binop (Equal, a1, a2); _ } ->
-      if is_v a1 then Some a2 else if is_v a2 then Some a1 else None
-  | _ -> None
-
 (** Check that one assertion is correctly defined given some variable typings,
     some other assertion definitions, and convert it to IR. *)
 let check_single_assertion_definitions (var_types : variables_environment)
@@ -81,16 +70,7 @@ let check_single_assertion_definitions (var_types : variables_environment)
                { var_type = TBasic eta_ot; qualifier = VarConditioning })
             p
         in
-        Conditioning
-          {
-            p = p';
-            eta = eta';
-            v;
-            exprs =
-              p' |> bunched_assertions
-              |> List.filter_map ~f:(match_partition_expression v);
-          }
-        |> aoat
+        Conditioning { p = p'; eta = eta'; v } |> aoat
     | Relational bi ->
         let%map bi' = Expr.convert_indexed_bexpr var_types bi in
         Relational bi' |> aoat

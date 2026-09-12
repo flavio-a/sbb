@@ -20,6 +20,12 @@ let v_eq : assertion =
 
 let true_e = bool_e true
 
+(* [|v = e| * p], the equation making [v] partition its conditioning *)
+let with_alias (v : string) (e : Ir.Expr.typed_expr) (p : assertion) : assertion
+    =
+  let v_e = var_e ~qualifier:VarConditioning v e.tau in
+  Star [ Sure (binop_at Equal TBoolean v_e e) |> aoat; p ] |> aoat
+
 let print_precise (p : assertion_tree) : unit =
   p |> aoat |> precise_assertion_of_assertion |> ok_exn_precise
   |> show_precise_assertion |> Show.line
@@ -27,11 +33,14 @@ let print_precise (p : assertion_tree) : unit =
 let%expect_test _ =
   print_precise
     (Conditioning
-       { eta = BernoulliI p_var; v = "v"; exprs = [ true_e ]; p = p_eq });
+       { eta = BernoulliI p_var; v = "v"; p = with_alias "v" true_e p_eq });
   [%expect
     {|
     { conds = [(Ber(p), "v")];
-      ps = [(PrecisePure { expr = p = 1.00; tau = Bool })] }
+      ps =
+      [(PreciseSure { expr = v = true; tau = Bool });
+        (PrecisePure { expr = p = 1.00; tau = Bool })]
+      }
     |}]
 
 let%expect_test _ =
@@ -39,17 +48,19 @@ let%expect_test _ =
     (Star
        [
          Conditioning
-           { eta = BernoulliI p_var; v = "v"; exprs = [ true_e ]; p = p_eq }
+           { eta = BernoulliI p_var; v = "v"; p = with_alias "v" true_e p_eq }
          |> aoat;
          Conditioning
-           { eta = BernoulliI p_var; v = "p"; exprs = [ true_e ]; p = p_eq }
+           { eta = BernoulliI p_var; v = "p"; p = with_alias "p" true_e p_eq }
          |> aoat;
        ]);
   [%expect
     {|
     { conds = [(Ber(p), "v@0"); (Ber(p), "p@1")];
       ps =
-      [(PrecisePure { expr = p = 1.00; tau = Bool });
+      [(PreciseSure { expr = v@0 = true; tau = Bool });
+        (PrecisePure { expr = p = 1.00; tau = Bool });
+        (PreciseSure { expr = p@1 = true; tau = Bool });
         (PrecisePure { expr = p@1 = 1.00; tau = Bool })]
       }
     |}]
@@ -59,17 +70,19 @@ let%expect_test _ =
     (Star
        [
          Conditioning
-           { eta = BernoulliI p_var; v = "v"; exprs = [ true_e ]; p = v_eq }
+           { eta = BernoulliI p_var; v = "v"; p = with_alias "v" true_e v_eq }
          |> aoat;
          Conditioning
-           { eta = BernoulliI p_var; v = "v"; exprs = [ true_e ]; p = v_eq }
+           { eta = BernoulliI p_var; v = "v"; p = with_alias "v" true_e v_eq }
          |> aoat;
        ]);
   [%expect
     {|
     { conds = [(Ber(p), "v@2"); (Ber(p), "v@3")];
       ps =
-      [(PrecisePure { expr = v@2 = false; tau = Bool });
+      [(PreciseSure { expr = v@2 = true; tau = Bool });
+        (PrecisePure { expr = v@2 = false; tau = Bool });
+        (PreciseSure { expr = v@3 = true; tau = Bool });
         (PrecisePure { expr = v@3 = false; tau = Bool })]
       }
     |}]

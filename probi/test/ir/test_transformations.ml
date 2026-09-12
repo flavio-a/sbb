@@ -9,6 +9,11 @@ let make_star ps = Star (List.map ps ~f:aoat)
 let make_and ps = And (List.map ps ~f:aoat)
 let make_sure n = Sure (int_e n)
 
+(* [|v = e|], the body making [e] partition a conditioning on [v] *)
+let alias (v : string) (e : Ir.Expr.typed_expr) : assertion =
+  Sure (binop_at Equal TBoolean (var_e ~qualifier:VarConditioning v e.tau) e)
+  |> aoat
+
 (** Prints [true] when the transformation produced what was expected, and both
     assertions otherwise, so a failure says how they differ. *)
 let check_equal (expected : assertion) (output : assertion) : unit =
@@ -143,23 +148,19 @@ let%expect_test "fires under Exist, under Star, and in a Conditioning's body" =
     {| ∃ mu : Distr(Bool) . (x1{1} ~ Ber(0.50) * x2{1} ~ U(10))   [fired: true] |}];
   make_star [ Sure (bool_e true); leaf.p ] |> aoat |> print_split;
   [%expect {| |true| * x1{1} ~ Ber(0.50) * x2{1} ~ U(10)   [fired: true] |}];
-  Conditioning { eta = flip; v = "v"; exprs = [ x1 ]; p = leaf }
+  Conditioning { eta = flip; v = "v"; p = Star [ alias "v" x1; leaf ] |> aoat }
   |> aoat |> print_split;
   [%expect
-    {| C Ber(0.50) -> v . (x1{1} ~ Ber(0.50) * x2{1} ~ U(10))   [fired: true] |}]
+    {| C Ber(0.50) -> v . (|(v = x1{1})| * x1{1} ~ Ber(0.50) * x2{1} ~ U(10))   [fired: true] |}]
 
 let%expect_test "a Conditioning's own eta is left alone" =
   (* Out of scope: the equivalent move nests two conditionings, and unlike [*]
      their order matters to the solver. See TODO.md. *)
   Conditioning
-    {
-      eta = IndepProd (flip, unif10);
-      v = "v";
-      exprs = [ pair x1 x2 ];
-      p = Sure (bool_e true) |> aoat;
-    }
+    { eta = IndepProd (flip, unif10); v = "v"; p = alias "v" (pair x1 x2) }
   |> aoat |> print_split;
-  [%expect {| C Ber(0.50) ⊗ U(10) -> v . (|true|)   [fired: false] |}]
+  [%expect
+    {| C Ber(0.50) ⊗ U(10) -> v . (|(v = (x1{1} , x2{1}))|)   [fired: false] |}]
 
 let%expect_test "shapes other than IndepProd do not fire" =
   let mu = dist_var "mu" (TPair (TBoolean, TIntegerBounded 10)) in

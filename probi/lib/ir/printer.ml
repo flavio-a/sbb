@@ -35,7 +35,7 @@ let rec string_of_assertion (p : Assertions.assertion) : string =
   | Dist (ei, mu) ->
       Printf.sprintf "%s ~ %s" (string_of_expr ei) (show_distribution mu)
   | Sure b -> Printf.sprintf "|%s|" (string_of_expr b)
-  | Conditioning { eta; v; p; exprs = _ } ->
+  | Conditioning { eta; v; p } ->
       Printf.sprintf "C %s -> %s . (%s)" (show_distribution eta) v
         (string_of_assertion p)
   | Relational b -> Printf.sprintf "|_ %s _|" (string_of_expr b)

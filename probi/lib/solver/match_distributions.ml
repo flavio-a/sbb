@@ -158,17 +158,18 @@ let find_matching_distr_equality ~(make_matches : matcher_builder)
         let%bind mu1' = matches ~require_injective:false e1 mu1 in
         let%bind unifiers = unify_distrs mu1' mu in
         return (DMDist (e, mu1'), [], unifiers)
-    | Conditioning { eta; v; exprs; p } ->
-        (* First, look for an expression that matches E. A conditioning is not
-           consumed but carried into C-CONS, so a rule that changes eta may
-           only fire when it preserves the fibres: see [require_injective]. *)
+    | Conditioning ({ eta; _ } as cond) ->
+        (* First, look for a partition expression that matches E. A
+           conditioning is not consumed but carried into C-CONS, so a rule
+           that changes eta may only fire when it preserves the fibres: see
+           [require_injective]. *)
         let%bind eta' =
-          List.find_map exprs ~f:(fun e1 ->
+          List.find_map (partition_exprs cond) ~f:(fun e1 ->
               matches ~require_injective:true e1 eta)
         in
         (* If there is one, checks if mu and eta are unifiable *)
         let%bind unifiers = unify_distrs eta' mu in
-        return (DMConditioning { eta; v; exprs; p }, [], unifiers)
+        return (DMConditioning cond, [], unifiers)
     | Star ps ->
         (* Goes through ps and gets a match *)
         let res, ps' = find_map_and_rest ps ~f:go in
@@ -188,7 +189,7 @@ let find_matching_distr ?(restrict_to : assertion option) ~(push_forward : bool)
   |> Stdlib.print_endline; *)
   (* A distribution can only justify a goal for an expression of its own output
      type. Every rule below preserves that by construction today, so this is a
-     guard rather than a filter -- but the [exprs] of a conditioning mix
+     guard rather than a filter -- but the partition expressions of a conditioning mix
      arities (|x1 = fst v| contributes x1 alongside the whole v), so a rule
      that builds a distribution out of the target rather than reusing the
      premise's would otherwise be asked to produce an ill-typed one. *)

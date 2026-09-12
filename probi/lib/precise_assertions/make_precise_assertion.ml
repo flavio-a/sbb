@@ -60,9 +60,10 @@ let rec precise_assertion_of_assertion (p : assertion) :
         ps = List.concat_map pps ~f:(fun pp -> pp.ps);
         conds = List.concat_map pps ~f:(fun pp -> pp.conds);
       }
-  | Conditioning { eta; v; p; exprs } ->
+  | Conditioning ({ eta; v; p } as cond) ->
       if not (is_finite_support eta) then not_encodable "Infinite conditioning"
-      else if List.is_empty exprs then imprecise "Imprecise conditioning"
+      else if List.is_empty (partition_exprs cond) then
+        imprecise "Imprecise conditioning"
       else
         let%map pp = precise_assertion_of_assertion p in
         { conds = (eta, v) :: pp.conds; ps = pp.ps }

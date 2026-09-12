@@ -49,8 +49,9 @@ let%expect_test _ =
     |> solver_of_syntax
   in
   cond |> print_assertion;
-  let exprs = (Ir.Assertions.is_conditioning cond |> Option.value_exn).exprs in
-  List.iter ~f:(fun a -> Ir.Printer.string_of_expr a |> Show.line) exprs;
+  Ir.Assertions.is_conditioning cond
+  |> Option.value_exn |> Ir.Assertions.partition_exprs
+  |> List.iter ~f:(fun a -> Ir.Printer.string_of_expr a |> Show.line);
   [%expect
     {|
     C Ber(0.50) -> v . ([(true ≠ v)] * |(c{1} = (k{1} ⊕ v))| * (k{1} ~ Ber(0.50) ∧ |(v = (k{1} ∨ m{1}))|) * m{1} ~ Ber(p) * |(v = c{2})|)
