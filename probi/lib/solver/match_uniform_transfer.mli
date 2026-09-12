@@ -7,7 +7,7 @@ open Ir.Assertions
 open State_t
 
 val match_uniform_transform :
-  match_precise:bool ->
+  allow_own_var_change:bool ->
   Z3.context ->
   quantified_identifier list ->
   typed_expr list ->
@@ -21,4 +21,10 @@ val match_uniform_transform :
 
     In other words, it matches [e2] if
     - [e2 = f(e1)] for some invertible f, and
-    - [e1 ~ U(n)] *)
+    - [e1 ~ U(n)]
+
+    The variables of [f] other than [e1] must be deterministic: quantified, or,
+    when [allow_own_var_change] is set, owned in P (rule OWN-VAR-CHANGE, which
+    rewrites P with a change of variable). The latter is only sound when the
+    match is precise and consumed whole -- not when it is carried into C-CONS.
+*)

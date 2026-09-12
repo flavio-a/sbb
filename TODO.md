@@ -102,6 +102,10 @@
       expressions. The match reports the reading `r`, and C-CONS relates the
       goal's binder `w` to P's `v` by the hypothesis `[w = r]` in Γ, which
       `As_rewrite` then substitutes -- no inverse is ever computed.
+    - `[w = r]` is only sound when `r` is a function of `v` and quantified
+      variables: against a conditioning, UNIF-TRANS runs with
+      `allow_own_var_change` off, since a merely owned (still random) variable
+      in `r` would give `w` different fibres than `v`
     - still not before the instantiation: `q10 = v0 ⊕ fst(vq)` with `vq` the
       pair-typed conditioning variable, and `Invert_functions` declines any
       pair-typed variable (see below)

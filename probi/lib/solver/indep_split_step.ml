@@ -66,8 +66,8 @@ let will_match (ctx : Z3.context) ({ lambda; gamma; p; _ } : goal)
             { var_type = TDistribution target.tau; qualifier = VarExistential };
         }
     in
-    find_matching_distr ~push_forward:false ~match_precise:true ctx lambda gamma
-      p target probe_mu
+    find_matching_distr ~push_forward:false ~allow_own_var_change:true ctx
+      lambda gamma p target probe_mu
     |> Option.is_some
   in
   let rec go (target : typed_expr) : bool =

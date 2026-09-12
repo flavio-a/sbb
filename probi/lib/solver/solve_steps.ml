@@ -188,8 +188,8 @@ let make_step_q_inner ~(push_forward : bool) (ctx : Z3.context)
   | Dist (e, mu) -> (
       (* Tries to find a matching distribution *)
       match
-        find_matching_distr ~push_forward ~match_precise:true ctx lambda gamma p
-          e mu
+        find_matching_distr ~push_forward ~allow_own_var_change:true ctx lambda
+          gamma p e mu
       with
       | None ->
           (* Not found: goes on *)
@@ -199,8 +199,8 @@ let make_step_q_inner ~(push_forward : bool) (ctx : Z3.context)
       (* Q' is a conditioning: looks for a matching distribution in P *)
       match
         List.find_map (partition_exprs cond) ~f:(fun e ->
-            find_matching_distr ~push_forward ~match_precise:p'.precise ctx
-              lambda gamma p e eta)
+            find_matching_distr ~push_forward ~allow_own_var_change:p'.precise
+              ctx lambda gamma p e eta)
       with
       | None ->
           (* Not found: goes on *)
@@ -249,8 +249,8 @@ let make_step_q ~(push_forward : bool) (ctx : Z3.context) (state : goal) :
   | Dist (e, mu) -> (
       (* Tries to find a matching distribution: if found, the goal is solved *)
       match
-        find_matching_distr ~push_forward ~match_precise:true ctx lambda gamma p
-          e mu
+        find_matching_distr ~push_forward ~allow_own_var_change:true ctx lambda
+          gamma p e mu
       with
       | Some found -> apply_top_dist_match state found
       | None -> fail QNotStep)
@@ -286,8 +286,8 @@ let make_step_q ~(push_forward : bool) (ctx : Z3.context) (state : goal) :
       (* Q is a conditioning: looks for a matching distribution in P and applies C-CONS *)
       match
         List.find_map (partition_exprs cond) ~f:(fun e ->
-            find_matching_distr ~push_forward ~match_precise:q'.precise ctx
-              lambda gamma p e eta)
+            find_matching_distr ~push_forward ~allow_own_var_change:q'.precise
+              ctx lambda gamma p e eta)
       with
       | Some found -> apply_top_conditioning_match state v found
       (* Fallback to SMT *)

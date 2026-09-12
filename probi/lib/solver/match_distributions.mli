@@ -26,7 +26,7 @@ type distr_match =
 val find_matching_distr :
   ?restrict_to:assertion ->
   push_forward:bool ->
-  match_precise:bool ->
+  allow_own_var_change:bool ->
   Z3.context ->
   quantified_identifier list ->
   typed_expr list ->
@@ -54,9 +54,17 @@ val find_matching_distr :
     [|e = v ⊕ c|] on a uniform [eta] matches through UNIF-TRANS and an injective
     [r] through the push-forward; the [r] found is reported in the
     [DMConditioning], since C-CONS must then relate the goal's binder to [v] as
-    [r], not by renaming.
+    [r], not by renaming. For that to be sound [r] must be a function of [v] and
+    quantified variables alone, so here the rules run with
+    [allow_own_var_change] off whatever the caller asked for.
 
     Arguments:
+    - [push_forward] enables the push-forward rule.
+    - [allow_own_var_change] lets UNIF-TRANS determinize the other variables of
+      the invertible function through OWN-VAR-CHANGE (a change of variable in P)
+      when they are owned in [p], rather than requiring them quantified. Only
+      sound when the goal being matched is precise. See
+      {!Match_uniform_transfer.match_uniform_transform}.
     - [ctx] is the Z3 context, needed by UNIF-TRANS to check invertibility.
     - [lambda] is Λ, the goal's list of quantified identifiers (order matters);
       used both to recognize constant expressions and to reject unifiers that

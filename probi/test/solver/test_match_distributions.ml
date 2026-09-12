@@ -45,9 +45,9 @@ let print_result (result : (distr_match * assertion list * unifier list) option)
 
 (** [find_matching_distr] with the flags every test below wants on, so that the
     two that vary one of them say so at the call site. *)
-let find_matching ?(push_forward = true) ?(match_precise = true) ?(lambda = [])
-    p0 e mu =
-  find_matching_distr ~push_forward ~match_precise ctx lambda [] p0 e mu
+let find_matching ?(push_forward = true) ?(allow_own_var_change = true)
+    ?(lambda = []) p0 e mu =
+  find_matching_distr ~push_forward ~allow_own_var_change ctx lambda [] p0 e mu
 
 (* ========================================================================== *)
 (* find_matching_distr: splitting a pair target is not this function's job *)
@@ -109,7 +109,7 @@ let ber25 = BernoulliF 0.25
    conditioning). *)
 let%expect_test "UNIF-TRANS not precise, program variable" =
   let p0 = Star [ aoat (Dist (k, flip)); aoat (Dist (m, ber25)) ] |> aoat in
-  find_matching ~match_precise:false
+  find_matching ~allow_own_var_change:false
     ~lambda:[ Solver.State_t.QIConditioning ("v", ber25) ]
     p0 (binop Xor k m) flip
   |> print_result;
@@ -119,7 +119,7 @@ let%expect_test "UNIF-TRANS not precise, program variable" =
    allowed even when the distribution is not precise. *)
 let%expect_test "UNIF-TRANS not precise, universal variable" =
   let p0 = Star [ aoat (Dist (k, flip)); aoat (Dist (m, ber25)) ] |> aoat in
-  find_matching ~match_precise:false
+  find_matching ~allow_own_var_change:false
     ~lambda:[ Solver.State_t.QIConditioning ("v", ber25) ]
     p0 (binop Xor k v) flip
   |> print_result;
@@ -294,6 +294,33 @@ let%expect_test
   find_matching (cond_q_eq (binop Xor v c_prog)) q (mk_dist_evar "?mu" TBoolean)
   |> print_result;
   [%expect {| None |}]
+
+let%expect_test
+    "a change of variable through an owned program variable is refused too" =
+  (* c is owned in P, so OWN-VAR-CHANGE would determinize it against a Dist
+     leaf; but the reading is carried into C-CONS as [w = v ⊕ c], where c is
+     still random, so w's fibres are not v's. Refused even though the caller
+     allows the rule. *)
+  let p0 =
+    Star [ aoat (Dist (c_prog, ber25)); cond_q_eq (binop Xor v c_prog) ]
+  in
+  find_matching ~allow_own_var_change:true (aoat p0) q
+    (mk_dist_evar "?mu" TBoolean)
+  |> print_result;
+  [%expect {| None |}]
+
+let%expect_test "the same owned variable is determinized against a Dist leaf" =
+  (* Sanity check for the test above: it is the conditioning that refuses the
+     rule, not the search as a whole. *)
+  let p0 = Star [ aoat (Dist (c_prog, ber25)); aoat (Dist (k, flip)) ] in
+  find_matching ~allow_own_var_change:true (aoat p0) (binop Xor k c_prog) flip
+  |> print_result;
+  [%expect
+    {|
+    DMDist ((k{1} ⊕ c{1}), Ber(0.50))
+    rest: c{1} ~ Ber(0.25)
+    unifiers: []
+    |}]
 
 let%expect_test "the target may be a function of the equation's side" =
   (* |x1 = v ⊕ c| justifies ¬x1: the reading is ¬(v ⊕ c), still invertible *)

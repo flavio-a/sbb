@@ -35,15 +35,28 @@ type matches_function = typed_expr -> distribution -> distribution option
     the image of µ1 through the function relating the two. [None] when the
     premise leaf does not justify the target at all. *)
 
-type matcher_builder = require_injective:bool -> typed_expr -> matches_function
+type matcher_builder =
+  require_injective:bool ->
+  allow_own_var_change:bool ->
+  typed_expr ->
+  matches_function
 (** Builds the {!matches_function} for one *target* expression E.
 
-    A builder rather than a plain {!matches_function} because
-    [require_injective] is decided by the *premise* leaf being looked at, not by
-    the target, so {!find_matching_distr_equality} instantiates the same builder
-    once per branch. A rule that only relates E and E1 ignores it; the ones that
-    change the distribution need it, because a conditioning may only be pushed
-    forward along an injective function. *)
+    A builder rather than a plain {!matches_function} because the two flags are
+    decided by the *premise* leaf being looked at, not by the target, so
+    {!find_matching_distr_equality} instantiates the same builder once per
+    branch. Both restrict what a rule may do when the leaf is a conditioning,
+    which is not consumed but carried into C-CONS, so the match must preserve
+    its fibres:
+    - [require_injective]: a rule that changes the distribution (the
+      push-forward) may only do so along an injective function. A rule that only
+      relates E and E1 ignores it.
+    - [allow_own_var_change]: whether UNIF-TRANS may determinize the other
+      variables of the function through OWN-VAR-CHANGE (see
+      {!Match_uniform_transfer.check_determinism}). Off for a conditioning:
+      C-CONS relates the binders as [w = r], which reads [r] as a function of
+      [v] and constants only, so a merely owned -- still random -- variable in
+      [r] would give [w] a different fibre than [v]. *)
 
 (* ========================================================================== *)
 (* Constant expressions *)
@@ -193,14 +206,15 @@ let readings_in_conditioning (cond : decorated_conditioning) (e : typed_expr) :
 
     [make_matches] is instantiated at [e] here, and, in a conditioning, at each
     reading [r] of [e] with [v] as the premise expression. See
-    {!matcher_builder}.
+    {!matcher_builder}. [allow_own_var_change] is what the builder gets against
+    a [Dist] leaf; against a conditioning it is off regardless.
 
     Not exposed in the [.mli]: every external caller goes through
     {!find_matching_distr}, which also handles constant expressions and
     dependency-checks the resulting unifiers. *)
 let find_matching_distr_equality ~(make_matches : matcher_builder)
-    (p0 : assertion) (e : typed_expr) (mu : distribution) :
-    (distr_match * assertion list * unifier list) option =
+    ~(allow_own_var_change : bool) (p0 : assertion) (e : typed_expr)
+    (mu : distribution) : (distr_match * assertion list * unifier list) option =
   let e = recompute_types e in
   let matches = make_matches e in
   let p0 = simplify_and_star p0 in
@@ -213,19 +227,24 @@ let find_matching_distr_equality ~(make_matches : matcher_builder)
         let e1 = recompute_types e1 in
         (* A leaf of P is consumed whole, so a rule that answers with a
            distribution other than mu1 is fine here without further ado. *)
-        let%bind mu1' = matches ~require_injective:false e1 mu1 in
+        let%bind mu1' =
+          matches ~require_injective:false ~allow_own_var_change e1 mu1
+        in
         let%bind unifiers = unify_distrs mu1' mu in
         return (DMDist (e, mu1'), [], unifiers)
     | Conditioning ({ eta; _ } as cond) ->
         (* The body tells what E is in terms of v; each such reading r is then
            matched against [v ~ eta] as a target of its own. A conditioning is
-           not consumed but carried into C-CONS, so a rule that changes eta
-           may only fire when it preserves the fibres: see
-           [require_injective]. *)
+           not consumed but carried into C-CONS, which relates the binders as
+           [w = r]: so a rule may only fire when it preserves the fibres, ie.
+           when [r] is a function of [v] and quantified variables alone. See
+           [require_injective] and [allow_own_var_change] in
+           {!matcher_builder}. *)
         let v_expr = conditioning_var_expr cond in
         let%bind r, eta' =
           List.find_map (readings_in_conditioning cond e) ~f:(fun r ->
-              make_matches ~require_injective:true r v_expr eta
+              make_matches ~require_injective:true ~allow_own_var_change:false r
+                v_expr eta
               |> Option.map ~f:(fun eta' -> (r, eta')))
         in
         (* If there is one, checks if mu and eta are unifiable *)
@@ -241,7 +260,7 @@ let find_matching_distr_equality ~(make_matches : matcher_builder)
 
 (** See the [.mli] for documentation. *)
 let find_matching_distr ?(restrict_to : assertion option) ~(push_forward : bool)
-    ~(match_precise : bool) (ctx : Z3.context)
+    ~(allow_own_var_change : bool) (ctx : Z3.context)
     (lambda : quantified_identifier list) (gamma : typed_expr list)
     (p : assertion) (e : typed_expr) (mu : distribution) :
     (distr_match * assertion list * unifier list) option =
@@ -270,17 +289,18 @@ let find_matching_distr ?(restrict_to : assertion option) ~(push_forward : bool)
       let searched = Option.value restrict_to ~default:p in
       let search ~(with_push_forward : bool) =
         find_matching_distr_equality
-          ~make_matches:(fun ~require_injective target e1 mu1 ->
+          ~make_matches:(fun
+              ~require_injective ~allow_own_var_change target e1 mu1 ->
             if
               are_expr_equal e1 target
-              || match_uniform_transform ~match_precise ctx lambda gamma p e1
-                   mu1 target
+              || match_uniform_transform ~allow_own_var_change ctx lambda gamma
+                   p e1 mu1 target
             then Some mu1
             else if with_push_forward then
               Match_push_forward.push_forward ~require_injective ctx e1 mu1
                 target
             else None)
-          searched e mu
+          ~allow_own_var_change searched e mu
       in
       (* Two passes rather than one matcher that falls through, so that the
          push-forward is last across the *whole* premise and not just within

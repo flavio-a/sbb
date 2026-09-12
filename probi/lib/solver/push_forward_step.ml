@@ -49,12 +49,12 @@ let make_step_q_alternatives (ctx : Z3.context) (state : goal) :
      best a step that has already happened -- and at worst does not terminate,
      since a match whose conjunct-level step makes no progress on its own hands
      back the very goal it came from. *)
-  let matches_per_premise ~(match_precise : bool) (e : typed_expr)
+  let matches_per_premise ~(allow_own_var_change : bool) (e : typed_expr)
       (mu : distribution) : distr_match_result list =
     List.filter_mapi p_conjuncts ~f:(fun j pj ->
         let search ~(push_forward : bool) =
-          find_matching_distr ~restrict_to:pj ~push_forward ~match_precise ctx
-            lambda gamma p e mu
+          find_matching_distr ~restrict_to:pj ~push_forward
+            ~allow_own_var_change ctx lambda gamma p e mu
         in
         match search ~push_forward:false with
         | Some _ -> None
@@ -66,17 +66,17 @@ let make_step_q_alternatives (ctx : Z3.context) (state : goal) :
   in
   (* A conditioning is justified by any of the expressions partitioning it, so
      those multiply the alternatives too. *)
-  let matches_for_conditioning ~(match_precise : bool)
+  let matches_for_conditioning ~(allow_own_var_change : bool)
       ({ eta; _ } as cond : decorated_conditioning) : distr_match_result list =
     List.concat_map (partition_exprs cond) ~f:(fun e ->
-        matches_per_premise ~match_precise e eta)
+        matches_per_premise ~allow_own_var_change e eta)
   in
   match q.p with
   | Dist (e, mu) ->
-      matches_per_premise ~match_precise:true e mu
+      matches_per_premise ~allow_own_var_change:true e mu
       |> List.map ~f:(apply_top_dist_match state)
   | Conditioning ({ v; p = q'; _ } as cond) ->
-      matches_for_conditioning ~match_precise:q'.precise cond
+      matches_for_conditioning ~allow_own_var_change:q'.precise cond
       |> List.map ~f:(apply_top_conditioning_match state v)
   | Star qs ->
       (* Q-conjunct outer, premise conjunct inner, so the order the caller
@@ -86,10 +86,10 @@ let make_step_q_alternatives (ctx : Z3.context) (state : goal) :
           let applied f found = f found >>| goal_of_step_inner_output in
           match q'.p with
           | Dist (e, mu) ->
-              matches_per_premise ~match_precise:true e mu
+              matches_per_premise ~allow_own_var_change:true e mu
               |> List.map ~f:(applied (apply_dist_match params e mu))
           | Conditioning ({ p = q''; _ } as cond) ->
-              matches_for_conditioning ~match_precise:q''.precise cond
+              matches_for_conditioning ~allow_own_var_change:q''.precise cond
               |> List.map ~f:(applied (apply_conditioning_match params))
           | Pure _ | Sure _ | Relational _ | And _ | Exist _ | Star _ -> [])
   | Pure _ | Sure _ | Relational _ | And _ | Exist _ -> []

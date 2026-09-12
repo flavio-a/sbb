@@ -67,10 +67,13 @@ let find_ownership (p0 : assertion) (e : typed_expr) : unit option =
 
     A variable [y] is determinizable in P if
     - [y] is already deterministic (ie. quantified)
-    - P entails ownership of [y] and the distribution to match is precise
+    - P entails ownership of [y], when [allow_own_var_change] is set
 
     The second condition is based on rule OWN-VAR-CHANGE, that allows to perform
-    a change of variable in P.
+    a change of variable in P. It is up to the caller to say whether the rule is
+    applicable: it is sound when the thing to match is precise, and not when the
+    match is carried into C-CONS (see
+    {!Match_distributions.find_matching_distr_equality}).
 
     Note this check is NON-CONSUMING: a change of variable rewrites P, it does
     not spend any of its resources. So [p] here may (and should) be the whole
@@ -82,7 +85,7 @@ let find_ownership (p0 : assertion) (e : typed_expr) : unit option =
 
     Corner cut: currently the check if [y] is owned in P is very light, it
     doesn't use the full matching facility. This is to keep recursion at bay. *)
-let check_determinism ~(match_precise : bool)
+let check_determinism ~(allow_own_var_change : bool)
     (lambda : quantified_identifier list) (p : assertion)
     (y_vex : annotated_identifier list) : unit option =
   let lambda_vars = List.map lambda ~f:to_identifier in
@@ -97,8 +100,10 @@ let check_determinism ~(match_precise : bool)
     in
     find_ownership p y_expr
   in
-  (* Helper that only triggers if the thing to match is precise *)
-  let is_owned = if match_precise then is_owned_in_p else Fn.const None in
+  (* OWN-VAR-CHANGE, only when the caller allows it *)
+  let is_owned =
+    if allow_own_var_change then is_owned_in_p else Fn.const None
+  in
   let is_deterministic y =
     first_some_thunk (is_quantified y) (fun () -> is_owned y)
   in
@@ -117,10 +122,15 @@ let check_f_inv (ctx : Z3.context) (e1 : typed_expr)
 
     In other words, it matches [e2] if
     - [e2 = f(e1)] for some invertible f, and
-    - [e1 ~ U(n)] *)
-let match_uniform_transform_option ~(ctx : Z3.context) ~(match_precise : bool)
-    (lambda : quantified_identifier list) (p : assertion) (e1 : typed_expr)
-    (mu : distribution) (e2 : typed_expr) : unit option =
+    - [e1 ~ U(n)]
+
+    [allow_own_var_change] says whether the other variables of [f] may be
+    determinized through OWN-VAR-CHANGE, or must already be quantified: see
+    {!check_determinism}. *)
+let match_uniform_transform_option ~(ctx : Z3.context)
+    ~(allow_own_var_change : bool) (lambda : quantified_identifier list)
+    (p : assertion) (e1 : typed_expr) (mu : distribution) (e2 : typed_expr) :
+    unit option =
   (* mu1 must be uniform *)
   let%bind tau_mu1 = check_mu_uniform mu in
   (* Printf.sprintf "match_unif_transform %s ~ %s \n %s" (show_typed_expr e1)
@@ -151,16 +161,16 @@ let match_uniform_transform_option ~(ctx : Z3.context) ~(match_precise : bool)
     |> List.filter ~f:(fun y -> not (equal_identifier e1_name y.id))
   in
   (* P entails "determinization" of all variables in y_vec *)
-  let%bind () = check_determinism ~match_precise lambda p y_vec in
+  let%bind () = check_determinism ~allow_own_var_change lambda p y_vec in
   (* e2' defines a function invertible in e1_name, for every value of y_vec *)
   let%bind () = check_f_inv ctx e2' y_vec e1_var in
   (* Printf.sprintf "matched!" |> Stdlib.print_endline; *)
   return ()
 
 (** Boolean wrapper of {!match_uniform_transform_option} *)
-let match_uniform_transform ~(match_precise : bool) (ctx : Z3.context)
+let match_uniform_transform ~(allow_own_var_change : bool) (ctx : Z3.context)
     (lambda : quantified_identifier list) (_gamma : typed_expr list)
     (p : assertion) (e1 : typed_expr) (mu : distribution) (e2 : typed_expr) :
     bool =
-  match_uniform_transform_option ~ctx ~match_precise lambda p e1 mu e2
+  match_uniform_transform_option ~ctx ~allow_own_var_change lambda p e1 mu e2
   |> Option.is_some
