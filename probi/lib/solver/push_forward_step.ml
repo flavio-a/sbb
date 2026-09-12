@@ -77,7 +77,7 @@ let make_step_q_alternatives (ctx : Z3.context) (state : goal) :
       |> List.map ~f:(apply_top_dist_match state)
   | Conditioning ({ v; p = q'; _ } as cond) ->
       matches_for_conditioning ~match_precise:q'.precise cond
-      |> List.map ~f:(apply_top_conditioning_match ctx state v)
+      |> List.map ~f:(apply_top_conditioning_match state v)
   | Star qs ->
       (* Q-conjunct outer, premise conjunct inner, so the order the caller
          tries them in is deterministic. *)
@@ -87,9 +87,9 @@ let make_step_q_alternatives (ctx : Z3.context) (state : goal) :
           match q'.p with
           | Dist (e, mu) ->
               matches_per_premise ~match_precise:true e mu
-              |> List.map ~f:(applied (apply_dist_match ctx params e mu))
+              |> List.map ~f:(applied (apply_dist_match params e mu))
           | Conditioning ({ p = q''; _ } as cond) ->
               matches_for_conditioning ~match_precise:q''.precise cond
-              |> List.map ~f:(applied (apply_conditioning_match ctx params))
+              |> List.map ~f:(applied (apply_conditioning_match params))
           | Pure _ | Sure _ | Relational _ | And _ | Exist _ | Star _ -> [])
   | Pure _ | Sure _ | Relational _ | And _ | Exist _ -> []

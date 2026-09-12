@@ -48,6 +48,8 @@
       - on the corpus it solves everything `inline` does, and leaves `multiparty-sum-bluebell` and `otp-binary-simpl` on the path they took before the rule existed -- it only fires where the ordinary rules are stuck. Slower on the goals where it does fire (`ot-indep-inspired` 0.6s -> 2.7s), since a dead end is explored before being abandoned. It is the default
       - [ ] think is backtracking is actually useful (if `e = f'(e')` and `e' ~ µ`, is it possible that `e'' ~ µ''` separately in `P` with `e = f''(e'')`? Maybe it's unsat)
 - [ ] `ot-unif` intermittently answers `SMTFailure` after ~32s instead of solving in ~6s
+- [ ] `ot-indep-inspired` takes either ~0.3s or ~3.3s depending on the build, not on the code path
+  - one UNIF-TRANS query (is `m0 + (vq ? x : r0) % 32` invertible in `x`: no) is answered `unsat` by Z3 in 0.08s in some binaries and hits the 3s `invert_functions_timeout` (`unknown`) in others; the 17 queries asked are the same. Adding an unrelated print to the binary flips it. Z3's quantified mod-arithmetic is fragile, not the solver
   - roughly 1 run in 10, in every `--push-forward` mode (1/15 with `off`, 2/15 with `backtracking`), so it is not the push-forward step
   - a Z3 coin flip on a query that runs out the whole `--invert-functions-timeout`: raising the budget to 8s does not help, it only makes every run proportionally slower. The 3s of `invert_functions_timeout` reduces the rate rather than removing it
   - `check-no-regression.sh` reports it as a regression when it happens
@@ -92,8 +94,17 @@
     - free with the goal-level split: a half is a `*`-conjunct, so
       `find_matching_distr` may answer `DMConditioning` for it, which the
       match-level split had to refuse.
-  - [ ] `pir-indep`: `(q10, q11) ~ ?µ` needs a change of variable through a
+  - [x] `pir-indep`: `(q10, q11) ~ ?µ` needs a change of variable through a
     non-deterministic `i0`/`i1` (`q10 = v0 ⊕ i0`), which UNIF-TRANS declines
+    - solved once `(i0, i1)` is instantiated: a conditioning is matched through
+      the sure equalities of its body (`|q10 = ¬v0|` reads `q10` as `¬v0`, an
+      invertible function of the binder), not only through its partition
+      expressions. The match reports the reading `r`, and C-CONS relates the
+      goal's binder `w` to P's `v` by the hypothesis `[w = r]` in Γ, which
+      `As_rewrite` then substitutes -- no inverse is ever computed.
+    - still not before the instantiation: `q10 = v0 ⊕ fst(vq)` with `vq` the
+      pair-typed conditioning variable, and `Invert_functions` declines any
+      pair-typed variable (see below)
   - [ ] split a pair-typed *conditioning*, not only a `Dist` leaf
     - the equivalent of `E ~ µ1 ⊗ µ2 ⊣⊢ fst E ~ µ1 * snd E ~ µ2` is
       `C µ1 ⊗ µ2 -> (v1, v2) . P ⊣⊢ C µ1 -> v1 . C µ2 -> v2 . P`, but `*` is
@@ -202,7 +213,7 @@ dropped from `Λ` by `remove_variables`.
 - [x] [otp-unary-scale-out](test-inputs/otp-unary-scale-out): basic (performance: conditionals instantiation)
 - [x] [otp-unary-scale-up](test-inputs/otp-unary-scale-up): basic (performance: conditionals instantiation)
 - [x] [ot-unif](test-inputs/ot-unif): either frame inference or match_uniform_transform
-- [ ] [pir-indep](test-inputs/pir-indep): matching existential otp through conditioning
+- [x] [pir-indep](test-inputs/pir-indep): matching existential otp through conditioning
 - [x] [pir-unif](test-inputs/pir-unif): split ∧ and solve precise
 - [x] [von-neumann-extractor](test-inputs/von-neumann-extractor): matching existential
 - [x] [von-neumann-extractor-obiwan](test-inputs/von-neumann-extractor-obiwan): distributions push-forward with functions, through a conditioning

@@ -39,7 +39,14 @@ type var_type =
    `VarBind` therefore comes first, at the least-definable end: it qualifies the
    variable bound by a `Distribution.Bind`, which is local to that
    distribution's body and must never become the left-hand side of a
-   definitional equality. *)
+   definitional equality.
+
+   `VarConditioning` is next, for the same kind of reason: `As_rewrite` refuses
+   to rewrite a conditioning variable (it is only ever resolved by
+   instantiation), so an equality between a conditioning variable and any
+   other must define the other in terms of it. `Steps_spec.C_cons` relies on
+   this when it relates a goal's binder `w` (universal) to P's `v` through
+   `[w = v]`. *)
 type var_qualifier =
   | VarBind
   | VarConditioning

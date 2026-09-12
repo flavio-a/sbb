@@ -1,4 +1,5 @@
 open Ir.Types
+open Ir.Freevars
 open Ir.Expr
 open Ir.Distribution
 open Ir.Assertions
@@ -13,60 +14,35 @@ let some_intersection ~(equal : 'a -> 'a -> bool) (xs : 'a list) (ys : 'a list)
 
 let expr_common = some_intersection ~equal:equal_typed_expr
 
-(** How Q's conditioning variable is expressed in terms of P's, when the two
-    conditionings can be lined up at all.
+(** C-CONS: from [C eta -> v . P'] and [C etaq -> vq . Q'] at the top of P and
+    Q, to [P' ⊢ Q'] under a conditioning [v] in Λ.
 
-    [Same] is the ordinary case: identical distributions, so Q's binder simply
-    becomes P's. [PushedForward f] is Q conditioning on a push-forward of what P
-    conditions on, so Q's binder is [f] of P's. *)
-type binder_relation =
-  | Same
-  | PushedForward of Ir.Expr_gen.pure_expr * identifier
+    Without [binder], the two conditionings must be on the same distribution and
+    [vq] simply becomes [v]. This is the syntactic rule the normalizing steps
+    apply (with [only_invertible], which also asks for a partition expression
+    the two share).
 
-(** Relates P's conditioning distribution to Q's, or [None] if it cannot.
+    With [~binder:r], the caller has *matched* Q's expression through P's
+    conditioning and found it equal to [r], an expression over [v], inside [P']
+    (see {!Solver.Match_distributions.distr_match}). The binders are then
+    related by [vq = r], not by renaming: [vq] is kept as a fresh universal [w],
+    quantified after [v], and [[w = r]] is added to Γ -- read
+    [Λ, C v <- eta, ∀ w ▹ Γ, [w = r]; P' ⊢ Q'], ie. [P' ⊢ Q'[w := r]], which the
+    normalizing [As_rewrite] performs on the next round. The distributions are
+    not compared: [etaq] is [eta] when [r] is invertible in [v] on a uniform
+    [eta] (UNIF-TRANS, applied on the goal's side), and [r_# eta] when [r] is
+    injective (a push-forward, which then shows up as a [Bind]). That is what
+    makes skipping the check sound, and it is the caller's to guarantee -- the
+    rule trusts the match, it does not re-check.
 
-    Beyond the identical case, accepts a Q that conditions on [Bind (x, eta, f)]
-    -- the push-forward of P's own [eta] along [f], which is what
-    {!Solver.Match_push_forward} produces when it matches a goal's conditioning
-    against P's. Sound only when [f] is injective. [ctx] is the permission to
-    check that, and its absence is the permission to skip the whole case --
-    which is how the normalizing use of this rule stays a pure syntactic step.
-*)
-let relate_binders ?(pushforward_ctx : Z3.context option) (eta : distribution)
-    (etaq : distribution) : binder_relation option =
-  if equal_distribution eta etaq then return Same
-  else
-    let%bind ctx = pushforward_ctx in
-    match etaq with
-    | Bind (x, eta', f) when equal_distribution eta eta' ->
-        let f_expr = typed_expr_of_pure f in
-        let y_vec =
-          fv_annotated_expr f_expr
-          |> List.filter ~f:(fun y -> not (equal_identifier x y.id))
-        in
-        let x_annotated =
-          {
-            id = x;
-            idx = None;
-            tau =
-              {
-                var_type = TBasic (output_type_of_distribution eta);
-                qualifier = VarBind;
-              };
-          }
-        in
-        Option.some_if
-          (Smtencoding.Invert_functions.is_injective ctx f_expr y_vec
-             x_annotated)
-          (PushedForward (f, x))
-    | BernoulliF _ | BernoulliI _ | Uniform _ | DeltaV _ | DeltaI _
-    | IndepProd _ | Marginal _ | Bind _ | Id _ ->
-        None
-
-let c_cons_inner ?(pushforward_ctx : Z3.context option)
-    ~(only_invertible : bool) ({ prog_vars; lambda; gamma; p; q } : goal) :
-    goal option =
-  (* Check that both p and q are conditioning with the same eta at top level *)
+    [w] is universal and not a conditioning variable because [As_rewrite]
+    refuses to rewrite a conditioning variable; for the same reason
+    [VarConditioning] is at the least-definable end of {!Ir.Types.var_qualifier}
+    so that [normalize_equalities] orients [[w = v]] as [w := v] -- see the
+    comment there. *)
+let c_cons_inner ?(binder : typed_expr option) ~(only_invertible : bool)
+    ({ prog_vars; lambda; gamma; p; q } : goal) : goal option =
+  (* Check that both p and q are conditioning at top level *)
   let%bind ({ eta; v; p = p' } as p_cond) = is_conditioning p in
   let%bind ({ eta = etaq; v = vq; p = q' } as q_cond) = is_conditioning q in
   (* If "only_invertible" looks for an expression in the intersection *)
@@ -76,9 +52,6 @@ let c_cons_inner ?(pushforward_ctx : Z3.context option)
       || expr_common (partition_exprs p_cond) (partition_exprs q_cond))
       ()
   in
-  (* Check the two distributions line up *)
-  let%bind relation = relate_binders ?pushforward_ctx eta etaq in
-  (* Apply the rule *)
   let tau_v : annotated_var_type =
     {
       var_type = TBasic (output_type_of_distribution eta);
@@ -86,32 +59,59 @@ let c_cons_inner ?(pushforward_ctx : Z3.context option)
     }
   in
   let v_annotated = { id = v; tau = tau_v; idx = None } in
-  let%bind q'' =
-    match relation with
-    | Same -> return (rename_variable vq v_annotated q')
-    | PushedForward (f, x) ->
-        (* Q's binder is f of P's, so substitute rather than rename. The body
-           is written in terms of its own binder x, which becomes P's v. *)
-        let f_of_v = typed_expr_of_pure f |> rename_var_expr x v_annotated in
-        (* vq ranges over the *pushed-forward* distribution's output, which is
-           f's type, not eta's. *)
-        let vq_annotated =
-          {
-            id = vq;
-            idx = None;
-            tau =
-              {
-                var_type = TBasic (output_type_of_distribution etaq);
-                qualifier = VarConditioning;
-              };
-          }
-        in
-        subst_var vq_annotated f_of_v q' |> Result.ok
-  in
-  let lambda' = lambda @ [ QIConditioning (v, eta) ] in
-  return { prog_vars; lambda = lambda'; gamma; p = p'; q = q'' }
+  match binder with
+  | None ->
+      (* Same distribution, so Q's binder is P's *)
+      let%bind () = Option.some_if (equal_distribution eta etaq) () in
+      let lambda' = lambda @ [ QIConditioning (v, eta) ] in
+      return
+        {
+          prog_vars;
+          lambda = lambda';
+          gamma;
+          p = p';
+          q = rename_variable vq v_annotated q';
+        }
+  | Some r ->
+      (* Fresh w.r.t. P' too: an input may well use the same binder name on
+         both sides, and c_unit_r's is only fresh w.r.t. Q and Λ *)
+      let taken =
+        union_list
+          [
+            fv p';
+            fv q';
+            singleton v;
+            of_list (List.map lambda ~f:to_identifier);
+            of_list (List.map prog_vars ~f:fst);
+          ]
+      in
+      let w = fresh_name ~prefix:vq taken in
+      let tau_w = output_type_of_distribution etaq in
+      let w_annotated =
+        {
+          id = w;
+          idx = None;
+          tau = { var_type = TBasic tau_w; qualifier = VarUniversal };
+        }
+      in
+      let w_expr = { expr = Id w_annotated; tau = tau_w } in
+      let w_eq_r =
+        { expr = Binop (Equal, w_expr, r); tau = TBoolean }
+        |> normalize_equalities
+      in
+      let lambda' =
+        lambda @ [ QIConditioning (v, eta); QIUniversal (w, TBasic tau_w) ]
+      in
+      return
+        {
+          prog_vars;
+          lambda = lambda';
+          gamma = w_eq_r :: gamma;
+          p = p';
+          q = rename_variable vq w_annotated q';
+        }
 
-(** C-CONS.
+(** C-CONS as a normalizing step.
 
     The first parameter decides whether it looks for the same expression in P
     and Q *)

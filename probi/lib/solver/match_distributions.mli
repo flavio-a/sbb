@@ -15,9 +15,13 @@ type distr_match =
           leaf found directly in [P], or one implicitly derived (constant
           expression, or a change of variable via UNIF-TRANS) -- see
           {!find_matching_distr}. *)
-  | DMConditioning of decorated_conditioning
-      (** A [Conditioning] node of [P] whose list of expressions contains a
-          match for the goal's expression. *)
+  | DMConditioning of decorated_conditioning * typed_expr
+      (** A [Conditioning] node [C eta -> v . body] of [P] whose body says what
+          the goal's expression is, and how: the second component is [r], the
+          expression over [v] (and deterministic variables) that the goal's
+          expression is equal to inside [body] -- [Id v] when it is a partition
+          expression, [v ⊕ c] when the body has [|e = v ⊕ c|]. C-CONS needs it
+          to relate the goal's binder to [v]. *)
 
 val find_matching_distr :
   ?restrict_to:assertion ->
@@ -42,6 +46,15 @@ val find_matching_distr :
       follows [Bind (x, µ1, f x)]. See {!Match_push_forward}. Last because it is
       the most permissive: it subsumes many premises that are not on the way to
       a proof, and it consumes the leaf it matches whole.
+
+    Against a conditioning [C eta -> v . body] of [p], the premise expression is
+    [v] itself and the target is what [body] says [e] is: each [r] with
+    [|e = r|] among the sure equalities of [body] (a partition expression being
+    the case [r = v]) is matched against [v ~ eta] by the rules above. So
+    [|e = v ⊕ c|] on a uniform [eta] matches through UNIF-TRANS and an injective
+    [r] through the push-forward; the [r] found is reported in the
+    [DMConditioning], since C-CONS must then relate the goal's binder to [v] as
+    [r], not by renaming.
 
     Arguments:
     - [ctx] is the Z3 context, needed by UNIF-TRANS to check invertibility.

@@ -19,9 +19,13 @@ type distr_match =
           leaf found directly in [P], or one implicitly derived (constant
           expression, or a change of variable via UNIF-TRANS) -- see
           {!find_matching_distr}. *)
-  | DMConditioning of decorated_conditioning
-      (** A [Conditioning] node of [P] whose list of expressions contains a
-          match for the goal's expression. *)
+  | DMConditioning of decorated_conditioning * typed_expr
+      (** A [Conditioning] node [C eta -> v . body] of [P] whose body says what
+          the goal's expression is, and how: the second component is [r], the
+          expression over [v] (and deterministic variables) that the goal's
+          expression is equal to inside [body] -- [Id v] when it is a partition
+          expression, [v ⊕ c] when the body has [|e = v ⊕ c|]. C-CONS needs it
+          to relate the goal's binder to [v]. *)
 
 type matches_function = typed_expr -> distribution -> distribution option
 (** Parameters are E1 and µ1 respectively. Returns [Some µ1'] when [E1 ~ µ1] in
@@ -120,6 +124,55 @@ let find_map_and_rest ~(f : 'a -> 'b option) : 'a list -> 'b option * 'a list =
   in
   go []
 
+(** The conditioning variable of [C eta -> v . _] as an expression, typed by
+    what [eta] produces -- the same construction as [Solve_steps.c_unit_r]. *)
+let conditioning_var_expr ({ eta; v; _ } : decorated_conditioning) : typed_expr
+    =
+  let tau_v = output_type_of_distribution eta in
+  {
+    expr =
+      Id
+        {
+          id = v;
+          idx = None;
+          tau = { var_type = TBasic tau_v; qualifier = VarConditioning };
+        };
+    tau = tau_v;
+  }
+
+(** How the body of a conditioning [C eta -> v . body] says what the target [e]
+    is, as expressions over [v]: for every sure equality [|e1 = r|] of [body]
+    (either way round) with [v] free in [r] and [e1] a subexpression of [e], the
+    reading [e[e1 := r]]. That is [r] itself when the equation is about [e], and
+    [f(v)] when [e = f(e1)] and [e1] is a partition expression. Plus [v] when
+    [e] is a partition expression only stated component-wise (a pair, see
+    {!Ir.Assertions.partition_exprs}), which no single equation gives.
+
+    Syntactic, so cheap: it is the filter that decides which candidates are
+    worth an invertibility query. Both sides are simplified and retyped before
+    being compared, as the target has been. *)
+let readings_in_conditioning (cond : decorated_conditioning) (e : typed_expr) :
+    typed_expr list =
+  let v_expr = conditioning_var_expr cond in
+  let norm (x : typed_expr) : typed_expr = recompute_types (simplify_expr x) in
+  let e = norm e in
+  let as_partition =
+    if List.exists (partition_exprs cond) ~f:(are_expr_equal e) then [ v_expr ]
+    else []
+  in
+  let by_equation =
+    sure_equalities cond.p
+    |> List.concat_map ~f:(fun (a, b) -> [ (a, b); (b, a) ])
+    |> List.filter_map ~f:(fun (e1, r) ->
+        if not (mem (fv_expr r) cond.v) then None
+        else
+          let e', replaced = replace_subexpressions [ (norm e1, r) ] e in
+          Option.some_if replaced e')
+  in
+  List.fold (as_partition @ by_equation) ~init:[] ~f:(fun acc r ->
+      if List.mem acc r ~equal:are_expr_equal then acc else r :: acc)
+  |> List.rev
+
 (** Given expression [E] and distribution [µ], looks for a "matching assertion"
     in assertion [P0].
 
@@ -127,6 +180,9 @@ let find_map_and_rest ~(f : 'a -> 'b option) : 'a list -> 'b option * 'a list =
     - a conditional [C µ -> v . |v = E|] matches.
     - if µ1 is uniform, [E1 ~ µ1] matches if there is an invertible function f
       such that E = f(E1).
+    - a conditional [C µ -> v . |E = r|] matches when [r], read as a function of
+      [v], matches [v ~ µ] by the rules above (so [r = v ⊕ c] for a uniform [µ]
+      through UNIF-TRANS, or an injective [r] through the push-forward).
 
     Returns a matching assertion, the rest of *-conjuncts in P and the
     unification needed.
@@ -135,7 +191,9 @@ let find_map_and_rest ~(f : 'a -> 'b option) : 'a list -> 'b option * 'a list =
     though it doesn't appear in P. This is implicitly adding a "change of
     variable" in P between E and E1.
 
-    [make_matches] is instantiated at [e] here. See {!matcher_builder}.
+    [make_matches] is instantiated at [e] here, and, in a conditioning, at each
+    reading [r] of [e] with [v] as the premise expression. See
+    {!matcher_builder}.
 
     Not exposed in the [.mli]: every external caller goes through
     {!find_matching_distr}, which also handles constant expressions and
@@ -159,17 +217,20 @@ let find_matching_distr_equality ~(make_matches : matcher_builder)
         let%bind unifiers = unify_distrs mu1' mu in
         return (DMDist (e, mu1'), [], unifiers)
     | Conditioning ({ eta; _ } as cond) ->
-        (* First, look for a partition expression that matches E. A
-           conditioning is not consumed but carried into C-CONS, so a rule
-           that changes eta may only fire when it preserves the fibres: see
+        (* The body tells what E is in terms of v; each such reading r is then
+           matched against [v ~ eta] as a target of its own. A conditioning is
+           not consumed but carried into C-CONS, so a rule that changes eta
+           may only fire when it preserves the fibres: see
            [require_injective]. *)
-        let%bind eta' =
-          List.find_map (partition_exprs cond) ~f:(fun e1 ->
-              matches ~require_injective:true e1 eta)
+        let v_expr = conditioning_var_expr cond in
+        let%bind r, eta' =
+          List.find_map (readings_in_conditioning cond e) ~f:(fun r ->
+              make_matches ~require_injective:true r v_expr eta
+              |> Option.map ~f:(fun eta' -> (r, eta')))
         in
         (* If there is one, checks if mu and eta are unifiable *)
         let%bind unifiers = unify_distrs eta' mu in
-        return (DMConditioning cond, [], unifiers)
+        return (DMConditioning (cond, r), [], unifiers)
     | Star ps ->
         (* Goes through ps and gets a match *)
         let res, ps' = find_map_and_rest ps ~f:go in

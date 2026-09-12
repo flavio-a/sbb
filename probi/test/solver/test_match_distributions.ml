@@ -29,7 +29,8 @@ let string_of_distr_match (dm : distr_match) : string =
       Printf.sprintf "DMDist (%s, %s)"
         (Ir.Printer.string_of_expr e)
         (show_distribution mu)
-  | DMConditioning _ -> "DMConditioning _"
+  | DMConditioning (_, r) ->
+      Printf.sprintf "DMConditioning (_, %s)" (Ir.Printer.string_of_expr r)
 
 (* A push-forward's binder is the constant "#x_pf" (renamed only to avoid
    capture), so these expectations can print it verbatim. *)
@@ -207,8 +208,8 @@ let%expect_test "push-forward through a fold of two components" =
 
 (* The shape von-neumann-extractor-obiwan needs, and the positive counterpart
    of the projection case above: (+1) is injective, so a Conditioning leaf may
-   be pushed along it. The DMConditioning carries P's own eta -- reconciling it
-   with the Bind now in Q is C-CONS's job. *)
+   be pushed along it. The DMConditioning carries P's own eta and how the goal
+   reads over its binder, [l + 1] -- relating the two binders is C-CONS's job. *)
 let%expect_test "a conditioning is pushed forward along an injective function" =
   let len = var_e "len" TInteger in
   let p0 =
@@ -221,7 +222,94 @@ let%expect_test "a conditioning is pushed forward along an injective function" =
   |> print_result;
   [%expect
     {|
-    DMConditioning _
+    DMConditioning (_, (l + 1))
     rest:
     unifiers: [nu := (#x_pf <- mu; #x_pf + 1)]
+    |}]
+
+(* ========================================================================== *)
+(* find_matching_distr: through the equations of a conditioning's body
+
+   A conditioning justifies more than its partition expressions: an equation
+   |e = r| in its body, with r an invertible function of the binder, is a
+   change of variable (C-UNIF-TRANS), and an injective one a push-forward. The
+   premise expression is then the binder itself, and the reading r is what the
+   match reports. This is what pir-indep needs, in the shape it produces after
+   the conditioning over (i0, i1) is instantiated: |q10 = ¬v0|. *)
+
+let q = var_e "q" TBoolean
+let c_univ = var_e ~qualifier:VarUniversal "c" TBoolean
+let c_prog = var_e "c" TBoolean
+let lambda_c = [ Solver.State_t.QIUniversal ("c", TBasic TBoolean) ]
+
+(* [C flip -> v . |q = r|] *)
+let cond_q_eq (r : typed_expr) : assertion =
+  Conditioning
+    { eta = flip; v = "v"; p = Sure (binop_at Equal TBoolean q r) |> aoat }
+  |> aoat
+
+let%expect_test "an equation |q = v ⊕ c| matches q through UNIF-TRANS" =
+  find_matching ~lambda:lambda_c
+    (cond_q_eq (binop Xor v c_univ))
+    q
+    (mk_dist_evar "?mu" TBoolean)
+  |> print_result;
+  [%expect
+    {|
+    DMConditioning (_, (v ⊕ c))
+    rest:
+    unifiers: [?mu := Ber(0.50)]
+    |}]
+
+let%expect_test "an equation |q = ¬v| matches q, with r = ¬v" =
+  find_matching (cond_q_eq (unop Not v)) q flip |> print_result;
+  [%expect {|
+    DMConditioning (_, ¬(v))
+    rest:
+    unifiers: []
+    |}]
+
+let%expect_test "a partition expression still reads as the binder itself" =
+  find_matching (cond_q_eq v) q flip |> print_result;
+  [%expect {|
+    DMConditioning (_, v)
+    rest:
+    unifiers: []
+    |}]
+
+let%expect_test "an equation that is not injective in v does not match" =
+  (* v ∧ c is neither invertible (UNIF-TRANS) nor injective (push-forward) *)
+  find_matching ~lambda:lambda_c
+    (cond_q_eq (binop And v c_univ))
+    q
+    (mk_dist_evar "?mu" TBoolean)
+  |> print_result;
+  [%expect {| None |}]
+
+let%expect_test
+    "a change of variable through an unowned program variable is refused" =
+  (* c is random here, and nothing in P says how: not a deterministic function
+     of v, so neither rule applies -- the shape pir-indep is in before (i0, i1)
+     is instantiated, up to the pair. *)
+  find_matching (cond_q_eq (binop Xor v c_prog)) q (mk_dist_evar "?mu" TBoolean)
+  |> print_result;
+  [%expect {| None |}]
+
+let%expect_test "the target may be a function of the equation's side" =
+  (* |x1 = v ⊕ c| justifies ¬x1: the reading is ¬(v ⊕ c), still invertible *)
+  let p0 =
+    Conditioning
+      {
+        eta = flip;
+        v = "v";
+        p = Sure (binop_at Equal TBoolean x1 (binop Xor v c_univ)) |> aoat;
+      }
+    |> aoat
+  in
+  find_matching ~lambda:lambda_c p0 (unop Not x1) flip |> print_result;
+  [%expect
+    {|
+    DMConditioning (_, ¬((v ⊕ c)))
+    rest:
+    unifiers: []
     |}]
