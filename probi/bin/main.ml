@@ -15,9 +15,11 @@ let print_duration (duration : span) : string =
 let run filename : unit =
   if not (Stdlib.Sys.file_exists filename) then
     Printf.sprintf "No such file: %s" filename |> Stdlib.print_endline
-  else (
-    Z3.set_global_param "parallel.enable" "true";
-    Z3.set_global_param "parallel.threads.max" "4";
+  else
+    let z3_threads = (Local_config.get ()).z3_threads in
+    if z3_threads > 1 then (
+      Z3.set_global_param "parallel.enable" "true";
+      Z3.set_global_param "parallel.threads.max" (Int.to_string z3_threads));
     let parsed_file = My_parser.Parser_utils.parse_file filename in
     Printf.sprintf "%s\n |-\n%s"
       (Ir.Printer.string_of_assertion parsed_file.p)
@@ -35,7 +37,7 @@ let run filename : unit =
     show_unit_step_output result |> Stdlib.print_endline;
     if (Local_config.get ()).time_solver then
       Printf.sprintf "Time taken by the solver: %ss" (print_duration duration)
-      |> Stdlib.print_endline)
+      |> Stdlib.print_endline
 
 let cmd =
   Cmd.v (Cmd.info "mysolver")

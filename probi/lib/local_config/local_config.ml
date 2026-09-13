@@ -48,6 +48,14 @@ type t = {
       (** Maximum size of the domain of conditional variables to instantiate. *)
   push_forward : push_forward_mode;
       (** Where to try matching a distribution through a function. *)
+  z3_threads : int;
+      (** Number of threads Z3 may use. 1 leaves Z3's parallel mode off.
+
+          Parallel Z3 is nondeterministic: the same query can come back
+          [SATISFIABLE] in one run and [UNKNOWN] at the timeout in the next,
+          which turns a proved goal into a failed one from one run of the corpus
+          to the next ([test-inputs/ot-unif] is the case that showed it). Hence
+          off by default; the speed-up is opt-in. *)
 }
 
 let defaults =
@@ -59,6 +67,7 @@ let defaults =
     time_solver = true;
     instantiation_max_size = 32;
     push_forward = PFBacktracking;
+    z3_threads = 1;
   }
 
 (* ------------------------------------------------------------------ *)
@@ -148,6 +157,14 @@ let term =
       & opt (enum modes) defaults.push_forward
       & info [ "push-forward" ] ~docv:"MODE" ~doc)
   in
+  let z3_threads =
+    let doc =
+      "Number of threads Z3 may use. 1 keeps Z3's parallel mode off, which \
+       makes results reproducible; more is faster but nondeterministic."
+    in
+    Arg.(
+      value & opt int defaults.z3_threads & info [ "z3-threads" ] ~docv:"N" ~doc)
+  in
   Term.(
     const
       (fun
@@ -159,6 +176,7 @@ let term =
         time_solver
         instantiation_max_size
         push_forward
+        z3_threads
       ->
         ( input_file,
           {
@@ -169,10 +187,11 @@ let term =
             time_solver;
             instantiation_max_size;
             push_forward;
+            z3_threads;
           } ))
     $ input_file $ precise_solver_timeout $ frame_inference_timeout
     $ invert_functions_timeout $ print_steps $ time_solver
-    $ instantiation_max_size $ push_forward)
+    $ instantiation_max_size $ push_forward $ z3_threads)
 
 (* ------------------------------------------------------------------ *)
 (* Pretty-printer                                                       *)
@@ -188,8 +207,9 @@ let pp fmt t =
     "@[<v>z3_global_timeout        = %d ms@ frame_inference_timeout  = %d ms@ \
      invert_functions_timeout = %d ms@ print_steps              = %b@ \
      time_solver              = %b@ instantiation_max_size   = %d@ \
-     push_forward             = %s@ ]"
+     push_forward             = %s@ z3_threads               = %d@ ]"
     t.precise_solver_timeout t.frame_inference_timeout
     t.invert_functions_timeout t.print_steps t.time_solver
     t.instantiation_max_size
     (string_of_push_forward_mode t.push_forward)
+    t.z3_threads

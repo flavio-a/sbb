@@ -10,6 +10,9 @@ type t = {
   time_solver : bool;
   instantiation_max_size : int;
   push_forward : push_forward_mode;
+  z3_threads : int;
+      (** Threads Z3 may use; 1 keeps its (nondeterministic) parallel mode off.
+      *)
 }
 
 val init : t -> unit
