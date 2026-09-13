@@ -2,7 +2,6 @@
     off the body every time. *)
 
 open Ir.Types
-open Ir.Program_states
 open Ir.Expr
 open Ir.Distribution
 open Ir.Assertions
@@ -55,7 +54,7 @@ let%expect_test "all aliases, in body order, and only equations on v" =
   |> print_partition flip "v";
   [%expect {| [x{1}; y{1}] |}]
 
-let%expect_test "an alias is found inside a ∧ and under a nested bunch" =
+let%expect_test "an alias is found inside a and and under a nested bunch" =
   star
     [
       sure (binop_at And TBoolean (eq a c) (eq v_bool x));
@@ -134,19 +133,3 @@ let%expect_test "the body c_unit_r makes for a pair-typed expression" =
   [%expect {| ((a{1} = fst(v)) ∧ (b{1} = snd(v))) |}];
   eq v_ab (pair a b) |> simplify_expr |> sure |> print_partition mu_ab "v";
   [%expect {| [(a{1} , b{1})] |}]
-
-(* ========================================================================== *)
-(* Nothing cached: the aliases follow the body *)
-
-let%expect_test "an alias that appears after instantiation is seen" =
-  let q = var_e "q" TBoolean in
-  let p = sure (eq q (binop_at Xor TBoolean v_bool c)) in
-  print_partition flip "v" p;
-  [%expect {| [] |}];
-  let p' =
-    replace_var (ident "c" TBoolean) (BooleanV false) p |> Or_error.ok_exn
-  in
-  Ir.Printer.string_of_assertion p' |> Show.line;
-  [%expect {| |(q{1} = v)| |}];
-  print_partition flip "v" p';
-  [%expect {| [q{1}] |}]

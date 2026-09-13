@@ -57,8 +57,7 @@ let find_ownership (p0 : assertion) (e : typed_expr) : unit option =
     | Dist (e1, _mu1) -> Option.some_if (matches (recompute_types e1)) ()
     | Conditioning cond ->
         (* Look for a partition expression that matches E *)
-        let%bind _ = List.find (partition_exprs cond) ~f:matches in
-        return ()
+        List.find (partition_exprs cond) ~f:matches |> Option.ignore_m
     | Star ps -> List.find_map ~f:go ps (* Find if there's any match *)
   in
   go p0

@@ -33,14 +33,8 @@ let rec simplify_and_star (p : assertion) : assertion =
         |> fun ps ->
         match ps with [] -> pure_true | [ p ] -> p | _ -> Star ps |> aoat)
 
-(** Given an assertion, returns the list of assertions in the top level bunch,
-    ie. in the biggest tree of *- and ∧-conjuncts *)
-let bunched_assertions = Assertions.bunched_assertions
-
 let is_sure_pure (p : assertion) : bool =
-  match p.p with
-  | Pure _ | Sure _ -> true
-  | Dist _ | Relational _ | And _ | Star _ | Exist _ | Conditioning _ -> false
+  Assertions.is_sure_pure p |> Option.is_some
 
 (* Helper for sure_no_and. *)
 let rec sure_no_and_inner (p : assertion) : assertion =

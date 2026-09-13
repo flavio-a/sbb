@@ -269,10 +269,11 @@ let find_matching_distr ?(restrict_to : assertion option) ~(push_forward : bool)
   |> Stdlib.print_endline; *)
   (* A distribution can only justify a goal for an expression of its own output
      type. Every rule below preserves that by construction today, so this is a
-     guard rather than a filter -- but the partition expressions of a conditioning mix
-     arities (|x1 = fst v| contributes x1 alongside the whole v), so a rule
-     that builds a distribution out of the target rather than reusing the
-     premise's would otherwise be asked to produce an ill-typed one. *)
+     guard rather than a filter -- but the partition expressions of a
+     conditioning mix arities (|x1 = fst v| contributes x1 alongside the whole
+     v), so a rule that builds a distribution out of the target rather than
+     reusing the premise's would otherwise be asked to produce an ill-typed
+     one. *)
   let%bind () =
     Option.some_if (is_same_type (output_type_of_distribution mu) e.tau) ()
   in

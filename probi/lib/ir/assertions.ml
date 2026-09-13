@@ -32,6 +32,37 @@ and assertion_tree =
   | Conditioning of decorated_conditioning
 [@@deriving eq, show { with_path = false }]
 
+(* Deconstructors *)
+let is_star (p : assertion) : assertion list option =
+  match p.p with Star ps -> Some ps | _ -> None
+
+let is_and (p : assertion) : assertion list option =
+  match p.p with And ps -> Some ps | _ -> None
+
+let is_dist (p : assertion) : (typed_expr * distribution) option =
+  match p.p with Dist (ai, mu) -> Some (ai, mu) | _ -> None
+
+let is_sure (p : assertion) : typed_expr option =
+  match p.p with Sure b -> Some b | _ -> None
+
+let is_sure_pure (p : assertion) : typed_expr option =
+  match p.p with Sure b | Pure b -> Some b | _ -> None
+
+let is_conditioning (p : assertion) : decorated_conditioning option =
+  match p.p with Conditioning c -> Some c | _ -> None
+
+let is_existential (p : assertion) : (identifier * var_type * assertion) option
+    =
+  match p.p with Exist (x, tau, p') -> Some (x, tau, p') | _ -> None
+
+(* p == |e| \/ p == [e] *)
+let match_pure_sure (e : typed_expr) (p : assertion) : bool =
+  match is_sure_pure p with
+  | None -> false
+  | Some e' -> equal_typed_expr e (normalize_equalities e')
+
+let match_true = match_pure_sure { expr = ValB true; tau = TBoolean }
+
 (** Given an assertion, returns the list of assertions in the top level bunch,
     ie. in the biggest tree of *- and ∧-conjuncts *)
 let rec bunched_assertions (p : assertion) : assertion list =
@@ -44,8 +75,7 @@ let sure_equalities (p : assertion) : (typed_expr * typed_expr) list =
   bunched_assertions p
   |> List.concat_map ~f:(fun p' ->
       match p'.p with Sure b -> split_and b | _ -> [])
-  |> List.filter_map ~f:(fun b ->
-      match b.expr with Binop (Equal, a1, a2) -> Some (a1, a2) | _ -> None)
+  |> List.filter_map ~f:is_equality
 
 (** See the [.mli]. *)
 let partition_exprs ({ eta; v; p } : decorated_conditioning) : typed_expr list =
@@ -119,37 +149,6 @@ let aoat = assertion_of_assertion_tree
 
 let pure_true =
   Pure { expr = ValB true; tau = TBoolean } |> aoat ~and_star_simplified:true
-
-(* Deconstructors *)
-let is_star (p : assertion) : assertion list option =
-  match p.p with Star ps -> Some ps | _ -> None
-
-let is_and (p : assertion) : assertion list option =
-  match p.p with And ps -> Some ps | _ -> None
-
-let is_dist (p : assertion) : (typed_expr * distribution) option =
-  match p.p with Dist (ai, mu) -> Some (ai, mu) | _ -> None
-
-let is_sure (p : assertion) : typed_expr option =
-  match p.p with Sure b -> Some b | _ -> None
-
-let is_sure_pure (p : assertion) : typed_expr option =
-  match p.p with Sure b | Pure b -> Some b | _ -> None
-
-let is_conditioning (p : assertion) : decorated_conditioning option =
-  match p.p with Conditioning c -> Some c | _ -> None
-
-let is_existential (p : assertion) : (identifier * var_type * assertion) option
-    =
-  match p.p with Exist (x, tau, p') -> Some (x, tau, p') | _ -> None
-
-(* p == |e| \/ p == [e] *)
-let match_pure_sure (e : typed_expr) (p : assertion) : bool =
-  match is_sure_pure p with
-  | None -> false
-  | Some e' -> equal_typed_expr e (normalize_equalities e')
-
-let match_true = match_pure_sure { expr = ValB true; tau = TBoolean }
 
 (** Compute the set of free variables of an assertion *)
 let rec fv (p : assertion) : var_set =
