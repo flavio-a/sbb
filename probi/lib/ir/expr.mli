@@ -109,7 +109,13 @@ val value_of_typed_expr : typed_expr -> value Option.t
 
 val rename_var_expr :
   identifier -> annotated_identifier -> typed_expr -> typed_expr
-(** Renaming of variables in expressions *)
+(** Renaming of variables in expressions. Every occurrence of the old variable
+    becomes the given annotated identifier, so this also re-annotates a variable
+    when the two names are the same. *)
+
+val alpha_rename_expr : identifier -> identifier -> typed_expr -> typed_expr
+(** [alpha_rename_expr x z] renames [x] to [z], keeping each occurrence's
+    annotation. The identity when [x] and [z] are the same name. *)
 
 val replace_var_expr :
   annotated_identifier -> value -> typed_expr -> typed_expr Or_error.t

@@ -20,17 +20,8 @@ let lift_exists_above_and (ps : assertion list) :
           let fvs' =
             Set.union fvs (List.map acc ~f:fst |> Set.of_list (module String))
           in
-          if Set.mem fvs' x then
-            let new_x = fresh_name ~prefix:x fvs' in
-            let annotated_new_x =
-              {
-                id = new_x;
-                tau = { var_type = tau_x; qualifier = VarExistential };
-                idx = None;
-              }
-            in
-            ((new_x, tau_x) :: acc, rename_variable x annotated_new_x p')
-          else ((x, tau_x) :: acc, p')
+          let new_x = fresh_name ~prefix:x fvs' in
+          ((new_x, tau_x) :: acc, alpha_rename x new_x p')
       | _ -> (acc, p_inner))
 
 let fold_first ~(init : 'a -> 'acc) ~(f : 'acc -> 'a -> 'acc) (xs : 'a list) :

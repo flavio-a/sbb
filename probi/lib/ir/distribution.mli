@@ -139,7 +139,14 @@ val fv_annotated_distribution : distribution -> annotated_identifier list
 
 val rename_var_distribution :
   identifier -> annotated_identifier -> distribution -> distribution
-(** Renaming of variables in distributions *)
+(** Renaming of variables in distributions. Every occurrence of the old variable
+    becomes the given annotated identifier, so this also re-annotates a variable
+    when the two names are the same. *)
+
+val alpha_rename_distribution :
+  identifier -> identifier -> distribution -> distribution
+(** [alpha_rename_distribution x z] renames [x] to [z], keeping each
+    occurrence's annotation. The identity when [x] and [z] are the same name. *)
 
 val replace_var_distribution :
   annotated_identifier -> value -> distribution -> distribution Or_error.t

@@ -65,10 +65,20 @@ let conditioning_helper_p prog_vars lambda gamma' q' (v : string) p_match ps' :
   let p_cond, binder =
     match p_match with
     | DMDist (e, mu) ->
-        let v' =
-          fresh_name ~prefix:v
-            (union (fv q') (of_list (List.map ~f:to_identifier lambda)))
+        (* Q's binder [v] is only fresh w.r.t. Q and Λ; here it also becomes
+           the binder over [ps'], so it must avoid their free variables and
+           the program variables, or a program variable named [v] in [ps']
+           would be captured *)
+        let taken =
+          union_list
+            [
+              fv q';
+              union_list (List.map ps' ~f:fv);
+              of_list (List.map ~f:to_identifier lambda);
+              of_list (List.map prog_vars ~f:fst);
+            ]
         in
+        let v' = fresh_name ~prefix:v taken in
         (c_unit_r e mu v', None)
     | DMConditioning (cond, r) -> (cond, Some r)
   in
@@ -117,14 +127,22 @@ let apply_dist_match (params : step_inner_param) (e : typed_expr)
     (mu : distribution) ((p_match, ps', unifiers) : distr_match_result) :
     step_inner_output step_stmonad =
   let { prog_vars; lambda; gamma; p; qs; idx } = params in
-  let q' = List.nth_exn qs idx in
   (* Store unifiers in state and unify. *)
   let%bind () = modify_unifiers (fun us -> unifiers @ us) in
   let mu' = apply_unifiers_distr unifiers mu in
-  let v' =
-    fresh_name ~prefix:"vq"
-      (union (fv q') (of_list (List.map ~f:to_identifier lambda)))
+  (* Fresh w.r.t. P and the program variables too: the binder may end up
+     over the other conjuncts of Q (C-FRAME) and be identified with P's binder
+     (C-CONS), so a program variable named [vq] would otherwise be captured *)
+  let taken =
+    union_list
+      [
+        fv p;
+        union_list (List.map qs ~f:fv);
+        of_list (List.map ~f:to_identifier lambda);
+        of_list (List.map prog_vars ~f:fst);
+      ]
   in
+  let v' = fresh_name ~prefix:"vq" taken in
   let q'_cond = c_unit_r e mu' v' in
   conditioning_helper_inner_q prog_vars lambda gamma qs q'_cond idx p p_match
     ps' unifiers
@@ -267,19 +285,8 @@ let make_step_q ~(push_forward : bool) (ctx : Z3.context) (state : goal) :
           (of_list (List.map prog_vars ~f:fst))
           (of_list (List.map lambda ~f:to_identifier))
       in
-      let x', q' =
-        if mem fvs x then
-          let x' = fresh_name ~prefix:x fvs in
-          let annotated_x' =
-            {
-              id = x';
-              idx = None;
-              tau = { var_type = tau_x; qualifier = VarExistential };
-            }
-          in
-          (x', rename_variable x annotated_x' q')
-        else (x, q')
-      in
+      let x' = fresh_name ~prefix:x fvs in
+      let q' = alpha_rename x x' q' in
       let new_lambda = lambda @ [ QIExistential (x', tau_x) ] in
       return { prog_vars; lambda = new_lambda; gamma; p; q = q' }
   | Conditioning ({ eta; v; p = q' } as cond) -> (

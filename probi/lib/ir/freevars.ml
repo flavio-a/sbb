@@ -20,18 +20,26 @@ let is_empty : var_set -> bool = Set.is_empty
 let fresh_global_counter : int ref = ref 0
 let is_digit (c : char) = match c with '0' .. '9' -> true | _ -> false
 
-(** Get a name fresh wrt to the given set of identifiers. *)
+(** Get a name fresh wrt to the given set of identifiers.
+
+    Returns [prefix] itself when it is already fresh. Only when it is taken does
+    this draw from the global counter: a draw perturbs every fresh name
+    generated afterwards, which invalidates caches and makes test output depend
+    on execution order, so it is avoided whenever possible. Callers that need a
+    name distinct from [prefix] must therefore put [prefix] in [varset]. *)
 let fresh_name ?(prefix : string = "fresh") (varset : var_set) : identifier =
-  let prefix =
-    match String.rsplit2 prefix ~on:'@' with
-    | None -> prefix
-    | Some (start, finish) ->
-        if String.for_all ~f:is_digit finish then start else prefix
-  in
-  let rec get_new (() : unit) : string =
-    let n = !fresh_global_counter in
-    fresh_global_counter := n + 1;
-    let fresh = prefix ^ "@" ^ Int.to_string n in
-    if Set.mem varset fresh then get_new () else fresh
-  in
-  get_new ()
+  if not (Set.mem varset prefix) then prefix
+  else
+    let prefix =
+      match String.rsplit2 prefix ~on:'@' with
+      | None -> prefix
+      | Some (start, finish) ->
+          if String.for_all ~f:is_digit finish then start else prefix
+    in
+    let rec get_new (() : unit) : string =
+      let n = !fresh_global_counter in
+      fresh_global_counter := n + 1;
+      let fresh = prefix ^ "@" ^ Int.to_string n in
+      if Set.mem varset fresh then get_new () else fresh
+    in
+    get_new ()

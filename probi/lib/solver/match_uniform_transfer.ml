@@ -139,12 +139,8 @@ let match_uniform_transform_option ~(ctx : Z3.context)
   let%bind () = Option.some_if (is_same_type e1.tau e2.tau) () in
   (* e1 must appear as a subexpression of e2 *)
   let fv_e2 = fv_expr e2 in
-  let e1_prefix = "#x_inv" in
   (* The name only has to avoid capturing something already free in e2. *)
-  let e1_name =
-    if mem fv_e2 e1_prefix then fresh_name ~prefix:e1_prefix fv_e2
-    else e1_prefix
-  in
+  let e1_name = fresh_name ~prefix:"#x_inv" fv_e2 in
   let e1_var =
     {
       id = e1_name;

@@ -75,6 +75,7 @@ type 'd d_ops = {
       (** Orders the two sides of a [DistributionEq] so the definiendum comes
           first. See {!normalize_equalities}. *)
   rename_var_d : identifier -> annotated_identifier -> 'd -> 'd;
+  alpha_rename_d : identifier -> identifier -> 'd -> 'd;
   replace_var_d : annotated_identifier -> value -> 'd -> 'd Or_error.t;
   replace_distr_d : annotated_identifier -> 'd -> 'd -> 'd Or_error.t;
 }
@@ -154,7 +155,15 @@ val rename_var_expr :
   annotated_identifier ->
   'd typed_expr ->
   'd typed_expr
-(** Renaming of variables in expressions *)
+(** Renaming of variables in expressions. Every occurrence of the old variable
+    becomes the given annotated identifier, so this also re-annotates a variable
+    when the two names are the same. *)
+
+val alpha_rename_expr :
+  'd d_ops -> identifier -> identifier -> 'd typed_expr -> 'd typed_expr
+(** [alpha_rename_expr ops x z] renames [x] to [z], keeping each occurrence's
+    annotation. The identity when [x] and [z] are the same name, so callers that
+    only rename when a fresh name was needed need not check. *)
 
 val replace_var_expr :
   'd d_ops ->
@@ -231,6 +240,8 @@ val fv_annotated_pure_expr : pure_expr -> annotated_identifier list
 
 val rename_var_pure_expr :
   identifier -> annotated_identifier -> pure_expr -> pure_expr
+
+val alpha_rename_pure_expr : identifier -> identifier -> pure_expr -> pure_expr
 
 val replace_var_pure_expr :
   annotated_identifier -> value -> pure_expr -> pure_expr Or_error.t

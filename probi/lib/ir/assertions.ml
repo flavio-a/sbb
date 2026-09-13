@@ -163,26 +163,47 @@ let rec fv (p : assertion) : var_set =
 
 (* Substitutions *)
 
-(** Renaming of variables in assertions *)
-let rec rename_variable (oldx : identifier) (newx : annotated_identifier)
-    (p : assertion) : assertion =
-  let r = rename_variable oldx newx in
-  (match p.p with
-    | Pure b -> Pure (rename_var_expr oldx newx b)
-    | And ps -> And (List.map ~f:r ps)
-    | Star ps -> Star (List.map ~f:r ps)
-    | Exist (x, tau, p) ->
-        Exist (x, tau, if equal_identifier x oldx then p else r p)
-    | Dist (ia, mu) ->
-        Dist (rename_var_expr oldx newx ia, rename_var_distribution oldx newx mu)
-    | Sure b -> Sure (rename_var_expr oldx newx b)
-    | Conditioning { eta; v; p } ->
-        if equal_identifier v oldx then p.p
-        else
+(** Rewrites every expression with [f_expr] and every distribution with
+    [f_distr], except under a binder of [oldx] itself, whose body is left alone.
+    The traversal shared by {!rename_variable} and {!alpha_rename}. *)
+let map_var (oldx : identifier) (f_expr : typed_expr -> typed_expr)
+    (f_distr : distribution -> distribution) (p : assertion) : assertion =
+  let rec go (p : assertion) =
+    (match p.p with
+      | Pure b -> Pure (f_expr b)
+      | And ps -> And (List.map ~f:go ps)
+      | Star ps -> Star (List.map ~f:go ps)
+      | Exist (x, tau, p) ->
+          Exist (x, tau, if equal_identifier x oldx then p else go p)
+      | Dist (ia, mu) -> Dist (f_expr ia, f_distr mu)
+      | Sure b -> Sure (f_expr b)
+      | Conditioning { eta; v; p } ->
+          (* The binder scopes over the body only: eta is still affected. *)
           Conditioning
-            { eta = rename_var_distribution oldx newx eta; v; p = r p }
-    | Relational ib -> Relational (rename_var_expr oldx newx ib))
-  |> aoat
+            {
+              eta = f_distr eta;
+              v;
+              p = (if equal_identifier v oldx then p else go p);
+            }
+      | Relational ib -> Relational (f_expr ib))
+    |> aoat
+  in
+  go p
+
+(** Renaming of variables in assertions. Every occurrence of [oldx] becomes
+    [newx], so this also re-annotates a variable when the two names are the same
+    (which is how [Exists_premise] turns an existential into a universal). *)
+let rename_variable (oldx : identifier) (newx : annotated_identifier)
+    (p : assertion) : assertion =
+  map_var oldx (rename_var_expr oldx newx) (rename_var_distribution oldx newx) p
+
+(** [alpha_rename x z] renames [x] to [z], keeping each occurrence's annotation.
+    The identity when [x] and [z] are the same name, so a caller that renames a
+    binder to a name from [Freevars.fresh_name] need not check whether the name
+    actually changed. *)
+let alpha_rename (x : identifier) (z : identifier) (p : assertion) : assertion =
+  if equal_identifier x z then p
+  else map_var x (alpha_rename_expr x z) (alpha_rename_distribution x z) p
 
 (* Instantiate a variable in assertion p with a value. *)
 let replace_var (x : annotated_identifier) (v : value) (p : assertion) :

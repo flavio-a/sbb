@@ -82,36 +82,33 @@ let replace_var_precise (old_var : annotated_identifier) (v : value)
     return { ps; conds }
   else return { ps; conds }
 
-let rename_var_leaf (old_x : identifier) (new_x : annotated_identifier)
+let alpha_rename_leaf (x : identifier) (z : identifier)
     (p : precise_assertion_leaf) : precise_assertion_leaf =
   match p with
-  | PrecisePure b ->
-      let b = rename_var_expr old_x new_x b in
-      PrecisePure b
-  | PreciseSure b ->
-      let b = rename_var_expr old_x new_x b in
-      PreciseSure b
+  | PrecisePure b -> PrecisePure (alpha_rename_expr x z b)
+  | PreciseSure b -> PreciseSure (alpha_rename_expr x z b)
   | PreciseDist (ai, mu) ->
-      let ai = rename_var_expr old_x new_x ai in
-      let mu = rename_var_distribution old_x new_x mu in
-      PreciseDist (ai, mu)
+      PreciseDist (alpha_rename_expr x z ai, alpha_rename_distribution x z mu)
 
-let rename_var_precise (old_x : identifier) (new_x : annotated_identifier)
-    ({ conds; ps } : precise_assertion) : precise_assertion =
-  let conds, continue =
-    List.fold_right conds ~init:([], true) ~f:(fun (eta, v_name) acc ->
-        let conds, continue = acc in
-        if continue then
-          let new_eta = rename_var_distribution old_x new_x eta in
-          let new_conds = (new_eta, v_name) :: conds in
-          if equal_identifier v_name old_x then (new_conds, false)
-          else (new_conds, true)
-        else ((eta, v_name) :: conds, continue))
-  in
-  if continue then
-    let ps = List.map ps ~f:(rename_var_leaf old_x new_x) in
-    { ps; conds }
-  else { ps; conds }
+(** Renames [x] to [z] down to the conditioning that binds [x] again, if any.
+    The identity when [x] and [z] are the same name. *)
+let alpha_rename_precise (x : identifier) (z : identifier)
+    ({ conds; ps } as p : precise_assertion) : precise_assertion =
+  if equal_identifier x z then p
+  else
+    let conds, continue =
+      List.fold_right conds ~init:([], true)
+        ~f:(fun (eta, v_name) (conds, continue) ->
+          if continue then
+            let new_conds =
+              (alpha_rename_distribution x z eta, v_name) :: conds
+            in
+            if equal_identifier v_name x then (new_conds, false)
+            else (new_conds, true)
+          else ((eta, v_name) :: conds, continue))
+    in
+    if continue then { ps = List.map ps ~f:(alpha_rename_leaf x z); conds }
+    else { ps; conds }
 
 (** Goes through all the condition variables and rename thems with a fresh name
     if they appear in vars. *)
@@ -120,25 +117,10 @@ let rename_all_conds (vars : var_set) : precise_assertion -> precise_assertion =
     match conds with
     | [] -> { conds = []; ps }
     | (mu, v) :: conds' ->
-        if mem vars v then
-          let new_v = fresh_name ~prefix:v vars in
-          let annotated_v : annotated_identifier =
-            {
-              id = new_v;
-              idx = None;
-              tau =
-                {
-                  var_type = TBasic (output_type_of_distribution mu);
-                  qualifier = VarConditioning;
-                };
-            }
-          in
-          let { conds = conds''; ps } =
-            rename_var_precise v annotated_v { conds = conds'; ps } |> go
-          in
-          { conds = (mu, new_v) :: conds''; ps }
-        else
-          let { conds = conds''; ps } = { conds = conds'; ps } |> go in
-          { conds = (mu, v) :: conds''; ps }
+        let new_v = fresh_name ~prefix:v vars in
+        let { conds = conds''; ps } =
+          alpha_rename_precise v new_v { conds = conds'; ps } |> go
+        in
+        { conds = (mu, new_v) :: conds''; ps }
   in
   go

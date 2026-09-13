@@ -85,7 +85,13 @@ val fv : assertion -> var_set
 
 val rename_variable :
   identifier -> annotated_identifier -> assertion -> assertion
-(** Renaming of variables in assertions *)
+(** Renaming of variables in assertions. Every occurrence of the old variable
+    becomes the given annotated identifier, so this also re-annotates a variable
+    when the two names are the same. *)
+
+val alpha_rename : identifier -> identifier -> assertion -> assertion
+(** [alpha_rename x z] renames [x] to [z], keeping each occurrence's annotation.
+    The identity when [x] and [z] are the same name. *)
 
 val replace_var :
   annotated_identifier -> value -> assertion -> assertion Or_error.t

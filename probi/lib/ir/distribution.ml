@@ -25,13 +25,6 @@ let binder_annotation (x : identifier) (e : pure_expr) :
     annotated_identifier option =
   fv_annotated_pure_expr e |> List.find ~f:(fun y -> equal_identifier y.id x)
 
-(** α-renames the binder [x] to [z] in body [e]. *)
-let alpha_rename_binder (x : identifier) (z : identifier) (e : pure_expr) :
-    pure_expr =
-  match binder_annotation x e with
-  | None -> e
-  | Some x_annot -> rename_var_pure_expr x { x_annot with id = z } e
-
 (** α-equivalence of two [Bind] bodies.
 
     Deliberately avoids [Freevars.fresh_name]: that bumps a global counter, and
@@ -50,7 +43,9 @@ let equal_bind_bodies (x1 : identifier) (e1 : pure_expr) (x2 : identifier)
       if mem taken candidate then pick (n + 1) else candidate
     in
     let z = pick 0 in
-    equal_pure_expr (alpha_rename_binder x1 z e1) (alpha_rename_binder x2 z e2)
+    equal_pure_expr
+      (alpha_rename_pure_expr x1 z e1)
+      (alpha_rename_pure_expr x2 z e2)
 
 (* ========================================================================== *)
 
@@ -415,14 +410,19 @@ let get_distr_evars (mu : distribution) : annotated_identifier list =
   fv_annotated_distribution mu |> List.filter ~f:is_existential_variable
 
 (* Substitutions *)
-let rename_var_distribution (oldx : identifier) (newx : annotated_identifier) :
-    distribution -> distribution =
+
+(** Rewrites every occurrence of [oldx] with [f_var], whose result is named
+    [newid], and every [Bind] body with [map_body]. The traversal shared by
+    {!rename_var_distribution} and {!alpha_rename_distribution}. *)
+let map_var_distribution (oldx : identifier) (newid : identifier)
+    (f_var : annotated_identifier -> annotated_identifier)
+    (map_body : pure_expr -> pure_expr) : distribution -> distribution =
   let rec go mu =
     match mu with
     | BernoulliI x ->
-        BernoulliI (if equal_identifier x.id oldx then newx else x)
-    | Id x -> Id (if equal_identifier x.id oldx then newx else x)
-    | DeltaI x -> DeltaI (if equal_identifier x.id oldx then newx else x)
+        BernoulliI (if equal_identifier x.id oldx then f_var x else x)
+    | Id x -> Id (if equal_identifier x.id oldx then f_var x else x)
+    | DeltaI x -> DeltaI (if equal_identifier x.id oldx then f_var x else x)
     | IndepProd (mu1, mu2) -> IndepProd (go mu1, go mu2)
     | Marginal (mu, idx_list) -> Marginal (go mu, idx_list)
     | Bind (x, mu, e) ->
@@ -430,21 +430,34 @@ let rename_var_distribution (oldx : identifier) (newx : annotated_identifier) :
         if equal_identifier x oldx then
           (* oldx is shadowed by the binder: only mu is affected. *)
           Bind (x, mu', e)
-        else if equal_identifier x newx.id then
-          (* The binder would capture the incoming newx: move it out of the
+        else if equal_identifier x newid then
+          (* The binder would capture the incoming newid: move it out of the
              way first. *)
           let z =
             fresh_name ~prefix:x
               (union
                  (union (fv_distribution mu') (fv_pure_expr e))
-                 (singleton newx.id))
+                 (singleton newid))
           in
-          Bind
-            (z, mu', alpha_rename_binder x z e |> rename_var_pure_expr oldx newx)
-        else Bind (x, mu', rename_var_pure_expr oldx newx e)
+          Bind (z, mu', alpha_rename_pure_expr x z e |> map_body)
+        else Bind (x, mu', map_body e)
     | BernoulliF _ | Uniform _ | DeltaV _ -> mu
   in
   go
+
+let rename_var_distribution (oldx : identifier) (newx : annotated_identifier) :
+    distribution -> distribution =
+  map_var_distribution oldx newx.id (Fn.const newx)
+    (rename_var_pure_expr oldx newx)
+
+let alpha_rename_distribution (x : identifier) (z : identifier)
+    (mu : distribution) : distribution =
+  if equal_identifier x z then mu
+  else
+    map_var_distribution x z
+      (fun y -> { y with id = z })
+      (alpha_rename_pure_expr x z)
+      mu
 
 let replace_var_distribution (x : annotated_identifier) (v : value) :
     distribution -> distribution Or_error.t =
@@ -561,13 +574,10 @@ let mk_bind (x : identifier) (mu : distribution) (e : pure_expr) :
   in
   (* Hygiene: simplify the expression. *)
   let e = simplify_expr_pure e in
-  (* Hygiene: the binder must not shadow a free variable of mu. *)
-  let x, e =
-    if mem (fv_distribution mu) x then
-      let z =
-        fresh_name ~prefix:x (union (fv_distribution mu) (fv_pure_expr e))
-      in
-      (z, alpha_rename_binder x z e)
-    else (x, e)
+  (* Hygiene: the binder must not shadow a free variable of mu. The binder
+     itself is bound in e, so it only changes when mu mentions it. *)
+  let z =
+    fresh_name ~prefix:x
+      (union (fv_distribution mu) (remove (fv_pure_expr e) x))
   in
-  return (Bind (x, mu, e))
+  return (Bind (z, mu, alpha_rename_pure_expr x z e))

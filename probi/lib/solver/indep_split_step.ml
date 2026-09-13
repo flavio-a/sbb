@@ -47,15 +47,7 @@ let fresh_distr_evar ~(prefix : string) (avoid : var_set) (tau : basic_var_type)
     which is what a half like [¬d] needs. *)
 let will_match (ctx : Z3.context) ({ lambda; gamma; p; _ } : goal)
     (e : typed_expr) : typed_expr -> bool =
-  (* A constant name rather than a counter draw: the probe's binding is read
-     for nothing but whether it exists, and drawing here would move the global
-     counter on every candidate the guard merely looks at. *)
-  let name_prefix = "#mu_guard" in
-  let taken = union (fv_expr e) (fv p) in
-  let name =
-    if mem taken name_prefix then fresh_name ~prefix:name_prefix taken
-    else name_prefix
-  in
+  let name = fresh_name ~prefix:"#mu_guard" (union (fv_expr e) (fv p)) in
   let matches (target : typed_expr) : bool =
     let probe_mu =
       Id
@@ -173,7 +165,7 @@ let candidate_of_dist ~(guard : guard) (ctx : Z3.context) (state : goal)
      counter. *)
   let avoid = union (fv q) (of_list (List.map lambda ~f:to_identifier)) in
   let id1, mu1 = fresh_distr_evar ~prefix:"!mu_split" avoid tau1 in
-  let id2, mu2 = fresh_distr_evar ~prefix:"!mu_split" avoid tau2 in
+  let id2, mu2 = fresh_distr_evar ~prefix:"!mu_split" (add avoid id1) tau2 in
   let new_qis =
     [
       QIExistential (id1, TDistribution tau1);

@@ -24,10 +24,11 @@ let goal ~(lambda : quantified_identifier list) ~(p : assertion)
     ~(q : assertion) : goal =
   { prog_vars = []; lambda; gamma = []; p; q }
 
-(* [fresh_name] draws from a global counter, so the number in a [!mu_split@N]
-   depends on how many names every other test in this binary happened to draw
-   first. Renumber them per candidate, so these expectations pin the shape of
-   the split and not the order the test suite runs in. *)
+(* The first half of a split is named [!mu_split] outright; the second has to
+   avoid it, so [fresh_name] draws from its global counter, and the number in
+   that [!mu_split@N] depends on how many names every other test in this binary
+   happened to draw first. Renumber them per candidate, so these expectations
+   pin the shape of the split and not the order the test suite runs in. *)
 let stabilize_fresh_names (s : string) : string =
   let prefix = "!mu_split@" in
   let plen = String.length prefix in
@@ -94,15 +95,15 @@ let%expect_test "a pair-typed evar splits, with the halves quantified before it"
     {|
     --- alternative 0 ---
     Lambda:
-      ∃ !mu_split@0 : Distr(Bool)
-      ∃ !mu_split@1 : Distr(Int[10])
+      ∃ !mu_split : Distr(Bool)
+      ∃ !mu_split@0 : Distr(Int[10])
       ∃ ?mu : Distr((Bool, Int[10]))
     Gamma:
 
     P: x1{1} ~ Ber(0.50) * x2{1} ~ U(10)
-    Q: (x1{1} , x2{1}) ~ !mu_split@0 ⊗ !mu_split@1
-    unifiers: [?mu := !mu_split@0 ⊗ !mu_split@1]
-    introduced: [∃ !mu_split@1 : Distr(Int[10]) before ?mu, ∃ !mu_split@0 : Distr(Bool) before ?mu]
+    Q: (x1{1} , x2{1}) ~ !mu_split ⊗ !mu_split@0
+    unifiers: [?mu := !mu_split ⊗ !mu_split@0]
+    introduced: [∃ !mu_split@0 : Distr(Int[10]) before ?mu, ∃ !mu_split : Distr(Bool) before ?mu]
     |}]
 
 (* The capability the match-level pair split used to provide, now reached this
@@ -123,15 +124,15 @@ let%expect_test "a half reachable only through UNIF-TRANS still splits" =
     {|
     --- alternative 0 ---
     Lambda:
-      ∃ !mu_split@0 : Distr(Int[10])
-      ∃ !mu_split@1 : Distr(Bool)
+      ∃ !mu_split : Distr(Int[10])
+      ∃ !mu_split@0 : Distr(Bool)
       ∃ ?mu : Distr((Int[10], Bool))
     Gamma:
 
     P: x2{1} ~ U(10) * d{1} ~ Ber(0.50)
-    Q: (x2{1} , ¬(d{1})) ~ !mu_split@0 ⊗ !mu_split@1
-    unifiers: [?mu := !mu_split@0 ⊗ !mu_split@1]
-    introduced: [∃ !mu_split@1 : Distr(Bool) before ?mu, ∃ !mu_split@0 : Distr(Int[10]) before ?mu]
+    Q: (x2{1} , ¬(d{1})) ~ !mu_split ⊗ !mu_split@0
+    unifiers: [?mu := !mu_split ⊗ !mu_split@0]
+    introduced: [∃ !mu_split@0 : Distr(Bool) before ?mu, ∃ !mu_split : Distr(Int[10]) before ?mu]
     |}]
 
 let%expect_test "the guard refuses when P owns only one half" =
@@ -153,15 +154,15 @@ let%expect_test "guard_either splits on one matched half" =
     {|
     --- alternative 0 ---
     Lambda:
-      ∃ !mu_split@0 : Distr(Bool)
-      ∃ !mu_split@1 : Distr(Int[10])
+      ∃ !mu_split : Distr(Bool)
+      ∃ !mu_split@0 : Distr(Int[10])
       ∃ ?mu : Distr((Bool, Int[10]))
     Gamma:
 
     P: x1{1} ~ Ber(0.50)
-    Q: (x1{1} , x2{1}) ~ !mu_split@0 ⊗ !mu_split@1
-    unifiers: [?mu := !mu_split@0 ⊗ !mu_split@1]
-    introduced: [∃ !mu_split@1 : Distr(Int[10]) before ?mu, ∃ !mu_split@0 : Distr(Bool) before ?mu]
+    Q: (x1{1} , x2{1}) ~ !mu_split ⊗ !mu_split@0
+    unifiers: [?mu := !mu_split ⊗ !mu_split@0]
+    introduced: [∃ !mu_split@0 : Distr(Int[10]) before ?mu, ∃ !mu_split : Distr(Bool) before ?mu]
     |}]
 
 let%expect_test "guard_either still needs one half to match" =
@@ -211,28 +212,28 @@ let%expect_test "one candidate per pair-typed evar conjunct, in Q order" =
     {|
     --- alternative 0 ---
     Lambda:
-      ∃ !mu_split@0 : Distr(Bool)
-      ∃ !mu_split@1 : Distr(Int[10])
+      ∃ !mu_split : Distr(Bool)
+      ∃ !mu_split@0 : Distr(Int[10])
       ∃ ?mu_a : Distr((Bool, Int[10]))
       ∃ ?mu_b : Distr((Int[10], Bool))
     Gamma:
 
     P: x1{1} ~ Ber(0.50) * x2{1} ~ U(10) * x3{1} ~ Ber(0.50)
-    Q: (x1{1} , x2{1}) ~ !mu_split@0 ⊗ !mu_split@1 * (x2{1} , x3{1}) ~ ?mu_b
-    unifiers: [?mu_a := !mu_split@0 ⊗ !mu_split@1]
-    introduced: [∃ !mu_split@1 : Distr(Int[10]) before ?mu_a, ∃ !mu_split@0 : Distr(Bool) before ?mu_a]
+    Q: (x1{1} , x2{1}) ~ !mu_split ⊗ !mu_split@0 * (x2{1} , x3{1}) ~ ?mu_b
+    unifiers: [?mu_a := !mu_split ⊗ !mu_split@0]
+    introduced: [∃ !mu_split@0 : Distr(Int[10]) before ?mu_a, ∃ !mu_split : Distr(Bool) before ?mu_a]
     --- alternative 1 ---
     Lambda:
       ∃ ?mu_a : Distr((Bool, Int[10]))
-      ∃ !mu_split@0 : Distr(Int[10])
-      ∃ !mu_split@1 : Distr(Bool)
+      ∃ !mu_split : Distr(Int[10])
+      ∃ !mu_split@0 : Distr(Bool)
       ∃ ?mu_b : Distr((Int[10], Bool))
     Gamma:
 
     P: x1{1} ~ Ber(0.50) * x2{1} ~ U(10) * x3{1} ~ Ber(0.50)
-    Q: (x1{1} , x2{1}) ~ ?mu_a * (x2{1} , x3{1}) ~ !mu_split@0 ⊗ !mu_split@1
-    unifiers: [?mu_b := !mu_split@0 ⊗ !mu_split@1]
-    introduced: [∃ !mu_split@1 : Distr(Bool) before ?mu_b, ∃ !mu_split@0 : Distr(Int[10]) before ?mu_b]
+    Q: (x1{1} , x2{1}) ~ ?mu_a * (x2{1} , x3{1}) ~ !mu_split ⊗ !mu_split@0
+    unifiers: [?mu_b := !mu_split ⊗ !mu_split@0]
+    introduced: [∃ !mu_split@0 : Distr(Bool) before ?mu_b, ∃ !mu_split : Distr(Int[10]) before ?mu_b]
     |}]
 
 let%expect_test "a nested pair splits one level per step" =
@@ -249,13 +250,13 @@ let%expect_test "a nested pair splits one level per step" =
     {|
     --- alternative 0 ---
     Lambda:
-      ∃ !mu_split@0 : Distr(Bool)
-      ∃ !mu_split@1 : Distr((Int[10], Bool))
+      ∃ !mu_split : Distr(Bool)
+      ∃ !mu_split@0 : Distr((Int[10], Bool))
       ∃ ?mu : Distr((Bool, (Int[10], Bool)))
     Gamma:
 
     P: x1{1} ~ Ber(0.50) * x2{1} ~ U(10) * x3{1} ~ Ber(0.50)
-    Q: (x1{1} , (x2{1} , x3{1})) ~ !mu_split@0 ⊗ !mu_split@1
-    unifiers: [?mu := !mu_split@0 ⊗ !mu_split@1]
-    introduced: [∃ !mu_split@1 : Distr((Int[10], Bool)) before ?mu, ∃ !mu_split@0 : Distr(Bool) before ?mu]
+    Q: (x1{1} , (x2{1} , x3{1})) ~ !mu_split ⊗ !mu_split@0
+    unifiers: [?mu := !mu_split ⊗ !mu_split@0]
+    introduced: [∃ !mu_split@0 : Distr((Int[10], Bool)) before ?mu, ∃ !mu_split : Distr(Bool) before ?mu]
     |}]

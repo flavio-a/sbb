@@ -41,19 +41,8 @@ and lift_exists_one ~(lift_above_and : bool) (vars_set : var_set)
         [ (x, tau) ]
         ~init:([], vars_set, p')
         ~f:(fun (names, vars_set, p') (x, tau_x) ->
-          if Set.mem vars_set x then
-            let new_x = fresh_name ~prefix:x vars_set in
-            let annotated_new_x =
-              {
-                id = new_x;
-                tau = { var_type = tau_x; qualifier = VarExistential };
-                idx = None;
-              }
-            in
-            ( (new_x, tau_x) :: names,
-              Set.add vars_set new_x,
-              rename_variable x annotated_new_x p' )
-          else ((x, tau_x) :: names, Set.add vars_set x, p'))
+          let new_x = fresh_name ~prefix:x vars_set in
+          ((new_x, tau_x) :: names, add vars_set new_x, alpha_rename x new_x p'))
 
 (* Utility functions for lift_exists_one *)
 and lift_list_folder ~lift_above_and (p : assertion) (names, vars, ps) =

@@ -91,6 +91,7 @@ let distr_ops : distribution Expr_gen.d_ops =
         | Some x1, Some x2 ->
             if Expr_gen.le_identifiers_kind x1 x2 then (mu1, mu2) else (mu2, mu1));
     rename_var_d = rename_var_distribution;
+    alpha_rename_d = alpha_rename_distribution;
     replace_var_d = replace_var_distribution;
     replace_distr_d = replace_distr_distribution;
   }
@@ -117,6 +118,7 @@ let simplify_expr = Expr_gen.simplify_expr distr_ops
 let fv_expr = Expr_gen.fv_expr distr_ops
 let fv_annotated_expr = Expr_gen.fv_annotated_expr distr_ops
 let rename_var_expr = Expr_gen.rename_var_expr distr_ops
+let alpha_rename_expr = Expr_gen.alpha_rename_expr distr_ops
 let replace_var_expr = Expr_gen.replace_var_expr distr_ops
 let subst_var_expr = Expr_gen.subst_var_expr distr_ops
 let replace_distr_expr = Expr_gen.replace_distr_expr distr_ops

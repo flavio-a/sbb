@@ -14,12 +14,9 @@ let exists_premise_once ({ prog_vars; lambda; gamma; p; q } : goal) :
   match is_existential p with
   | None -> ({ prog_vars; lambda; gamma; p; q }, false)
   | Some (x, tau_x, p') ->
-      (* α-conversion if x appears in q *)
-      let fv_q = fv q in
-      let new_x =
-        if Set.mem fv_q x then fresh_name ~prefix:x (Set.union (fv p) fv_q)
-        else x
-      in
+      (* α-conversion if x appears in q. x is bound in p, so it is not in fv p:
+         the name only changes when q takes it. *)
+      let new_x = fresh_name ~prefix:x (Set.union (fv p) (fv q)) in
       (* Now x is universally quantified in p (and doesn't appear in q) *)
       let annotated_new_x =
         {

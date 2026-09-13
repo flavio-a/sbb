@@ -148,6 +148,7 @@ type 'd d_ops = {
       (** Orders the two sides of a [DistributionEq] so the definiendum comes
           first. See {!normalize_equalities}. *)
   rename_var_d : identifier -> annotated_identifier -> 'd -> 'd;
+  alpha_rename_d : identifier -> identifier -> 'd -> 'd;
   replace_var_d : annotated_identifier -> value -> 'd -> 'd Or_error.t;
   replace_distr_d : annotated_identifier -> 'd -> 'd -> 'd Or_error.t;
 }
@@ -163,6 +164,7 @@ let pure_ops : nothing d_ops =
     equal_d = (fun n _ -> absurd n);
     normalize_d_eq = (fun n _ -> absurd n);
     rename_var_d = (fun _ _ n -> absurd n);
+    alpha_rename_d = (fun _ _ n -> absurd n);
     replace_var_d = (fun _ _ n -> absurd n);
     replace_distr_d = (fun _ n _ -> absurd n);
   }
@@ -620,13 +622,18 @@ let value_of_typed_expr (e : 'd typed_expr) : value option =
   | ValR x -> Some (RealV x)
   | Id _ | Unop _ | Binop _ | TernaryOp _ | DistributionEq _ | ProbOf _ -> None
 
-let rename_var_expr (ops : 'd d_ops) (oldx : identifier)
-    (newx : annotated_identifier) (a : 'd typed_expr) : 'd typed_expr =
+(** Rewrites every occurrence of [oldx] with [f_var], and every distribution
+    with [f_d]. The traversal shared by {!rename_var_expr} and
+    {!alpha_rename_expr}, which differ only in what they do at those two kinds
+    of leaf. *)
+let map_var_expr (oldx : identifier)
+    (f_var : annotated_identifier -> annotated_identifier) (f_d : 'd -> 'd)
+    (a : 'd typed_expr) : 'd typed_expr =
   let rec go a =
     match a.expr with
     | Id x ->
         let expr : 'd expr =
-          Id (if equal_identifier x.id oldx then newx else x)
+          Id (if equal_identifier x.id oldx then f_var x else x)
         in
         { expr; tau = a.tau }
     | ValI _ | ValB _ | ValR _ -> a
@@ -635,16 +642,22 @@ let rename_var_expr (ops : 'd d_ops) (oldx : identifier)
     | TernaryOp (ag, a1, a2) ->
         { expr = TernaryOp (go ag, go a1, go a2); tau = a.tau }
     | DistributionEq (mu1, mu2) ->
-        {
-          expr =
-            DistributionEq
-              (ops.rename_var_d oldx newx mu1, ops.rename_var_d oldx newx mu2);
-          tau = a.tau;
-        }
-    | ProbOf (mu, va) ->
-        { expr = ProbOf (ops.rename_var_d oldx newx mu, va); tau = a.tau }
+        { expr = DistributionEq (f_d mu1, f_d mu2); tau = a.tau }
+    | ProbOf (mu, va) -> { expr = ProbOf (f_d mu, va); tau = a.tau }
   in
-  go a |> simplify_expr ops
+  go a
+
+let rename_var_expr (ops : 'd d_ops) (oldx : identifier)
+    (newx : annotated_identifier) (a : 'd typed_expr) : 'd typed_expr =
+  map_var_expr oldx (Fn.const newx) (ops.rename_var_d oldx newx) a
+  |> simplify_expr ops
+
+let alpha_rename_expr (ops : 'd d_ops) (x : identifier) (z : identifier)
+    (a : 'd typed_expr) : 'd typed_expr =
+  if equal_identifier x z then a
+  else
+    map_var_expr x (fun y -> { y with id = z }) (ops.alpha_rename_d x z) a
+    |> simplify_expr ops
 
 let replace_var_expr (ops : 'd d_ops) (x : annotated_identifier) (v : value)
     (a : 'd typed_expr) : 'd typed_expr Or_error.t =
@@ -883,6 +896,7 @@ let simplify_expr_pure = simplify_expr pure_ops
 let fv_pure_expr = fv_expr pure_ops
 let fv_annotated_pure_expr = fv_annotated_expr pure_ops
 let rename_var_pure_expr = rename_var_expr pure_ops
+let alpha_rename_pure_expr = alpha_rename_expr pure_ops
 let replace_var_pure_expr = replace_var_expr pure_ops
 let subst_var_pure_expr = subst_var_expr pure_ops
 let are_pure_expr_equal = are_expr_equal pure_ops
