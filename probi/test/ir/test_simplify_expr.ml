@@ -73,8 +73,7 @@ let%expect_test "equality literal/non-literal via projections" =
    the core pass, which has already folded the literal here. *)
 let%expect_test "modular arithmetic rewrite after constant folding" =
   let ( % ) e p = binop Mod e (int_e p) in
-  binop Mod (binop Plus (x1 % 5) (int_e 7 % 5)) (int_e 5)
-  |> simplify_expr |> Show.expr;
+  binop Plus (x1 % 5) (int_e 7 % 5) % 5 |> simplify_expr |> Show.expr;
   [%expect {| x1 + 2 % 5 |}]
 
 (* ... and the core pass runs again afterwards, so the equality the rewrite
