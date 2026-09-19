@@ -81,6 +81,12 @@ Libraries under `probi/lib/`, in dependency order:
     (`Pure`, `Sure`, `Dist`, `Relational`, `And`, `Star`, `Exist`, `Conditioning`). Each has
     substitution/renaming/free-variable helpers — most solver logic is expressed in terms of
     these (`subst_var`, `replace_var`, `fv`, etc.), not by hand-rolled recursion at call sites.
+    The expression types live in `expr_types.ml`; `expr_gen.ml` holds the traversals generic
+    in the distribution slot and re-exports the types, `expr.ml` instantiates them.
+  - `expr_simplifications/` — domain-specific expression rewrites (e.g. `mod_arith.ml`:
+    `((e % p) + e') % p` -> `(e + e') % p`), one file per rewrite with its own traversal,
+    composed in `Expr_gen.domain_simplifications` and run by `simplify_expr` after its core
+    pass. Add new syntactic rewrites here rather than inside the core simplifier.
   - `program_states.ml` — concrete `value` type (booleans/integers/reals/pairs) used once
     variables are resolved to constants.
   - `transformations.ml` + `transformations_utils/` — assertion-level rewrites shared by the

@@ -9,6 +9,7 @@
   - [x] remove existential quantifiers in the premise
     - [x] move universal constraints to the premise
   - [x] simplify expressions
+    - [x] modular arithmetic: drop inner `% p` under an outer `% p` through `+`, `-`, `*` (`ir/expr_simplifications/mod_arith.ml`; further domain-specific rewrites go there)
   - NOT DOING: split *-conjuncts on (program and existential) variables
   - [x] remove more variables (eg. universal that are equal to something?)
   - [ ] encode `eta(v) != 0` => `P(v) ⊢ Q(v)` (currently proves for all `v` period, including null-prob ones)
