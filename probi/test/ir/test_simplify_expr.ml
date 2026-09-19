@@ -68,3 +68,19 @@ let%expect_test "equality literal/non-literal via projections" =
   let p = var_e "p" (TPair (TInteger, TInteger)) in
   binop_at Equal TBoolean p (pair x1 x2) |> simplify_expr |> Show.expr;
   [%expect {| x1 = fst(p) ∧ x2 = snd(p) |}]
+
+(* Domain-specific rewrites (see [Expr_gen.domain_simplifications]) run after
+   the core pass, which has already folded the literal here. *)
+let%expect_test "modular arithmetic rewrite after constant folding" =
+  let ( % ) e p = binop Mod e (int_e p) in
+  binop Mod (binop Plus (x1 % 5) (int_e 7 % 5)) (int_e 5)
+  |> simplify_expr |> Show.expr;
+  [%expect {| x1 + 2 % 5 |}]
+
+(* ... and the core pass runs again afterwards, so the equality the rewrite
+   exposes folds to [true] instead of going to Z3. *)
+let%expect_test "modular arithmetic rewrite exposes a trivial equality" =
+  let ( % ) e p = binop Mod e (int_e p) in
+  binop Equal (binop Plus (x1 % 5) x2 % 5) (binop Plus x1 x2 % 5)
+  |> simplify_expr |> Show.expr;
+  [%expect {| true |}]

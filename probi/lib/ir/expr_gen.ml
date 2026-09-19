@@ -425,6 +425,17 @@ let eval_binop (ops : 'd d_ops) (op : expr_bin_op) (e1 : 'd typed_expr)
           if equal_typed_expr e1' e2' then e1'.expr else e
       | _ -> e)
 
+(** Domain-specific simplifications, one module each under
+    [expr_simplifications/], applied in this order. They only rearrange syntax
+    and never look inside a distribution, so they need no {!d_ops}.
+
+    To add one: write a module exposing
+    [simplify : 'd typed_expr -> 'd typed_expr] that returns its input
+    physically unchanged when it does not fire (that is how {!simplify_expr}
+    knows whether to re-run its core pass), and add a line here. *)
+let domain_simplifications (e : 'd typed_expr) : 'd typed_expr =
+  e |> Expr_simplifications.Mod_arith.simplify
+
 (** Simplify expressions in various ways.
 
     - Equality normalization. See [normalize_equalities].
@@ -433,7 +444,8 @@ let eval_binop (ops : 'd d_ops) (op : expr_bin_op) (e1 : 'd typed_expr)
     - Boolean and arithmetic computation. Evaluates boolean and arithemtic
       operations if their operands are know enough. This includes stuff as
       identity or absorbing elements.
-    - [b ? e : e] becomes [e] *)
+    - [b ? e : e] becomes [e]
+    - Domain-specific rewrites. See [domain_simplifications]. *)
 let simplify_expr (ops : 'd d_ops) (e : 'd typed_expr) : 'd typed_expr =
   let equal_typed_expr = equal_typed_expr ops.equal_d in
   let rec go e =
@@ -498,7 +510,16 @@ let simplify_expr (ops : 'd d_ops) (e : 'd typed_expr) : 'd typed_expr =
         if ops.equal_d mu1 mu2 then ValB true |> wrap_in_tau else e
     | ProbOf _ -> e
   in
-  go e |> normalize_equalities ops
+  (* Core pass first, so literals and ternaries are already folded when the
+     domain rewrites look at the term. A domain rewrite can in turn expose
+     something the core pass folds -- [((x % 5) + y) % 5 = (x + y) % 5]
+     becomes [E = E], which [eval_equal] turns into [true] -- so the core pass
+     runs once more, but only when a domain rewrite fired. Equalities are
+     normalized last, since the rewrites change the structure they order by. *)
+  let e = go e in
+  let e' = domain_simplifications e in
+  let e = if phys_equal e' e then e else go e' in
+  normalize_equalities ops e
 
 (** The set of variables in an expression. *)
 let rec fv_expr (ops : 'd d_ops) (a : 'd typed_expr) : var_set =
