@@ -1,5 +1,6 @@
 (** Internal representation (IR) for expressions, parameterized over whatever
-    fills the "distribution" slot.
+    fills the "distribution" slot. The types themselves are defined in
+    {!Expr_types} and re-exported here; this module holds the traversals.
 
     Expressions are internally annotated with types and some other useful
     information.
@@ -27,9 +28,15 @@ open Program_states
 open Freevars
 open Base
 
-type expr_un_op = Not | First | Second [@@deriving eq, show]
+(** {1 Types}
 
-type expr_bin_op =
+    Defined in {!Expr_types} and re-exported here with their constructors, so
+    that [open Ir.Expr_gen] brings them into scope. *)
+
+type expr_un_op = Expr_types.expr_un_op = Not | First | Second
+[@@deriving eq, show]
+
+type expr_bin_op = Expr_types.expr_bin_op =
   | Plus
   | Minus
   | Times
@@ -46,7 +53,7 @@ type expr_bin_op =
   | Comma
 [@@deriving eq, show]
 
-type 'd expr =
+type 'd expr = 'd Expr_types.expr =
   | Id of annotated_identifier
   | ValI of int
   | ValB of bool
@@ -58,13 +65,17 @@ type 'd expr =
   | ProbOf of 'd * value
 [@@deriving eq, show]
 
-and 'd typed_expr = { expr : 'd expr; tau : basic_var_type }
+and 'd typed_expr = 'd Expr_types.typed_expr = {
+  expr : 'd expr;
+  tau : basic_var_type;
+}
 [@@deriving eq, show]
 
 (** The empty type, used to instantiate {!expr} at "no distribution at all". *)
-type nothing = | [@@deriving eq, show]
+type nothing = Expr_types.nothing = | [@@deriving eq, show]
 
-type pure_expr = nothing typed_expr [@@deriving eq, show]
+(** An expression that provably contains no distribution. *)
+type pure_expr = Expr_types.pure_expr [@@deriving eq, show]
 (** An expression that provably contains no distribution. *)
 
 type 'd d_ops = {

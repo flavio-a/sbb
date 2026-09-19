@@ -1,5 +1,6 @@
 (** Internal representation (IR) for expressions, parameterized over whatever
-    fills the "distribution" slot.
+    fills the "distribution" slot. The types themselves are defined in
+    {!Expr_types} and re-exported here; this module holds the traversals.
 
     Expressions are internally annotated with types and some other useful
     information.
@@ -27,38 +28,31 @@ open Base
 open Base.Set
 open Base.Or_error.Let_syntax
 
-(* Unary operators on expressions *)
-type expr_un_op =
-  (* Unary operations on numbers and booleans *)
-  | Not [@printer fun fmt () -> fprintf fmt "¬"]
-  (* Pairs destructors *)
-  | First [@printer fun fmt () -> fprintf fmt "fst"]
-  | Second [@printer fun fmt () -> fprintf fmt "snd"]
-[@@deriving eq, show { with_path = false }]
+(* The types are defined in [Expr_types] and re-exported here with their
+   constructors, in the [type t = M.t = | ...] form (as [Expr] does with this
+   module), so that everything downstream keeps writing [Expr_gen.expr] and
+   [open Ir.Expr_gen] keeps bringing the constructors into scope. See
+   [Expr_types] for why they are split out. *)
 
-(* Binary operators on expressions *)
-type expr_bin_op =
-  (* Binary operations between numbers and booleans *)
-  | Plus [@printer fun fmt () -> fprintf fmt "+"]
-  | Minus [@printer fun fmt () -> fprintf fmt "-"]
-  | Times [@printer fun fmt () -> fprintf fmt "*"]
-  | And [@printer fun fmt () -> fprintf fmt "∧"]
-  | Or [@printer fun fmt () -> fprintf fmt "∨"]
-  | Xor [@printer fun fmt () -> fprintf fmt "⊕"]
-  | Mod [@printer fun fmt () -> fprintf fmt "%%"]
-  (* Comparison operators on expressions *)
-  | Equal [@printer fun fmt () -> fprintf fmt "="]
-  | NotEqual [@printer fun fmt () -> fprintf fmt "≠"]
-  | LessOrEqual [@printer fun fmt () -> fprintf fmt "≤"]
-  | LessThan [@printer fun fmt () -> fprintf fmt "<"]
-  | GreaterOrEqual [@printer fun fmt () -> fprintf fmt "≥"]
-  | GreaterThan [@printer fun fmt () -> fprintf fmt ">"]
-  (* Constructor for pairs *)
-  | Comma [@printer fun fmt () -> fprintf fmt ","]
-[@@deriving eq, show { with_path = false }]
+type expr_un_op = Expr_types.expr_un_op = Not | First | Second
 
-(* Expressions *)
-type 'd expr =
+type expr_bin_op = Expr_types.expr_bin_op =
+  | Plus
+  | Minus
+  | Times
+  | And
+  | Or
+  | Xor
+  | Mod
+  | Equal
+  | NotEqual
+  | LessOrEqual
+  | LessThan
+  | GreaterOrEqual
+  | GreaterThan
+  | Comma
+
+type 'd expr = 'd Expr_types.expr =
   | Id of annotated_identifier
   | ValI of int
   | ValB of bool
@@ -68,77 +62,33 @@ type 'd expr =
   | TernaryOp of 'd typed_expr * 'd typed_expr * 'd typed_expr
   | DistributionEq of 'd * 'd
   | ProbOf of 'd * value
-[@@deriving eq]
 
-and 'd typed_expr = {
+and 'd typed_expr = 'd Expr_types.typed_expr = {
   expr : 'd expr;
-  tau : basic_var_type; [@equal is_same_type]
+  tau : basic_var_type;
 }
-[@@deriving eq]
 
-(* The printers are written by hand rather than derived: this version of
-   ppx_deriving.show hoists [@printer] bodies out of the generated
-   [fun poly_d ...] binder, so a custom printer cannot reach the parameter's
-   printer. The output is byte-for-byte what the derived version produced when
-   [expr] was monomorphic -- in particular [pp_typed_expr] reproduces
-   ppx_deriving's record layout, which expect-test output depends on. *)
-let rec pp_expr :
-    'd.
-    (Stdlib.Format.formatter -> 'd -> unit) ->
-    Stdlib.Format.formatter ->
-    'd expr ->
-    unit =
- fun poly_d fmt x ->
-  let fprintf = Stdlib.Format.fprintf in
-  let show_d mu = Stdlib.Format.asprintf "%a" poly_d mu in
-  let show_expr e = Stdlib.Format.asprintf "%a" (pp_expr poly_d) e in
-  match x with
-  | Id id -> fprintf fmt "%s" id.id
-  | ValI n -> fprintf fmt "%d" n
-  | ValB b -> fprintf fmt "%b" b
-  | ValR v -> fprintf fmt "%.2f" v
-  | Unop (op, a1) ->
-      fprintf fmt "%s(%s)" (show_expr_un_op op) (show_expr a1.expr)
-  | Binop (op, a1, a2) ->
-      fprintf fmt "%s %s %s" (show_expr a1.expr) (show_expr_bin_op op)
-        (show_expr a2.expr)
-  | TernaryOp (ag, a1, a2) ->
-      fprintf fmt "%s ? %s : %s" (show_expr ag.expr) (show_expr a1.expr)
-        (show_expr a2.expr)
-  | DistributionEq (mu1, mu2) -> fprintf fmt "%s = %s" (show_d mu1) (show_d mu2)
-  | ProbOf (mu, v) -> fprintf fmt "%s(%s)" (show_d mu) (show_value v)
+type nothing = Expr_types.nothing = |
+type pure_expr = Expr_types.pure_expr
 
-and pp_typed_expr :
-    'd.
-    (Stdlib.Format.formatter -> 'd -> unit) ->
-    Stdlib.Format.formatter ->
-    'd typed_expr ->
-    unit =
- fun poly_d fmt x ->
-  let fprintf = Stdlib.Format.fprintf in
-  fprintf fmt "@[<2>{ ";
-  fprintf fmt "@[%s =@ " "expr";
-  pp_expr poly_d fmt x.expr;
-  fprintf fmt "@]";
-  fprintf fmt ";@ ";
-  fprintf fmt "@[%s =@ " "tau";
-  pp_basic_var_type fmt x.tau;
-  fprintf fmt "@]";
-  fprintf fmt "@ }@]"
-
-let show_expr (poly_d : Stdlib.Format.formatter -> 'd -> unit) (x : 'd expr) :
-    string =
-  Stdlib.Format.asprintf "%a" (pp_expr poly_d) x
-
-let show_typed_expr (poly_d : Stdlib.Format.formatter -> 'd -> unit)
-    (x : 'd typed_expr) : string =
-  Stdlib.Format.asprintf "%a" (pp_typed_expr poly_d) x
-
-(** The empty type, used to instantiate {!expr} at "no distribution at all". *)
-type nothing = | [@@deriving eq, show { with_path = false }]
-
-type pure_expr = nothing typed_expr [@@deriving eq, show { with_path = false }]
-(** An expression that provably contains no distribution. *)
+let equal_expr_un_op = Expr_types.equal_expr_un_op
+let pp_expr_un_op = Expr_types.pp_expr_un_op
+let show_expr_un_op = Expr_types.show_expr_un_op
+let equal_expr_bin_op = Expr_types.equal_expr_bin_op
+let pp_expr_bin_op = Expr_types.pp_expr_bin_op
+let show_expr_bin_op = Expr_types.show_expr_bin_op
+let equal_expr = Expr_types.equal_expr
+let pp_expr = Expr_types.pp_expr
+let show_expr = Expr_types.show_expr
+let equal_typed_expr = Expr_types.equal_typed_expr
+let pp_typed_expr = Expr_types.pp_typed_expr
+let show_typed_expr = Expr_types.show_typed_expr
+let equal_nothing = Expr_types.equal_nothing
+let pp_nothing = Expr_types.pp_nothing
+let show_nothing = Expr_types.show_nothing
+let equal_pure_expr = Expr_types.equal_pure_expr
+let pp_pure_expr = Expr_types.pp_pure_expr
+let show_pure_expr = Expr_types.show_pure_expr
 
 type 'd d_ops = {
   fv_d : 'd -> var_set;
