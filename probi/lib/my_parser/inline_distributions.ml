@@ -15,11 +15,14 @@ let rec replace_distr (defs : state) (mu : distribution) : state * distribution
       | None -> (defs, mu))
   | _ -> (defs, mu)
 
+(** Resolve every definition [x := mu_x] so that no [mu_x] is itself an [Id]
+    bound in [defs]. Idempotent: each [x] is removed and re-added exactly once
+    by [replace_distr], so the result has the same length as [defs]. *)
 let simplify_defs (defs : state) : state =
   List.fold_left
-    (fun acc (x, mu_x) ->
-      let newdefs, new_mu = replace_distr acc mu_x in
-      (x, new_mu) :: newdefs)
+    (fun acc (x, _) ->
+      let newdefs, _ = replace_distr acc (Id x) in
+      newdefs)
     defs defs
 
 let traverse_with_state (constr : assertion list -> 'a)
@@ -32,7 +35,6 @@ let traverse_with_state (constr : assertion list -> 'a)
 *)
 let rec inline_distribution_definitions
     (defs : Ast.Types.distribution_definitions) (p : assertion) : assertion =
-  let defs = simplify_defs defs in
   let inline_rec = inline_distribution_definitions defs in
   match p with
   | Id _ -> p

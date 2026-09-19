@@ -1,0 +1,30 @@
+// trichina and gate
+mu : Distr(Bool, Bool) @universal
+a : Bool
+b : Bool
+a1 : Bool
+a2 : Bool
+b1 : Bool
+b2 : Bool
+r : Bool
+c1 : Bool
+c2 : Bool
+t1 : Bool
+t2 : Bool
+t3 : Bool
+%
+flip := Ber(f0.5)
+%
+
+%
+
+((a, b){1} ~ mu) * (a1{1} ~ flip) * (b1{1} ~ flip) * |(a2 = a ^ a1){1}| * |(b2 = b ^ b1){1}|
+* (r{1} ~ flip) * |(c1 = r){1}| * |(t1 = r ^ (a1 /\ b1)){1}|
+* |(t2 = t1 ^ (a1 /\ b2)){1}| * |(t3 = t2 ^ (a2 /\ b1)){1}| * |(c2 = t3 ^ (a2 /\ b2)){1}|
+
+|-
+
+   (own((a, b){1}) * own((a1 /\ b1){1}))
+/\ (own((a, b){1}) * own((a1 /\ b2){1}))
+/\ (own((a, b){1}) * own((a2 /\ b1){1}))
+/\ (own((a, b){1}) * own((a2 /\ b2){1}))

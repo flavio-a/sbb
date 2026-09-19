@@ -1,0 +1,42 @@
+// trichina and gate
+mu : Distr(Bool, Bool) @universal
+a : Bool
+b : Bool
+a1 : Bool
+a2 : Bool
+b1 : Bool
+b2 : Bool
+r : Bool
+c1 : Bool
+c2 : Bool
+t1 : Bool
+t2 : Bool
+t3 : Bool
+%
+flip := Ber(f0.5)
+ber25 := Ber(f0.25)
+%
+
+%
+
+((a, b){1} ~ mu) * (a1{1} ~ flip) * (b1{1} ~ flip) * |(a2 = a ^ a1){1}| * |(b2 = b ^ b1){1}|
+* (r{1} ~ flip) * |(c1 = r){1}| * |(t1 = r ^ (a1 /\ b1)){1}|
+* |(t2 = t1 ^ (a1 /\ b2)){1}| * |(t3 = t2 ^ (a2 /\ b1)){1}| * |(c2 = t3 ^ (a2 /\ b2)){1}|
+
+|-
+
+|((a /\ b) = (c1 ^ c2)){1}|
+/\ (own((a, b){1}) * own(a1{1}))
+/\ (own((a, b){1}) * own(a2{1}))
+/\ (own((a, b){1}) * own(b1{1}))
+/\ (own((a, b){1}) * own(b2{1}))
+/\ (own((a, b){1}) * own(r{1}))
+/\ (own((a, b){1}) * own(t1{1}))
+/\ (own((a, b){1}) * own(t2{1}))
+/\ (own((a, b){1}) * own(t3{1}))
+/\ (own((a, b){1}) * own(c1{1}))
+/\ (own((a, b){1}) * own(c2{1}))
+/\ (own((a, b){1}) * ((a1 /\ b1){1} ~ ber25))
+/\ (own((a, b){1}) * ((a1 /\ b2){1} ~ ber25))
+/\ (own((a, b){1}) * ((a2 /\ b1){1} ~ ber25))
+/\ (own((a, b){1}) * ((a2 /\ b2){1} ~ ber25))
