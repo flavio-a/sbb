@@ -48,6 +48,10 @@
       - `backtracking` only offers matches the ordinary rules cannot make. Offering the others repeats a step the search already took, and does not terminate when that step makes no progress on its own
       - on the corpus it solves everything `inline` does, and leaves `multiparty-sum-bluebell` and `otp-binary-simpl` on the path they took before the rule existed -- it only fires where the ordinary rules are stuck. Slower on the goals where it does fire (`ot-indep-inspired` 0.6s -> 2.7s), since a dead end is explored before being abandoned. It is the default
       - [ ] think is backtracking is actually useful (if `e = f'(e')` and `e' ~ µ`, is it possible that `e'' ~ µ''` separately in `P` with `e = f''(e'')`? Maybe it's unsat)
+    - [x] joint push-forward: `e` a function of variables owned by *several* `*`-leaves, `x1 ~ µ1 * ... * xn ~ µn |- e ~ Bind(x, µ1 ⊗ ... ⊗ µn, e[xi := πi x])`. `Solver.Match_joint_push_forward`, the tuple then goes through the single-leaf push-forward
+      - wired only when `Q` is exactly one `e ~ µ` (`Solve_steps.make_step_q`), after the ordinary search; off under `--push-forward off`. Solves `trichina-gate-fail` and `isw-gate-bool`
+      - requires ≥ 2 leaves, so it is disjoint from the single-leaf rule and its `--push-forward` wirings
+      - [ ] offer it for `*`-conjuncts / as a pass of `find_matching_distr`. Consumes several leaves, so as backtrackable alternatives like `Push_forward_step`
 - [ ] `ot-unif` intermittently answers `SMTFailure` after ~32s instead of solving in ~6s
 - [ ] `ot-indep-inspired` takes either ~0.3s or ~3.3s depending on the build, not on the code path
   - one UNIF-TRANS query (is `m0 + (vq ? x : r0) % 32` invertible in `x`: no) is answered `unsat` by Z3 in 0.08s in some binaries and hits the 3s `invert_functions_timeout` (`unknown`) in others; the 17 queries asked are the same. Adding an unrelated print to the binary flips it. Z3's quantified mod-arithmetic is fragile, not the solver
@@ -220,5 +224,7 @@ dropped from `Λ` by `remove_variables`.
 - [x] [ot-unif](test-inputs/ot-unif): either frame inference or match_uniform_transform
 - [x] [pir-indep](test-inputs/pir-indep): matching existential otp through conditioning
 - [x] [pir-unif](test-inputs/pir-unif): split ∧ and solve precise
+- [x] [trichina-gate](test-inputs/trichina-gate): `(a1 ∧ b1) ~ Ber(0.25)` is precise, solved by SMT
+- [x] [trichina-gate-fail](test-inputs/trichina-gate-fail): `own(a1 ∧ b1)` needs the joint push-forward of `a1 ~ flip * b1 ~ flip`
 - [x] [von-neumann-extractor](test-inputs/von-neumann-extractor): matching existential
 - [x] [von-neumann-extractor-obiwan](test-inputs/von-neumann-extractor-obiwan): distributions push-forward with functions, through a conditioning

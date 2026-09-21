@@ -252,6 +252,31 @@ let make_all_steps_q_inner ~(push_forward : bool) (ctx : Z3.context)
   let%bind progress, new_state = go false params in
   if progress then return new_state else fail QNotStep
 
+(** The joint push-forward as a match for a whole goal [e ~ mu], in the shape
+    {!Match_distributions.find_matching_distr} answers: a [DMDist] at the
+    distribution the target follows, the frame, and the unifiers -- checked
+    against Λ as every match is. Off under [--push-forward off]: it is a
+    push-forward, and that mode documents the behaviour before the rule existed.
+
+    Only for a goal that is exactly one [Dist]. The rule is the most permissive
+    of all -- it justifies nearly any target whose variables are owned -- and
+    consumes several leaves at once; on a *-conjunct it would have to be offered
+    as backtrackable alternatives like {!Push_forward_step}. For a single [Dist]
+    there is no rest of the proof to take resources from, so committing to it is
+    fine. *)
+let joint_push_forward_match (ctx : Z3.context)
+    (lambda : quantified_identifier list) (p : assertion) (e : typed_expr)
+    (mu : distribution) : distr_match_result option =
+  let open Option.Let_syntax in
+  match (Local_config.get ()).push_forward with
+  | PFOff -> None
+  | PFInline | PFBacktracking ->
+      let%bind mu_e, rest =
+        Match_joint_push_forward.joint_push_forward ctx p e
+      in
+      let%bind unifiers = unify_distrs mu_e mu in
+      checks_all_unifiers_deps lambda (DMDist (e, mu_e), rest, unifiers)
+
 (** Expects state to be normalized.
 
     Output is either a new goal (some progress was made) or a reason for the
@@ -265,10 +290,14 @@ let make_step_q ~(push_forward : bool) (ctx : Z3.context) (state : goal) :
   match q.p with
   | Pure _ | Sure _ -> fail QNotStep
   | Dist (e, mu) -> (
-      (* Tries to find a matching distribution: if found, the goal is solved *)
+      (* Tries to find a matching distribution: if found, the goal is solved.
+         The joint push-forward last, once the ordinary search has nothing: see
+         [joint_push_forward_match]. *)
       match
-        find_matching_distr ~push_forward ~allow_own_var_change:true ctx lambda
-          gamma p e mu
+        Option_utils.first_some_thunk
+          (find_matching_distr ~push_forward ~allow_own_var_change:true ctx
+             lambda gamma p e mu) (fun () ->
+            joint_push_forward_match ctx lambda p e mu)
       with
       | Some found -> apply_top_dist_match state found
       | None -> fail QNotStep)
