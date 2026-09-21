@@ -49,8 +49,9 @@
       - on the corpus it solves everything `inline` does, and leaves `multiparty-sum-bluebell` and `otp-binary-simpl` on the path they took before the rule existed -- it only fires where the ordinary rules are stuck. Slower on the goals where it does fire (`ot-indep-inspired` 0.6s -> 2.7s), since a dead end is explored before being abandoned. It is the default
       - [ ] think is backtracking is actually useful (if `e = f'(e')` and `e' ~ µ`, is it possible that `e'' ~ µ''` separately in `P` with `e = f''(e'')`? Maybe it's unsat)
     - [x] joint push-forward: `e` a function of variables owned by *several* `*`-leaves, `x1 ~ µ1 * ... * xn ~ µn |- e ~ Bind(x, µ1 ⊗ ... ⊗ µn, e[xi := πi x])`. `Solver.Match_joint_push_forward`, the tuple then goes through the single-leaf push-forward
-      - wired only when `Q` is exactly one `e ~ µ` (`Solve_steps.make_step_q`), after the ordinary search; off under `--push-forward off`. Solves `trichina-gate-fail` and `isw-gate-bool`
+      - wired only when `Q` is exactly one `e ~ µ` (`Solve_steps.make_step_q`), after the ordinary search; off under `--push-forward off`. Solves `trichina-gate` and `isw-gate-bool`
       - requires ≥ 2 leaves, so it is disjoint from the single-leaf rule and its `--push-forward` wirings
+      - [ ] fires before indep-split and the backtracking push-forward, so on `isw-gate-bool` the `((a0 ⊕ a1), (b0 ⊕ b1)) ~ mu_own` goal commits `mu_own` to an opaque `Bind` where indep-split would answer `Ber ⊗ Ber`, and the sibling instantiation branches sharing `mu_own` go to Z3 instead of closing syntactically. To be fixed by simplifying distributions (`Bind` of projections/identity -> `⊗`/`Marginal`), see the TODO list, not by reordering
       - a premise conditioning `C eta -> v . |E = v| * B` is a leaf `E ~ eta` too, consumed whole (no injectivity needed, unlike through C-CONS); several partition expressions of one conditioning share a component, the `Bind` body reads them as the same projection. Not exercised by the corpus
       - [ ] offer it for `*`-conjuncts / as a pass of `find_matching_distr`. Consumes several leaves, so as backtrackable alternatives like `Push_forward_step`
 - [ ] `ot-unif` intermittently answers `SMTFailure` after ~32s instead of solving in ~6s
@@ -75,6 +76,7 @@
     - `Bind` of projections to `Marginals`
     - `Bind` of identity to `mu`
     - `Bind` of `Bind` flattened
+    - would also repair what the joint push-forward commits to on `isw-gate-bool` (see the `[ ]` under joint push-forward)
 - [x] remove variables starting from `Q` and constructing the set of "reachable" variables from there
 - [ ] better existential matching through marginals constraints
   - [ ] arbitrary length tuples, normalize tuples of tuples
@@ -212,6 +214,7 @@ dropped from `Λ` by `remove_variables`.
 # Test inputs
 - [x] [conditional-indep](test-inputs/conditional-indep): conditionals instantiation
 - [x] [conditional-indep-pair-wrong](test-inputs/conditional-indep-pair-wrong): invalid; the pair evar above the conditioning must not be split differently per branch
+- [x] [isw-gate-bool](test-inputs/isw-gate-bool): a sample of the pairs of wires whose independence from `(a, b)` makes the gate 2-probing secure, each a pair of functions of separately owned bits: joint push-forward. Every pair tried solves; those through `c2` take 10-20s and are left out
 - [x] [multiparty-sum-psl](test-inputs/multiparty-sum-psl)
 - [ ] [multiparty-sum-bluebell](test-inputs/multiparty-sum-bluebell): distributions push-forward with functions (the body of the conditioning it can prove)
 - [x] [ot-indep](test-inputs/ot-indep): invalid
@@ -225,7 +228,6 @@ dropped from `Λ` by `remove_variables`.
 - [x] [ot-unif](test-inputs/ot-unif): either frame inference or match_uniform_transform
 - [x] [pir-indep](test-inputs/pir-indep): matching existential otp through conditioning
 - [x] [pir-unif](test-inputs/pir-unif): split ∧ and solve precise
-- [x] [trichina-gate](test-inputs/trichina-gate): `(a1 ∧ b1) ~ Ber(0.25)` is precise, solved by SMT
-- [x] [trichina-gate-fail](test-inputs/trichina-gate-fail): `own(a1 ∧ b1)` needs the joint push-forward of `a1 ~ flip * b1 ~ flip`
+- [x] [trichina-gate](test-inputs/trichina-gate): `own(a1 ∧ b1)` needs the joint push-forward of `a1 ~ flip * b1 ~ flip`
 - [x] [von-neumann-extractor](test-inputs/von-neumann-extractor): matching existential
 - [x] [von-neumann-extractor-obiwan](test-inputs/von-neumann-extractor-obiwan): distributions push-forward with functions, through a conditioning

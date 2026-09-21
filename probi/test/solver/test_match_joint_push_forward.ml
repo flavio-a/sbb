@@ -26,7 +26,7 @@ let r = var_e "r" TBoolean
 (* ========================================================================== *)
 (* joint_push_forward *)
 
-(* trichina-gate-fail: P owns a1, b1 and r separately and Q wants a1 ∧ b1. *)
+(* trichina-gate: P owns a1, b1 and r separately and Q wants a1 ∧ b1. *)
 let%expect_test "trichina: a1 ∧ b1 as a function of (a1, b1)" =
   let p = star [ dist a1 flip; dist b1 flip; dist r flip ] in
   joint_push_forward ctx p (binop And a1 b1) |> print_result;

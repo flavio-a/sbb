@@ -1,8 +1,8 @@
 (** Matching a distribution through a function of *several* premise leaves.
 
-    From [x1 ~ µ1 * ... * xn ~ µn] owned in P and a goal expression [e] over the
-    [xi], concludes [e ~ Bind (x, µ1 ⊗ ... ⊗ µn, f x)]. See the [.mli] for the
-    rule and its side conditions. *)
+    From [x1 ~ µ1 * ... * xn ~ µn] in P and a goal expression [e] over the [xi],
+    concludes [e ~ Bind (x, µ1 ⊗ ... ⊗ µn, f x)]. See the [.mli] for the rule
+    and its side conditions. *)
 
 open Ir.Freevars
 open Ir.Distribution

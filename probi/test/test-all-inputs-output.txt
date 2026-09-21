@@ -4,7 +4,7 @@ z ~ Ber(0.50) * x1 ~ U(10) * y1 ~ U(10) * x2 ~ U(20) * y2 ~ U(20) * |(x = z ? x1
  |-
 C Ber(0.50) -> b . (|(z = b)| * ∃ mu_own : Distr(Int) . (x ~ mu_own) * ∃ mu_own : Distr(Int) . (y ~ mu_own))
 Solved
-Time taken by the solver: 0.026s
+Time taken by the solver: 0.027s
 
 ======================== test-inputs/conditional-indep-pair-wrong ============================
 
@@ -13,6 +13,14 @@ z ~ Ber(0.50) * x1 ~ U(2) * y1 ~ U(2) * x2 ~ U(3) * y2 ~ U(3) * |(x = z ? x1 : x
 ∃ mu : Distr((Int, Int)) . (C Ber(0.50) -> b . (|(z = b)| * (x , y) ~ mu))
 Unsolvable: EVar
 Time taken by the solver: 0.036s
+
+======================== test-inputs/isw-gate-bool ============================
+
+(a , b) ~ mu * a0 ~ Ber(0.50) * a1 ~ Ber(0.50) * |(a2 = ((a ⊕ a0) ⊕ a1))| * b0 ~ Ber(0.50) * b1 ~ Ber(0.50) * |(b2 = ((b ⊕ b0) ⊕ b1))| * |true| * |(p00 = (a0 ∧ b0))| * |(p01 = (a0 ∧ b1))| * |(p02 = (a0 ∧ b2))| * |(p10 = (a1 ∧ b0))| * |(p11 = (a1 ∧ b1))| * |(p12 = (a1 ∧ b2))| * |(p20 = (a2 ∧ b0))| * |(p21 = (a2 ∧ b1))| * |(p22 = (a2 ∧ b2))| * |true| * z01 ~ Ber(0.50) * z02 ~ Ber(0.50) * z12 ~ Ber(0.50) * |(t01 = (z01 ⊕ p01))| * |(t02 = (z02 ⊕ p02))| * |(t12 = (z12 ⊕ p12))| * |(z10 = (t01 ⊕ p10))| * |(z20 = (t02 ⊕ p20))| * |(z21 = (t12 ⊕ p21))| * |true| * |(c0 = ((p00 ⊕ z01) ⊕ z02))| * |(c1 = ((p11 ⊕ z10) ⊕ z12))| * |(c2 = ((p22 ⊕ z20) ⊕ z21))|
+ |-
+(|(((c0 ⊕ c1) ⊕ c2) = (a ∧ b))| ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr((Bool, Bool)) . ((a0 , b1) ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr((Bool, Bool)) . ((a2 , b2) ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr((Bool, Bool)) . ((p00 , z10) ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr((Bool, Bool)) . ((p02 , p20) ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr((Bool, Bool)) . ((p11 , t01) ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr((Bool, Bool)) . ((a0 , c0) ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr((Bool, Bool)) . ((c0 , c1) ~ mu_own))
+Solved
+Time taken by the solver: 3.363s
 
 ======================== test-inputs/multiparty-sum-bluebell ============================
 
@@ -36,7 +44,7 @@ x1 ~ mu1 * (x2 ~ mu2 ∧ |(x3 = x1)|) * r11 ~ U(101) * r12 ~ U(101) * |(r13 = ((
  |-
 (∃ mu_own : Distr(Int) . (x2 ~ mu_own) * ∃ mu_own : Distr(Int[101]) . (r22 ~ mu_own) * ∃ mu_own : Distr(Int[101]) . (r23 ~ mu_own) ∧ ∃ mu_own : Distr(Int) . (x3 ~ mu_own) * ∃ mu_own : Distr(Int[101]) . (r32 ~ mu_own) * ∃ mu_own : Distr(Int[101]) . (r33 ~ mu_own) ∧ ∃ mu_own : Distr(Int) . (x1 ~ mu_own) * ∃ mu_own : Distr(Int[101]) . (r11 ~ mu_own) * ∃ mu_own : Distr(Int[101]) . (r13 ~ mu_own) ∧ ∃ mu_own : Distr(Int) . (x3 ~ mu_own) * ∃ mu_own : Distr(Int[101]) . (r31 ~ mu_own) * ∃ mu_own : Distr(Int[101]) . (r33 ~ mu_own) ∧ ∃ mu_own : Distr(Int) . (x1 ~ mu_own) * ∃ mu_own : Distr(Int[101]) . (r11 ~ mu_own) * ∃ mu_own : Distr(Int[101]) . (r12 ~ mu_own) ∧ ∃ mu_own : Distr(Int) . (x2 ~ mu_own) * ∃ mu_own : Distr(Int[101]) . (r21 ~ mu_own) * ∃ mu_own : Distr(Int[101]) . (r22 ~ mu_own))
 Solved
-Time taken by the solver: 0.042s
+Time taken by the solver: 0.043s
 
 ======================== test-inputs/ot-indep ============================
 
@@ -44,7 +52,7 @@ m0 ~ mu0 * m1 ~ mu1 * c ~ muc * d ~ Ber(0.50) * r0 ~ U(32) * r1 ~ U(32) * |(rd =
  |-
 (c ~ muc * ∃ mu_own : Distr(Int) . (r1 ~ mu_own) * ∃ mu_own : Distr(Int) . (r0 ~ mu_own) * ∃ mu_own : Distr(Bool) . (e ~ mu_own) ∧ C muc -> vc . (|(c = vc)| * ∃ mu_own : Distr(Int) . (c ? m0 : m1 ~ mu_own) * ∃ mu_own : Distr(Bool) . (d ~ mu_own) * ∃ mu_own : Distr(Int) . (rd ~ mu_own) * ∃ mu_own : Distr(Int) . (f0 ~ mu_own) * ∃ mu_own : Distr(Int) . (f1 ~ mu_own)))
 Unsolvable: EVar
-Time taken by the solver: 3.413s
+Time taken by the solver: 3.393s
 
 ======================== test-inputs/ot-indep-fixed ============================
 
@@ -52,7 +60,7 @@ m0 ~ mu0 * m1 ~ mu1 * c ~ muc * d ~ Ber(0.50) * r0 ~ U(32) * r1 ~ U(32) * |(rd =
  |-
 (c ~ muc * (∃ mu_own : Distr(Int) . (r1 ~ mu_own) ∧ ∃ mu_own : Distr(Int) . (r0 ~ mu_own) ∧ ∃ mu_own : Distr(Bool) . (e ~ mu_own)) ∧ ∃ mu_own : Distr(Int) . (m1c ~ mu_own) * (∃ mu_own : Distr(Bool) . (d ~ mu_own) ∧ ∃ mu_own : Distr(Int) . (rd ~ mu_own) ∧ ∃ mu_own : Distr(Int) . (f0 ~ mu_own) ∧ ∃ mu_own : Distr(Int) . (f1 ~ mu_own)))
 Unsolvable: EVar
-Time taken by the solver: 0.020s
+Time taken by the solver: 0.022s
 
 ======================== test-inputs/ot-indep-inspired ============================
 
@@ -60,7 +68,7 @@ m0 ~ mu0 * m1 ~ mu1 * c ~ muc * d ~ Ber(0.50) * r0 ~ U(32) * r1 ~ U(32) * |(rd =
  |-
 (c ~ muc * ∃ mu_own : Distr(Int) . (r1 ~ mu_own) * ∃ mu_own : Distr(Int) . (r0 ~ mu_own) * ∃ mu_own : Distr(Bool) . (e ~ mu_own) ∧ C muc -> vc . (|(c = vc)| * ∃ mu_own : Distr(Int) . (m1c ~ mu_own) * ∃ mu_own : Distr(Bool) . (d ~ mu_own) * ∃ mu_own : Distr(Int) . (f0 ~ mu_own) * ∃ mu_own : Distr(Int) . (f1 ~ mu_own)))
 Solved
-Time taken by the solver: 3.727s
+Time taken by the solver: 3.753s
 
 ======================== test-inputs/ot-indep-inspired2 ============================
 
@@ -76,7 +84,7 @@ m0 ~ mu0 * m1 ~ mu1 * c ~ muc * d ~ Ber(0.50) * r0 ~ U(4) * r1 ~ U(4) * |(rd = d
  |-
 (e ~ Ber(0.50) * r0 ~ U(4) * r1 ~ U(4) ∧ d ~ Ber(0.50) * rd ~ U(4) * f1c ~ U(4))
 Solved
-Time taken by the solver: 4.368s
+Time taken by the solver: 4.384s
 
 ======================== test-inputs/otp-binary ============================
 
@@ -84,7 +92,7 @@ Time taken by the solver: 4.368s
  |-
 ∃ mu : Distr((Bool, Bool)) . (C mu -> v . (|(c = fst(v))| * |(c2 = snd(v))| * [(fst(v) = snd(v))]))
 Unsolvable: EVar
-Time taken by the solver: 0.005s
+Time taken by the solver: 0.006s
 
 ======================== test-inputs/otp-binary-simpl ============================
 
@@ -92,7 +100,7 @@ Time taken by the solver: 0.005s
  |-
 ∃ mu : Distr(Bool) . (C mu -> v . (|(c = v)| * |(c2 = v)|))
 Unsolvable: EVar
-Time taken by the solver: 0.009s
+Time taken by the solver: 0.008s
 
 ======================== test-inputs/otp-unary ============================
 
@@ -100,7 +108,7 @@ k ~ Ber(0.50) * m ~ Ber(p) * |(c = (k ⊕ m))| * [((p ≤ 1.00) ∧ (0.00 ≤ p)
  |-
 m ~ Ber(p) * c ~ Ber(0.50)
 Solved
-Time taken by the solver: 0.005s
+Time taken by the solver: 0.006s
 
 ======================== test-inputs/otp-unary-scale-out ============================
 
@@ -108,7 +116,7 @@ k1 ~ Ber(0.50) * m1 ~ Ber(p) * |(c1 = (k1 ⊕ m1))| * k2 ~ Ber(0.50) * m2 ~ Ber(
  |-
 m1 ~ Ber(p) * c1 ~ Ber(0.50) * m2 ~ Ber(p) * c2 ~ Ber(0.50) * m3 ~ Ber(p) * c3 ~ Ber(0.50) * m4 ~ Ber(p) * c4 ~ Ber(0.50) * m5 ~ Ber(p) * c5 ~ Ber(0.50)
 Solved
-Time taken by the solver: 0.022s
+Time taken by the solver: 0.021s
 
 ======================== test-inputs/otp-unary-scale-up ============================
 
@@ -116,7 +124,7 @@ m ~ msgsampl * k ~ U(32) * |(c = ((k + m) % 32))|
  |-
 m ~ msgsampl * c ~ U(32)
 Solved
-Time taken by the solver: 0.010s
+Time taken by the solver: 0.008s
 
 ======================== test-inputs/pir-indep ============================
 
@@ -124,7 +132,7 @@ Time taken by the solver: 0.010s
  |-
 ((i0 ~ mu0 ∧ i1 ~ mu1) * (∃ mu_own : Distr(Bool) . (q00 ~ mu_own) ∧ ∃ mu_own : Distr(Bool) . (q01 ~ mu_own)) ∧ (i0 ~ mu0 ∧ i1 ~ mu1) * (∃ mu_own : Distr(Bool) . (q10 ~ mu_own) ∧ ∃ mu_own : Distr(Bool) . (q11 ~ mu_own)))
 Solved
-Time taken by the solver: 0.009s
+Time taken by the solver: 0.008s
 
 ======================== test-inputs/pir-unif ============================
 
@@ -138,17 +146,9 @@ Time taken by the solver: 0.015s
 
 (a , b) ~ mu * a1 ~ Ber(0.50) * b1 ~ Ber(0.50) * |(a2 = (a ⊕ a1))| * |(b2 = (b ⊕ b1))| * r ~ Ber(0.50) * |(c1 = r)| * |(t1 = (r ⊕ (a1 ∧ b1)))| * |(t2 = (t1 ⊕ (a1 ∧ b2)))| * |(t3 = (t2 ⊕ (a2 ∧ b1)))| * |(c2 = (t3 ⊕ (a2 ∧ b2)))|
  |-
-(|((a ∧ b) = (c1 ⊕ c2))| ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (a1 ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (a2 ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (b1 ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (b2 ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (r ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (t1 ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (t2 ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (t3 ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (c1 ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (c2 ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * (a1 ∧ b1) ~ Ber(0.25) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * (a1 ∧ b2) ~ Ber(0.25) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * (a2 ∧ b1) ~ Ber(0.25) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * (a2 ∧ b2) ~ Ber(0.25))
+(|((a ∧ b) = (c1 ⊕ c2))| ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (a1 ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (a2 ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (b1 ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (b2 ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (r ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (t1 ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (t2 ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (t3 ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (c1 ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . (c2 ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . ((a1 ∧ b1) ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . ((a1 ∧ b2) ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . ((a2 ∧ b1) ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . ((a2 ∧ b2) ~ mu_own))
 Solved
-Time taken by the solver: 0.244s
-
-======================== test-inputs/trichina-gate-fail ============================
-
-(a , b) ~ mu * a1 ~ Ber(0.50) * b1 ~ Ber(0.50) * |(a2 = (a ⊕ a1))| * |(b2 = (b ⊕ b1))| * r ~ Ber(0.50) * |(c1 = r)| * |(t1 = (r ⊕ (a1 ∧ b1)))| * |(t2 = (t1 ⊕ (a1 ∧ b2)))| * |(t3 = (t2 ⊕ (a2 ∧ b1)))| * |(c2 = (t3 ⊕ (a2 ∧ b2)))|
- |-
-(∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . ((a1 ∧ b1) ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . ((a1 ∧ b2) ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . ((a2 ∧ b1) ~ mu_own) ∧ ∃ mu_own : Distr((Bool, Bool)) . ((a , b) ~ mu_own) * ∃ mu_own : Distr(Bool) . ((a2 ∧ b2) ~ mu_own))
-Solved
-Time taken by the solver: 0.064s
+Time taken by the solver: 0.212s
 
 ======================== test-inputs/von-neumann-extractor ============================
 

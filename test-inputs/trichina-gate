@@ -14,7 +14,6 @@ t2 : Bool
 t3 : Bool
 %
 flip := Ber(f0.5)
-ber25 := Ber(f0.25)
 %
 
 %
@@ -36,7 +35,7 @@ ber25 := Ber(f0.25)
 /\ (own(a, b) * own(t3))
 /\ (own(a, b) * own(c1))
 /\ (own(a, b) * own(c2))
-/\ (own(a, b) * ((a1 /\ b1) ~ ber25))
-/\ (own(a, b) * ((a1 /\ b2) ~ ber25))
-/\ (own(a, b) * ((a2 /\ b1) ~ ber25))
-/\ (own(a, b) * ((a2 /\ b2) ~ ber25))
+/\ (own(a, b) * own((a1 /\ b1)))
+/\ (own(a, b) * own((a1 /\ b2)))
+/\ (own(a, b) * own((a2 /\ b1)))
+/\ (own(a, b) * own((a2 /\ b2)))

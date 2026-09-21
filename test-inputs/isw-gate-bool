@@ -1,0 +1,72 @@
+// ISW multiplication gate with field Z2 and d 2
+mu : Distr(Bool, Bool) @universal
+a : Bool
+b : Bool
+a0 : Bool
+a1 : Bool
+a2 : Bool
+b0 : Bool
+b1 : Bool
+b2 : Bool
+z00 : Bool
+z01 : Bool
+z02 : Bool
+z10 : Bool
+z11 : Bool
+z12 : Bool
+z20 : Bool
+z21 : Bool
+z22 : Bool
+p00 : Bool
+p01 : Bool
+p02 : Bool
+p10 : Bool
+p11 : Bool
+p12 : Bool
+p20 : Bool
+p21 : Bool
+p22 : Bool
+t00 : Bool
+t01 : Bool
+t02 : Bool
+t10 : Bool
+t11 : Bool
+t12 : Bool
+t20 : Bool
+t21 : Bool
+t22 : Bool
+c0 : Bool
+c1 : Bool
+c2 : Bool
+%
+flip := Ber(f0.5)
+%
+
+%
+
+((a, b) ~ mu)
+* (a0 ~ flip) * (a1 ~ flip) * |a2 = (a ^ a0 ^ a1)|
+* (b0 ~ flip) * (b1 ~ flip) * |b2 = (b ^ b0 ^ b1)|
+* |true|
+* |p00 = (a0 /\ b0)| * |p01 = (a0 /\ b1)| * |p02 = (a0 /\ b2)|
+* |p10 = (a1 /\ b0)| * |p11 = (a1 /\ b1)| * |p12 = (a1 /\ b2)|
+* |p20 = (a2 /\ b0)| * |p21 = (a2 /\ b1)| * |p22 = (a2 /\ b2)|
+* |true|
+* (z01 ~ flip) * (z02 ~ flip) * (z12 ~ flip)
+* |t01 = (z01 ^ p01)| * |t02 = (z02 ^ p02)| * |t12 = (z12 ^ p12)|
+* |z10 = (t01 ^ p10)| * |z20 = (t02 ^ p20)| * |z21 = (t12 ^ p21)|
+* |true|
+* |c0 = (p00 ^ z01 ^ z02)|
+* |c1 = (p11 ^ z10 ^ z12)|
+* |c2 = (p22 ^ z20 ^ z21)|
+
+|-
+
+|(c0 ^ c1 ^ c2) = (a /\ b)|
+/\ (own(a, b) * own(a0, b1))
+/\ (own(a, b) * own(a2, b2))
+/\ (own(a, b) * own(p00, z10))
+/\ (own(a, b) * own(p02, p20))
+/\ (own(a, b) * own(p11, t01))
+/\ (own(a, b) * own(a0, c0))
+/\ (own(a, b) * own(c0, c1))
