@@ -30,9 +30,22 @@ val joint_push_forward :
     [target], in premise order; the tuple is nested to the left as
     [Merge_and.combine_expressions] builds it. A leaf is selected on its
     variables, not on being a subexpression of [target], so an owned pair
-    [(a, b) ~ µ] serves a [target] mentioning [a] alone, read as [fst _]. Every
-    other leaf -- the [Dist]s sharing nothing with [target], sure and pure
-    facts, and conditionings -- is returned as the frame.
+    [(a, b) ~ µ] serves a [target] mentioning [a] alone, read as [fst _].
+
+    A conditioning [C eta -> v . body] of [p] is a leaf too, through its
+    partition expressions ({!Ir.Assertions.partition_exprs}): each [E] with
+    [|E = v|] in [body] follows [eta], so the conditioning fills one component
+    [E ~ eta] of the tuple and is consumed whole -- unlike in
+    [Match_distributions.find_matching_distr], where it is carried into C-CONS
+    and the function must then preserve its fibres; here nothing is asked of
+    [f]. Several partition expressions of one conditioning sharing a variable
+    with [target] are the same sample of [eta], so they share that one
+    component: the others are rewritten to the first in [target], and the [Bind]
+    body reads them all as the same projection of the binder. A conditioning
+    none of whose partition expressions meets [target] is frame.
+
+    Every other leaf -- the [Dist]s and conditionings sharing nothing with
+    [target], sure and pure facts -- is returned as the frame.
 
     The side condition that [f] be a deterministic function of the selected
     leaves -- ie. that every variable of [target] be owned by one of them -- is
@@ -40,7 +53,9 @@ val joint_push_forward :
     of [target] no leaf owns survives in the body as a program variable and is
     refused. Quantified variables are fine, they are deterministic.
 
-    [None] when fewer than two leaves are selected. One leaf is the ordinary
-    push-forward, whose place in the search is governed by [--push-forward];
-    this rule is for a footprint that spans several leaves, and keeping the two
-    disjoint keeps it from re-offering a step the search already took. *)
+    [None] when fewer than two leaves are selected. One [Dist] leaf is the
+    ordinary push-forward, whose place in the search is governed by
+    [--push-forward], and one conditioning is [find_matching_distr]'s
+    conditioning path; this rule is for a footprint that spans several leaves,
+    and keeping them disjoint keeps it from re-offering a step the search
+    already took. *)

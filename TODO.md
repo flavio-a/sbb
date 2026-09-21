@@ -51,6 +51,7 @@
     - [x] joint push-forward: `e` a function of variables owned by *several* `*`-leaves, `x1 ~ µ1 * ... * xn ~ µn |- e ~ Bind(x, µ1 ⊗ ... ⊗ µn, e[xi := πi x])`. `Solver.Match_joint_push_forward`, the tuple then goes through the single-leaf push-forward
       - wired only when `Q` is exactly one `e ~ µ` (`Solve_steps.make_step_q`), after the ordinary search; off under `--push-forward off`. Solves `trichina-gate-fail` and `isw-gate-bool`
       - requires ≥ 2 leaves, so it is disjoint from the single-leaf rule and its `--push-forward` wirings
+      - a premise conditioning `C eta -> v . |E = v| * B` is a leaf `E ~ eta` too, consumed whole (no injectivity needed, unlike through C-CONS); several partition expressions of one conditioning share a component, the `Bind` body reads them as the same projection. Not exercised by the corpus
       - [ ] offer it for `*`-conjuncts / as a pass of `find_matching_distr`. Consumes several leaves, so as backtrackable alternatives like `Push_forward_step`
 - [ ] `ot-unif` intermittently answers `SMTFailure` after ~32s instead of solving in ~6s
 - [ ] `ot-indep-inspired` takes either ~0.3s or ~3.3s depending on the build, not on the code path

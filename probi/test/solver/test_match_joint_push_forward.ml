@@ -123,17 +123,6 @@ let%expect_test "a target variable no leaf owns is refused" =
   joint_push_forward ctx p (binop And (binop And a1 b1) y) |> print_result;
   [%expect {| None |}]
 
-let%expect_test "a variable owned only inside a conditioning is not (yet) used"
-    =
-  let v = var_e ~qualifier:VarConditioning "v" TBoolean in
-  let cond =
-    Conditioning { eta = flip; v = "v"; p = Sure (binop Equal b1 v) |> aoat }
-    |> aoat
-  in
-  let p = star [ dist a1 flip; cond; dist r flip ] in
-  joint_push_forward ctx p (binop And a1 b1) |> print_result;
-  [%expect {| None |}]
-
 let%expect_test "a leaf over an expression the target does not contain" =
   (* (a ⊕ b) ~ flip shares a with the target, but the target is not a function
      of a ⊕ b: a survives in the body and mk_bind refuses it. *)
@@ -142,4 +131,115 @@ let%expect_test "a leaf over an expression the target does not contain" =
   let c = var_e "c" TBoolean in
   let p = star [ dist (binop Xor a b) flip; dist c flip ] in
   joint_push_forward ctx p (binop And a c) |> print_result;
+  [%expect {| None |}]
+
+(* ========================================================================== *)
+(* Premise conditionings *)
+
+(* [C eta -> v . |e1 = v| * ... * |en = v| * body] *)
+let conditioning ?(body = []) (eta : distribution) (aliases : typed_expr list) :
+    assertion =
+  let tau = output_type_of_distribution eta in
+  let v = var_e ~qualifier:VarConditioning "v" tau in
+  Conditioning
+    {
+      eta;
+      v = "v";
+      p =
+        star
+          (List.map aliases ~f:(fun e -> Sure (binop Equal e v) |> aoat) @ body);
+    }
+  |> aoat
+
+let%expect_test "a conditioning fills a slot through its partition expression" =
+  (* b1 is owned through C flip -> v . |b1 = v|, and consumed with it: the
+     rest of the body goes too, it is not a frame. *)
+  let t = var_e "t" TBoolean in
+  let v = var_e ~qualifier:VarConditioning "v" TBoolean in
+  let cond =
+    conditioning flip [ b1 ] ~body:[ Sure (binop Equal t (unop Not v)) |> aoat ]
+  in
+  let p = star [ dist a1 flip; cond; dist r flip ] in
+  joint_push_forward ctx p (binop And a1 b1) |> print_result;
+  [%expect
+    {|
+    (#x_pf <- Ber(0.50) ⊗ Ber(0.50); fst(#x_pf) ∧ snd(#x_pf))
+    rest: r ~ Ber(0.50)
+    |}]
+
+let%expect_test "two partition expressions of one conditioning share a slot" =
+  (* c and d are the same sample of flip, so both read as snd x: the target is
+     a function of (a1, v), correlated as the premise says, and not of a
+     three-component tuple. *)
+  let c = var_e "c" TBoolean in
+  let d = var_e "d" TBoolean in
+  let p = star [ dist a1 flip; conditioning flip [ c; d ] ] in
+  joint_push_forward ctx p (binop And a1 (binop Xor c d)) |> print_result;
+  joint_push_forward ctx p (binop And a1 (binop And c d)) |> print_result;
+  [%expect
+    {|
+    (#x_pf <- Ber(0.50) ⊗ Ber(0.50); fst(#x_pf) ∧ snd(#x_pf) ⊕ snd(#x_pf))
+    rest: (nothing)
+    (#x_pf <- Ber(0.50) ⊗ Ber(0.50); fst(#x_pf) ∧ snd(#x_pf) ∧ snd(#x_pf))
+    rest: (nothing)
+    |}]
+
+let%expect_test "a pair partition expression serves a component mention" =
+  (* |fst v = x1| * |snd v = x2| reassembles into the alias (x1, x2); the
+     target mentions x1 alone and reads it as fst. *)
+  let x1 = var_e "x1" TBoolean in
+  let x2 = var_e "x2" TBoolean in
+  let v = var_e ~qualifier:VarConditioning "v" (TPair (TBoolean, TBoolean)) in
+  let cond =
+    Conditioning
+      {
+        eta = IndepProd (flip, flip);
+        v = "v";
+        p =
+          star
+            [
+              Sure (binop Equal (fst_e v) x1) |> aoat;
+              Sure (binop Equal (snd_e v) x2) |> aoat;
+            ];
+      }
+    |> aoat
+  in
+  let p = star [ dist a1 flip; cond ] in
+  joint_push_forward ctx p (binop And a1 x1) |> print_result;
+  [%expect
+    {|
+    (#x_pf <- Ber(0.50) ⊗ Ber(0.50) ⊗ Ber(0.50); fst(#x_pf) ∧ fst(snd(#x_pf)))
+    rest: (nothing)
+    |}]
+
+let%expect_test
+    "a conditioning whose partition expressions miss the target is frame" =
+  let c = var_e "c" TBoolean in
+  let p = star [ dist a1 flip; conditioning flip [ c ]; dist b1 flip ] in
+  joint_push_forward ctx p (binop And a1 b1) |> print_result;
+  [%expect
+    {|
+    (#x_pf <- Ber(0.50) ⊗ Ber(0.50); fst(#x_pf) ∧ snd(#x_pf))
+    rest: C Ber(0.50) -> v . (|(c = v)|)
+    |}]
+
+let%expect_test
+    "a conditioning alone is left to the ordinary conditioning match" =
+  let c = var_e "c" TBoolean in
+  let d = var_e "d" TBoolean in
+  let p = star [ conditioning flip [ c; d ]; dist r flip ] in
+  joint_push_forward ctx p (binop And c d) |> print_result;
+  [%expect {| None |}]
+
+let%expect_test "a variable owned only by the body of a conditioning is refused"
+    =
+  (* |t = ¬v| is a reading of t over v, not a partition expression: this rule
+     does not go through the body's equations, so t is not owned here. *)
+  let t = var_e "t" TBoolean in
+  let v = var_e ~qualifier:VarConditioning "v" TBoolean in
+  let cond =
+    conditioning flip [ b1 ] ~body:[ Sure (binop Equal t (unop Not v)) |> aoat ]
+  in
+  let p = star [ dist a1 flip; cond ] in
+  joint_push_forward ctx p (binop And a1 t) |> print_result;
   [%expect {| None |}]
