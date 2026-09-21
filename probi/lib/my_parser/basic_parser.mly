@@ -72,6 +72,7 @@
 %left PLUS MINUS MOD XOR
 %left COMMA
 %right QUESTIONMARK COLON
+%nonassoc NO_INDEX
 
 %type <(Syntax.syntax_expr)> expr
 %type <(Syntax.distribution)> distribution
@@ -171,12 +172,32 @@ expr:
   | DISTR_T "(" t = syntax_type_base ")"
     { Syntax.Distribution t }
 
+/* The world index `{i}` of an expression. It is optional and defaults to 1.
+
+   Leaving it out is ambiguous inside a relational assertion `|_ ... _|`: in
+   `|_ x = y _|`, after `x` the parser cannot tell whether `=` is the
+   cross-world comparison (reduce the empty index, then `indexed_expr EQUAL
+   indexed_expr`) or an expression-level equality (shift into `expr EQUAL
+   expr`). NO_INDEX is the tightest precedence, so the empty index always wins:
+   a comparison/`/\`/`\/` under `|_ _|` is always the cross-world one, even
+   when parenthesized, and `|_ x = y _|` means `x{1} = y{1}`. The price is
+   that a boolean expression can no longer be an operand of a cross-world
+   comparison: `|_ (x = y){1} = b{2} _|` is a parse error, because `(x = y)`
+   is read as a parenthesized cross-world comparison. Arithmetic operands are
+   unaffected (`|_ (x + y){1} = z{2} _|`), since `+` is not a possible
+   continuation of an indexed operand. */
 index:
   | "{" i = INT "}"
     { i }
 
+opt_index:
+  | %prec NO_INDEX
+    { 1 }
+  | i = index
+    { i }
+
 indexed_expr:
-  | e = expr i = index
+  | e = expr i = opt_index
     { (e, i) }
 
 indexed_bexpr:
@@ -216,7 +237,7 @@ indexed_bexpr:
     { Syntax.Exist (x, t, p) }
   | "(" ei = indexed_expr TILDE mu = distribution ")"
     { Syntax.Dist (ei, mu) }
-  | "|" b = expr i = index "|"
+  | "|" b = expr i = opt_index "|"
     { Syntax.Sure (b, i) }
   | "C" mu = distribution "->" v = identifier "." p = assertion
     { Syntax.Conditioning (mu, v, p) }

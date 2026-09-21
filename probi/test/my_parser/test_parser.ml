@@ -86,3 +86,72 @@ let%expect_test _ =
 let%expect_test _ =
   check_parse_error "[(x = ]";
   [%expect {| parse error |}]
+
+(* World indices `{i}` are optional and default to 1: on a `Sure`, on a
+   `Dist`, on `own`, and on both operands of a relational comparison. Explicit
+   indices keep working. *)
+let%expect_test _ =
+  check "|x = a|" (Sure (Binop (Equal, Id "x", Id "a"), 1));
+  check "|x = a{1}|" (Sure (Binop (Equal, Id "x", Id "a"), 1));
+  check "|(x = a){2}|" (Sure (Binop (Equal, Id "x", Id "a"), 2));
+  [%expect {|
+    ok
+    ok
+    ok
+    |}]
+
+let%expect_test _ =
+  check "(x ~ U(4))" (Dist ((Id "x", 1), Uniform 4));
+  check "(x{2} ~ U(4))" (Dist ((Id "x", 2), Uniform 4));
+  check "((x + a) ~ U(4))" (Dist ((Binop (Plus, Id "x", Id "a"), 1), Uniform 4));
+  [%expect {|
+    ok
+    ok
+    ok
+    |}]
+
+let%expect_test _ =
+  check "own(x)" (Own (Id "x", 1));
+  check "own(x{2})" (Own (Id "x", 2));
+  [%expect {|
+    ok
+    ok
+    |}]
+
+(* In a relational assertion an unindexed comparison is the cross-world one
+   (see the NO_INDEX comment in basic_parser.mly), so indices can be omitted
+   on either side, and arithmetic still groups under the comparison. *)
+let%expect_test _ =
+  check "|_ x = a _|"
+    (Relational (Comparison (Equal, (Id "x", 1), (Id "a", 1))));
+  check "|_ x = a{2} _|"
+    (Relational (Comparison (Equal, (Id "x", 1), (Id "a", 2))));
+  check "|_ x{1} = a{2} _|"
+    (Relational (Comparison (Equal, (Id "x", 1), (Id "a", 2))));
+  check "|_ x + 1 = a{2} _|"
+    (Relational
+       (Comparison (Equal, (Binop (Plus, Id "x", ValI 1), 1), (Id "a", 2))));
+  check "|_ x = a /\\ b{1} < c{2} _|"
+    (Relational
+       (BAnd
+          ( Comparison (Equal, (Id "x", 1), (Id "a", 1)),
+            Comparison (LessThan, (Id "b", 1), (Id "c", 2)) )));
+  [%expect {|
+    ok
+    ok
+    ok
+    ok
+    ok
+    |}]
+
+(* Consequence of the same resolution: a parenthesized comparison under
+   `|_ _|` is itself read as a cross-world comparison, so it cannot be used as
+   an operand of another comparison, even with an explicit index. *)
+let%expect_test _ =
+  check "|_ (x = a) _|"
+    (Relational (Comparison (Equal, (Id "x", 1), (Id "a", 1))));
+  check_parse_error "|_ (x = a){1} = b{2} _|";
+  [%expect {|
+    ok
+    parse error
+    |}]

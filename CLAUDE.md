@@ -163,7 +163,9 @@ Plain text files, no extension, sections separated by a line of just `%`:
 
 Variables default to program variables unless annotated `@universal` (universal quantification)
 or `@prob` (probability-typed real used inside a `Ber(p)`-style parametrized distribution).
-`{i}` on an identifier is a world index (inherited from Bluebell's binary goals, currently not supported in the solver). See `test-inputs/otp-unary` for a minimal example and `test-inputs/` generally for
+`{i}` on an expression (in `|e|`, `(e ~ mu)`, `own(e)` and relational operands) is a world index
+(inherited from Bluebell's binary goals, currently not supported in the solver); it is optional
+and defaults to 1. See `test-inputs/otp-unary` for a minimal example and `test-inputs/` generally for
 the corpus of proof goals this solver is developed against (`TODO.md` tracks which are
 proved/still open and why).
 

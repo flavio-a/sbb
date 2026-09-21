@@ -155,7 +155,7 @@
   - [x] delta of variable (should do some typechecking/more refined types)
 
 - [x] support for mixed expressions (aexpr/bexpr nested) in the parser
-- [ ] remove indexes
+- [x] make `{i}` annotations optional in the parser (default index 1)
 - [ ] use smtlib (blocked, see branch `smtml`)
 
 - [x] make `test-inputs/temp/multiparty-sum-bluebell-conditioning-match` work
