@@ -14,9 +14,9 @@ berq := U(20)
 
 %
 
-(z{1} ~ flip) * (x1{1} ~ berp) * (y1{1} ~ berp) * (x2{1} ~ berq) * (y2{1} ~ berq)
-* |(x = z ? x1 : x2){1}| * |(y = z ? y1 : y2){1}|
+(z ~ flip) * (x1 ~ berp) * (y1 ~ berp) * (x2 ~ berq) * (y2 ~ berq)
+* |x = (z ? x1 : x2)| * |y = (z ? y1 : y2)|
 
 |-
 
-C flip -> b . |(z = b){1}| * (E mux : Distr(Int) . (x{1} ~ mux)) * (E muy : Distr(Int) . (y{1} ~ muy))
+C flip -> b . |z = b| * own(x) * own(y)

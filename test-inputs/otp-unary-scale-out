@@ -21,14 +21,14 @@ flip := Ber(f0.5)
 
 %
 
-  (k1{1} ~ flip) * (m1{1} ~ Ber(p)) * |(c1 = k1 ^ m1){1}|
-* (k2{1} ~ flip) * (m2{1} ~ Ber(p)) * |(c2 = k2 ^ m2){1}|
-* (k3{1} ~ flip) * (m3{1} ~ Ber(p)) * |(c3 = k3 ^ m3){1}|
-* (k4{1} ~ flip) * (m4{1} ~ Ber(p)) * |(c4 = k4 ^ m4){1}|
-* (k5{1} ~ flip) * (m5{1} ~ Ber(p)) * |(c5 = k5 ^ m5){1}|
+  (k1 ~ flip) * (m1 ~ Ber(p)) * |c1 = k1 ^ m1|
+* (k2 ~ flip) * (m2 ~ Ber(p)) * |c2 = k2 ^ m2|
+* (k3 ~ flip) * (m3 ~ Ber(p)) * |c3 = k3 ^ m3|
+* (k4 ~ flip) * (m4 ~ Ber(p)) * |c4 = k4 ^ m4|
+* (k5 ~ flip) * (m5 ~ Ber(p)) * |c5 = k5 ^ m5|
 |-
-  (m1{1} ~ Ber(p)) * (c1{1} ~ flip)
-* (m2{1} ~ Ber(p)) * (c2{1} ~ flip)
-* (m3{1} ~ Ber(p)) * (c3{1} ~ flip)
-* (m4{1} ~ Ber(p)) * (c4{1} ~ flip)
-* (m5{1} ~ Ber(p)) * (c5{1} ~ flip)
+  (m1 ~ Ber(p)) * (c1 ~ flip)
+* (m2 ~ Ber(p)) * (c2 ~ flip)
+* (m3 ~ Ber(p)) * (c3 ~ flip)
+* (m4 ~ Ber(p)) * (c4 ~ flip)
+* (m5 ~ Ber(p)) * (c5 ~ flip)

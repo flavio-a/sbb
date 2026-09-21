@@ -22,13 +22,13 @@ unifn := U(4)
 
 %
 
-  (m0{1} ~ mu0) * (m1{1} ~ mu1) * (c{1} ~ muc) * (d{1} ~ flip)
-* (r0{1} ~ unifn) * (r1{1} ~ unifn)
-* |(rd = d ? r1 : r0){1}| * |(r1d = d ? r0 : r1){1}| * |(e = c ^ d){1}|
-* |(f0 = (m0 + (e ? r1 : r0)) % 4){1}| * |(f1 = (m1 + (e ? r0 : r1)) % 4){1}|
-* |(mc = (rd + (c ? f1 : f0)) % 4){1}| * |(f1c = ((c ? m1 : m0) + r1d) % 4){1}|
+  (m0 ~ mu0) * (m1 ~ mu1) * (c ~ muc) * (d ~ flip)
+* (r0 ~ unifn) * (r1 ~ unifn)
+* |rd = (d ? r1 : r0)| * |r1d = (d ? r0 : r1)| * |e = c ^ d|
+* |f0 = (m0 + (e ? r1 : r0)) % 4| * |f1  = (m1 + (e ? r0 : r1)) % 4|
+* |mc = (rd + (c ? f1 : f0)) % 4| * |f1c = ((c ? m1 : m0) + r1d) % 4|
 
 |-
 
-   ((e{1} ~ flip) * (r0{1} ~ unifn) * (r1{1} ~ unifn))
-/\ ((d{1} ~ flip) * (rd{1} ~ unifn) * (f1c{1} ~ unifn))
+   ((e ~ flip) * (r0 ~ unifn) * (r1 ~ unifn))
+/\ ((d ~ flip) * (rd ~ unifn) * (f1c ~ unifn))

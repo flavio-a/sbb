@@ -19,24 +19,24 @@ ber25 := Ber(f0.25)
 
 %
 
-((a, b){1} ~ mu) * (a1{1} ~ flip) * (b1{1} ~ flip) * |(a2 = a ^ a1){1}| * |(b2 = b ^ b1){1}|
-* (r{1} ~ flip) * |(c1 = r){1}| * |(t1 = r ^ (a1 /\ b1)){1}|
-* |(t2 = t1 ^ (a1 /\ b2)){1}| * |(t3 = t2 ^ (a2 /\ b1)){1}| * |(c2 = t3 ^ (a2 /\ b2)){1}|
+((a, b) ~ mu) * (a1 ~ flip) * (b1 ~ flip) * |a2 = a ^ a1| * |b2 = b ^ b1|
+* (r ~ flip) * |c1 = r| * |t1 = r ^ (a1 /\ b1)|
+* |t2 = t1 ^ (a1 /\ b2)| * |t3 = t2 ^ (a2 /\ b1)| * |c2 = t3 ^ (a2 /\ b2)|
 
 |-
 
-|((a /\ b) = (c1 ^ c2)){1}|
-/\ (own((a, b){1}) * own(a1{1}))
-/\ (own((a, b){1}) * own(a2{1}))
-/\ (own((a, b){1}) * own(b1{1}))
-/\ (own((a, b){1}) * own(b2{1}))
-/\ (own((a, b){1}) * own(r{1}))
-/\ (own((a, b){1}) * own(t1{1}))
-/\ (own((a, b){1}) * own(t2{1}))
-/\ (own((a, b){1}) * own(t3{1}))
-/\ (own((a, b){1}) * own(c1{1}))
-/\ (own((a, b){1}) * own(c2{1}))
-/\ (own((a, b){1}) * ((a1 /\ b1){1} ~ ber25))
-/\ (own((a, b){1}) * ((a1 /\ b2){1} ~ ber25))
-/\ (own((a, b){1}) * ((a2 /\ b1){1} ~ ber25))
-/\ (own((a, b){1}) * ((a2 /\ b2){1} ~ ber25))
+|(a /\ b) = (c1 ^ c2)|
+/\ (own(a, b) * own(a1))
+/\ (own(a, b) * own(a2))
+/\ (own(a, b) * own(b1))
+/\ (own(a, b) * own(b2))
+/\ (own(a, b) * own(r))
+/\ (own(a, b) * own(t1))
+/\ (own(a, b) * own(t2))
+/\ (own(a, b) * own(t3))
+/\ (own(a, b) * own(c1))
+/\ (own(a, b) * own(c2))
+/\ (own(a, b) * ((a1 /\ b1) ~ ber25))
+/\ (own(a, b) * ((a1 /\ b2) ~ ber25))
+/\ (own(a, b) * ((a2 /\ b1) ~ ber25))
+/\ (own(a, b) * ((a2 /\ b2) ~ ber25))

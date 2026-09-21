@@ -9,6 +9,6 @@ flip := Ber(f0.5)
 
 %
 
-(k{1} ~ flip) * (m{1} ~ Ber(p)) * |(c = k ^ m){1}|
+(k ~ flip) * (m ~ Ber(p)) * |c = k ^ m|
 |-
-(m{1} ~ Ber(p)) * (c{1} ~ flip)
+(m ~ Ber(p)) * (c ~ flip)
