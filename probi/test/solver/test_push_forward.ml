@@ -48,7 +48,13 @@ let%expect_test "a projection of an owned pair is a push-forward too" =
   let e1 = pair x1 x2 in
   let mu12 = dist_var "mu12" e1.tau in
   push_forward ~require_injective:false ctx e1 mu12 x2 |> print_result;
-  [%expect {| (#x_pf <- mu12; snd(#x_pf)) |}]
+  [%expect {| marginal(mu12)[1] |}]
+
+let%expect_test "the identity is the distribution itself" =
+  (* Offered like any function; the caller decides whether it wants it. *)
+  let mu1 = dist_var "mu1" tau101 in
+  push_forward ~require_injective:false ctx x1 mu1 x1 |> print_result;
+  [%expect {| mu1 |}]
 
 (* ========================================================================== *)
 (* Cases that must not match *)
@@ -57,11 +63,6 @@ let%expect_test "a target not mentioning e1 does not match" =
   let y = var_e "y" tau101 in
   let mu1 = dist_var "mu1" tau101 in
   push_forward ~require_injective:false ctx x1 mu1 y |> print_result;
-  [%expect {| None |}]
-
-let%expect_test "the identity is left to plain equality" =
-  let mu1 = dist_var "mu1" tau101 in
-  push_forward ~require_injective:false ctx x1 mu1 x1 |> print_result;
   [%expect {| None |}]
 
 let%expect_test "a body still mentioning a program variable is refused" =

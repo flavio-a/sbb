@@ -14,7 +14,8 @@ val push_forward :
 (** [push_forward ~require_injective ctx e1 mu1 target] answers the question
     "given [e1 ~ mu1] in P, what distribution does [target] follow?", when
     [target] can be read as a function [f] of [e1]. The answer is the
-    push-forward [Bind (x, mu1, f x)], or [None] when the rule does not apply.
+    push-forward [Bind (x, mu1, f x)] (simplified), or [None] when the rule does
+    not apply.
 
     The rule it implements is
     {v   e1 ~ mu1  |-  f(e1) ~ Bind(x, mu1, f x) v}
@@ -46,8 +47,4 @@ val push_forward :
     not closed under mixtures; when [f] is injective the fibres are singletons
     and the rule is fine. It is checked with
     {!Smtencoding.Invert_functions.is_injective}, so [ctx] is only used on this
-    path.
-
-    An identity [f] returns [None]: that case is plain equality, which every
-    caller tries first, and wrapping it in a [Bind] would only obscure the goal.
-*)
+    path. *)

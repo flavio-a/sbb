@@ -24,7 +24,11 @@ val joint_push_forward :
     distributions, see [Ir.Transformations_utils.Merge_and.merge_distr_star] --
     followed by the ordinary push-forward of the tuple,
     {!Match_push_forward.push_forward}. As for that rule, [f] need not be
-    injective, and the leaves it is built from are consumed whole.
+    injective, and the leaves it is built from are consumed whole. And as there,
+    the answer is simplified ({!Ir.Distribution.simplify_distribution}): a
+    [target] that is the tuple of the selected leaves -- in premise order,
+    permuted, or nested differently -- is answered by the product of their
+    distributions in the target's own shape, with no [Bind] around it.
 
     The leaves selected are the [Dist] leaves of [p] sharing a variable with
     [target], in premise order; the tuple is nested to the left as

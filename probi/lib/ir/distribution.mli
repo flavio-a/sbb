@@ -158,3 +158,43 @@ val replace_distr_distribution :
   distribution ->
   distribution Or_error.t
 (** Replaces a distribution variable with a distribution in distributions *)
+
+val bind_of_marginal :
+  distribution -> int list -> identifier * distribution * Expr_gen.pure_expr
+(** [bind_of_marginal mu idx_list] is [Marginal (mu, idx_list)] spelled as a
+    push-forward: the binder, [mu], and the body selecting the leaves of the
+    binder numbered by [idx_list], in that order, packed right-nested as
+    {!Types.pack_list_type} packs the marginal's output type and
+    {!support_of_finite_distribution} its support. So the order of [idx_list]
+    matters, and [Marginal (mu, [1; 0])] is the swap. This is what defines a
+    marginal for [Smtencoding.Encode_distributions]. *)
+
+val simplify_distribution : distribution -> distribution
+(** Syntactic simplification, bottom-up and to a fixpoint at each node. Cheap:
+    no SMT, only the shapes of bodies and ⊗-trees are looked at. Every rewrite
+    shrinks the nesting of [Bind]s or the body under one, so it terminates.
+
+    On a [Bind (x, mu, e)], in this order:
+    - [mu] a [Bind (y, nu, f)]: flattened to [Bind (y, nu, e[x := f])], the body
+      of the inner one substituted into the outer one;
+    - [e] the binder itself: [mu];
+    - [mu] a product and [e] a pair [(e1, e2)] whose halves read disjoint,
+      non-empty sets of factors of the ⊗-tree:
+      [Bind (x1, mu1, e1) ⊗ Bind (x2, mu2, e2)], each half over the ⊗-tree
+      pruned to the factors it reads -- the source is a product, so the halves
+      are independent. Simplified again, this is how a tuple of projections over
+      a product becomes the product of the factors it selects, in the tuple's
+      own order and nesting. A source that is not a product is left alone: the
+      swap of a correlated pair is not a product;
+    - [e] a tuple of projection paths of the binder, no leaf twice, with the
+      type a marginal packs: [Marginal (mu, idx_list)] -- the inverse of
+      {!bind_of_marginal}. Refused when the nesting of [e] differs from the
+      marginal's right-nested packing, since that would change the type.
+
+    On a [Marginal (mu, idx_list)]:
+    - every leaf in order, with [mu]'s own type: [mu];
+    - [mu] a marginal: the composed selection;
+    - [mu] a product and the selection inside one factor: the marginal of that
+      factor; one leaf of the first factor followed by leaves of the second: the
+      product of the two marginals (that is the only selection across the
+      factors which packs as the product does). *)

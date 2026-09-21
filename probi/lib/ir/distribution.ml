@@ -581,3 +581,335 @@ let mk_bind (x : identifier) (mu : distribution) (e : pure_expr) :
       (union (fv_distribution mu) (remove (fv_pure_expr e) x))
   in
   return (Bind (z, mu, alpha_rename_pure_expr x z e))
+
+(* ========================================================================== *)
+(* Projections of a binder, by flat leaf index.
+
+   A pair type is a tree whose leaves are numbered left to right, the numbering
+   [Marginal] and [flatten_pair_types] use. The helpers below go between a
+   projection path of a binder ([snd (fst x)]) and the range of leaves it
+   covers. *)
+
+(** [x] projected on component [op], typed off [x]'s own pair type. *)
+let proj (op : expr_un_op) (x : pure_expr) : pure_expr =
+  let tau =
+    match op with
+    | First -> first_type x.tau
+    | Second -> second_type x.tau
+    | Not -> None
+  in
+  {
+    expr = Unop (op, x);
+    tau = Option.value_exn tau ~message:"proj: not a pair";
+  }
+
+let leaves (tau : basic_var_type) : int = List.length (flatten_pair_types tau)
+
+(** The projection of [x] to its [i]-th leaf, 0-based. Fails on an index past
+    the last leaf, as [output_type_of_distribution] does on the same [Marginal].
+*)
+let rec projection_of_index (x : pure_expr) (i : int) : pure_expr =
+  match x.tau with
+  | TPair (tau1, _) ->
+      let n1 = leaves tau1 in
+      if i < n1 then projection_of_index (proj First x) i
+      else projection_of_index (proj Second x) (i - n1)
+  | TBoolean | TIntegerBounded _ | TInteger | TReal ->
+      if Int.equal i 0 then x
+      else
+        failwith
+          (Printf.sprintf "projection_of_index: leaf %d past the end of %s" i
+             (show_basic_var_type x.tau))
+
+(** The half-open range of leaves of the binder [x] that [e] covers, when [e] is
+    a projection path of [x] -- [x] itself, or [fst]/[snd] of a path. Read off
+    the types along the path, so [e] has to be typed consistently. *)
+let rec leaf_range (x : identifier) (e : pure_expr) : (int * int) option =
+  let open Option.Let_syntax in
+  match e.expr with
+  | Id y when equal_identifier y.id x -> Some (0, leaves e.tau)
+  | Unop (First, e') ->
+      let%map lo, _ = leaf_range x e' in
+      (lo, lo + leaves e.tau)
+  | Unop (Second, e') ->
+      let%map _, hi = leaf_range x e' in
+      (hi - leaves e.tau, hi)
+  | Id _ | ValI _ | ValB _ | ValR _
+  | Unop (Not, _)
+  | Binop _ | TernaryOp _ | DistributionEq _ | ProbOf _ ->
+      None
+
+(** The ranges of the maximal projection paths of [x] in [e]: what [e] reads of
+    the binder. Top-down, so a path is reported once, at its outermost node. *)
+let path_ranges (x : identifier) (e : pure_expr) : (int * int) list =
+  let rec go (e : pure_expr) : (int * int) list =
+    match leaf_range x e with
+    | Some r -> [ r ]
+    | None -> (
+        match e.expr with
+        | Id _ | ValI _ | ValB _ | ValR _ | DistributionEq _ | ProbOf _ -> []
+        | Unop (_, e1) -> go e1
+        | Binop (_, e1, e2) -> go e1 @ go e2
+        | TernaryOp (eg, e1, e2) -> go eg @ go e1 @ go e2)
+  in
+  go e
+
+(** A fresh binder over [mu], qualified [VarBind] as {!mk_bind} wants it. *)
+let fresh_binder ~(prefix : string) (taken : var_set) (mu : distribution) :
+    pure_expr =
+  let tau = output_type_of_distribution mu in
+  let x = fresh_name ~prefix (union taken (fv_distribution mu)) in
+  {
+    expr =
+      Id
+        {
+          id = x;
+          idx = None;
+          tau = { var_type = TBasic tau; qualifier = VarBind };
+        };
+    tau;
+  }
+
+(** Right-nested tuple, as {!Types.pack_list_type} packs types. *)
+let rec pack_list_exprs (es : pure_expr list) : pure_expr =
+  match es with
+  | [] -> failwith "can't pack an empty list of expressions"
+  | [ e ] -> e
+  | e :: es ->
+      let rest = pack_list_exprs es in
+      { expr = Binop (Comma, e, rest); tau = TPair (e.tau, rest.tau) }
+
+(** See the [.mli] for the contract. *)
+let bind_of_marginal (mu : distribution) (idx_list : int list) :
+    identifier * distribution * pure_expr =
+  let x = fresh_binder ~prefix:"#x_mg" empty mu in
+  let body = List.map idx_list ~f:(projection_of_index x) |> pack_list_exprs in
+  match x.expr with Id { id; _ } -> (id, mu, body) | _ -> assert false
+
+(* ========================================================================== *)
+(* Simplification *)
+
+(** The leaves of a tuple expression, left to right; [e] itself when it is not a
+    pair literal. *)
+let rec tuple_leaves (e : pure_expr) : pure_expr list =
+  match e.expr with
+  | Binop (Comma, e1, e2) -> tuple_leaves e1 @ tuple_leaves e2
+  | _ -> [ e ]
+
+let overlaps ((lo1, hi1) : int * int) ((lo2, hi2) : int * int) : bool =
+  lo1 < hi2 && lo2 < hi1
+
+(** The ⊗-tree of [mu] restricted to the factors [read] touches, with, for each
+    kept subtree of the old tree all of whose factors are read, its old
+    projection path and its new one relative to the pruned root.
+
+    A factor is a node that is not an [IndepProd]; its leaves are a range of the
+    flat numbering, and it is read when a range in [read] overlaps it. A node
+    whose two children are both kept keeps its nesting; one whose sibling is
+    pruned takes its parent's place, so every fully read subtree survives intact
+    and the map covers every projection path a body can make of the binder -- a
+    path always lands on a subtree, and if the body reads it, it is fully read.
+
+    [None] when nothing is read. The third component is whether the whole node
+    is read. *)
+let rec prune_product (read : (int * int) list) (mu : distribution)
+    (old_path : pure_expr) (lo : int) :
+    (distribution * bool * (pure_expr * (pure_expr -> pure_expr)) list) option =
+  let under (op : expr_un_op) entries =
+    List.map entries ~f:(fun (old, rel) -> (old, fun n -> rel (proj op n)))
+  in
+  match mu with
+  | IndepProd (mu1, mu2) -> (
+      let n1 = leaves (output_type_of_distribution mu1) in
+      let r1 = prune_product read mu1 (proj First old_path) lo in
+      let r2 = prune_product read mu2 (proj Second old_path) (lo + n1) in
+      match (r1, r2) with
+      | Some (p1, full1, es1), Some (p2, full2, es2) ->
+          let full = full1 && full2 in
+          let self = if full then [ (old_path, Fn.id) ] else [] in
+          Some
+            (IndepProd (p1, p2), full, self @ under First es1 @ under Second es2)
+      | Some (p, _, es), None | None, Some (p, _, es) -> Some (p, false, es)
+      | None, None -> None)
+  | BernoulliF _ | BernoulliI _ | Uniform _ | DeltaV _ | DeltaI _ | Marginal _
+  | Bind _ | Id _ ->
+      let range = (lo, lo + leaves (output_type_of_distribution mu)) in
+      if List.exists read ~f:(overlaps range) then
+        Some (mu, true, [ (old_path, Fn.id) ])
+      else None
+
+(** The factors of a ⊗-tree read by a body reading [ranges] of the binder, as
+    factor positions -- what {!prune_product} keeps. *)
+let factors_read (mu : distribution) (ranges : (int * int) list) : int list =
+  let rec go (mu : distribution) (lo : int) (k : int) : int list * int * int =
+    match mu with
+    | IndepProd (mu1, mu2) ->
+        let f1, lo, k = go mu1 lo k in
+        let f2, lo, k = go mu2 lo k in
+        (f1 @ f2, lo, k)
+    | BernoulliF _ | BernoulliI _ | Uniform _ | DeltaV _ | DeltaI _ | Marginal _
+    | Bind _ | Id _ ->
+        let hi = lo + leaves (output_type_of_distribution mu) in
+        ( (if List.exists ranges ~f:(overlaps (lo, hi)) then [ k ] else []),
+          hi,
+          k + 1 )
+  in
+  let fs, _, _ = go mu 0 0 in
+  fs
+
+(** See the [.mli] for the contract. *)
+let rec simplify_distribution (mu : distribution) : distribution =
+  match mu with
+  | BernoulliF _ | BernoulliI _ | Uniform _ | DeltaV _ | DeltaI _ | Id _ -> mu
+  | IndepProd (mu1, mu2) ->
+      IndepProd (simplify_distribution mu1, simplify_distribution mu2)
+  | Marginal (mu', idx_list) ->
+      simplify_marginal (simplify_distribution mu') idx_list
+  | Bind (x, mu', e) -> simplify_bind x (simplify_distribution mu') e
+
+(** [Marginal (mu, idx_list)] with [mu] already simplified. *)
+and simplify_marginal (mu : distribution) (idx_list : int list) : distribution =
+  let same_type_as_marginal (nu : distribution) : bool =
+    is_same_type
+      (output_type_of_distribution (Marginal (mu, idx_list)))
+      (output_type_of_distribution nu)
+  in
+  let n = leaves (output_type_of_distribution mu) in
+  if
+    List.equal Int.equal idx_list (List.init n ~f:Fn.id)
+    && same_type_as_marginal mu
+  then
+    (* All the leaves in order, packed as mu already is. *)
+    mu
+  else
+    match mu with
+    | Marginal (nu, jdx_list) ->
+        (* A marginal of a marginal selects from the outer selection. *)
+        simplify_marginal nu (List.map idx_list ~f:(List.nth_exn jdx_list))
+    | IndepProd (mu1, mu2) -> (
+        let n1 = leaves (output_type_of_distribution mu1) in
+        let in1, in2 = List.partition_tf idx_list ~f:(fun i -> i < n1) in
+        let in2 = List.map in2 ~f:(fun i -> i - n1) in
+        let first_in1 = match idx_list with i :: _ -> i < n1 | [] -> false in
+        match (in1, in2) with
+        | _, [] -> simplify_marginal mu1 in1
+        | [], _ -> simplify_marginal mu2 in2
+        | [ i ], _ when first_in1 ->
+            (* One leaf of mu1 first, then leaves of mu2: the marginal packs
+               them as (leaf, rest), which is the type of this product. Any
+               other selection across the two packs differently from the
+               product of the two marginals, and is left alone. *)
+            IndepProd (simplify_marginal mu1 [ i ], simplify_marginal mu2 in2)
+        | _ -> Marginal (mu, idx_list))
+    | BernoulliF _ | BernoulliI _ | Uniform _ | DeltaV _ | DeltaI _ | Bind _
+    | Id _ ->
+        Marginal (mu, idx_list)
+
+(** [Bind (x, mu, e)] with [mu] already simplified. *)
+and simplify_bind (x : identifier) (mu : distribution) (e : pure_expr) :
+    distribution =
+  let rebuild () = Bind (x, mu, e) in
+  match mu with
+  | Bind (y, nu, f) -> (
+      (* Bind of Bind: substitute the inner body for the binder of the outer
+         one. The inner binder is moved away from the outer body's variables
+         first, so the substitution captures nothing. *)
+      let z =
+        fresh_name ~prefix:y (union (fv_pure_expr e) (fv_distribution nu))
+      in
+      let f = alpha_rename_pure_expr y z f in
+      match binder_annotation x e with
+      | None -> simplify_bind z nu e
+      | Some x_annotated -> (
+          match subst_var_pure_expr x_annotated f e with
+          | Ok e' -> simplify_bind z nu e'
+          | Error _ -> rebuild ()))
+  | _ -> (
+      match e.expr with
+      | Id y when equal_identifier y.id x -> mu
+      | _ -> (
+          match split_product x mu e with
+          | Some mu' -> mu'
+          | None -> (
+              match subtree_of_path x mu e with
+              | Some mu' -> mu'
+              | None -> (
+                  match marginal_of_body x mu e with
+                  | Some idx_list -> simplify_marginal mu idx_list
+                  | None -> rebuild ()))))
+
+(** A projection path of the binder into a product selects a subtree of the
+    ⊗-tree: that subtree, whatever its nesting. [None] as soon as the path goes
+    through a factor that is not a product. *)
+and subtree_of_path (x : identifier) (mu : distribution) (e : pure_expr) :
+    distribution option =
+  match e.expr with
+  | Id y when equal_identifier y.id x -> Some mu
+  | Unop (First, e') -> (
+      match subtree_of_path x mu e' with
+      | Some (IndepProd (mu1, _)) -> Some mu1
+      | Some _ | None -> None)
+  | Unop (Second, e') -> (
+      match subtree_of_path x mu e' with
+      | Some (IndepProd (_, mu2)) -> Some mu2
+      | Some _ | None -> None)
+  | _ -> None
+
+(** A tuple body over a product whose two halves read disjoint, non-empty sets
+    of factors is the product of the two push-forwards, each over the factors
+    its half reads; the halves are then simplified in their turn. *)
+and split_product (x : identifier) (mu : distribution) (e : pure_expr) :
+    distribution option =
+  let open Option.Let_syntax in
+  match (mu, e.expr) with
+  | IndepProd _, Binop (Comma, e1, e2) ->
+      let r1 = path_ranges x e1 and r2 = path_ranges x e2 in
+      let f1 = factors_read mu r1 and f2 = factors_read mu r2 in
+      let%bind () =
+        Option.some_if
+          (not
+             (List.is_empty f1 || List.is_empty f2
+             || List.exists f1 ~f:(List.mem f2 ~equal:Int.equal)))
+          ()
+      in
+      let%bind x_annotated = binder_annotation x e in
+      let x_old =
+        { expr = Id x_annotated; tau = output_type_of_distribution mu }
+      in
+      let rebind (ranges : (int * int) list) (body : pure_expr) :
+          distribution option =
+        let%bind pruned, _, entries = prune_product ranges mu x_old 0 in
+        (* The new binder keeps the old name: every path of the old one in this
+           half is rewritten, so the name is free again -- and it is told apart
+           from the old one by its annotation while rewriting. *)
+        let y = fresh_binder ~prefix:x empty pruned in
+        let rewrites = List.map entries ~f:(fun (old, rel) -> (old, rel y)) in
+        let body', _ = replace_subexpressions pure_ops rewrites body in
+        (* Every occurrence of the old binder is on a path in the map, unless
+           its annotation drifted from the one the paths were built with; then
+           mk_bind refuses the leftover, and so does the split. *)
+        match y.expr with
+        | Id y ->
+            mk_bind y.id pruned body' |> Result.ok >>| simplify_distribution
+        | _ -> None
+      in
+      let%bind mu1 = rebind r1 e1 in
+      let%map mu2 = rebind r2 e2 in
+      IndepProd (mu1, mu2)
+  | _ -> None
+
+(** The leaf indices a body selects, when it is a tuple of projection paths of
+    the binder with no leaf twice, packed as [Marginal] packs them. *)
+and marginal_of_body (x : identifier) (mu : distribution) (e : pure_expr) :
+    int list option =
+  let open Option.Let_syntax in
+  let%bind ranges =
+    tuple_leaves e |> List.map ~f:(leaf_range x) |> Option.all
+  in
+  let idx_list = List.concat_map ranges ~f:(fun (lo, hi) -> List.range lo hi) in
+  let%bind () =
+    Option.some_if (not (List.contains_dup idx_list ~compare:Int.compare)) ()
+  in
+  Option.some_if
+    (is_same_type e.tau (output_type_of_distribution (Marginal (mu, idx_list))))
+    idx_list

@@ -145,9 +145,9 @@ let%expect_test "the goal's evar is instantiated to the push-forward" =
   find_matching p0 x2 (mk_dist_evar "nu" (TIntegerBounded 10)) |> print_result;
   [%expect
     {|
-    DMDist (x2, (#x_pf <- mu123; snd(#x_pf)))
+    DMDist (x2, marginal(mu123)[1])
     rest:
-    unifiers: [nu := (#x_pf <- mu123; snd(#x_pf))]
+    unifiers: [nu := marginal(mu123)[1]]
     |}]
 
 let%expect_test "with push_forward off, the same goal finds nothing" =

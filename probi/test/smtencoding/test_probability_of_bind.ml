@@ -137,3 +137,26 @@ let%expect_test "drifted binder annotations still settle in OCaml" =
     (/ 1.0 4.0)
     0.0
     |}]
+
+(* ========================================================================== *)
+(* Marginals, encoded as the push-forward selecting their leaves. The order of
+   the index list is the order of the output, as the type says. *)
+
+let%expect_test "a marginal honours the order of its indices" =
+  (* marginal(Ber(0.5) ⊗ Ber(0.25))[1, 0] at (true, false): the Ber(0.25)
+     draws true and the Ber(0.5) false. *)
+  let mu = Marginal (IndepProd (BernoulliF 0.5, BernoulliF 0.25), [ 1; 0 ]) in
+  print_prob mu (PairV (BooleanV true, BooleanV false));
+  print_prob mu (PairV (BooleanV false, BooleanV true));
+  [%expect {|
+    (/ 1.0 8.0)
+    (/ 3.0 8.0)
+    |}]
+
+let%expect_test "a marginal sums out the leaves it drops" =
+  (* marginal(U(2) ⊗ U(3) ⊗ U(4))[2, 0]: the U(3) is summed out. *)
+  let mu =
+    Marginal (IndepProd (IndepProd (Uniform 2, Uniform 3), Uniform 4), [ 2; 0 ])
+  in
+  print_prob mu (PairV (IntegerV 3, IntegerV 1));
+  [%expect {| (/ 1.0 8.0) |}]

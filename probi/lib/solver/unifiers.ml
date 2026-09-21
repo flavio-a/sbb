@@ -191,9 +191,10 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
           | Bind (x1, mu1', e1) ->
               let%bind () = Option.some_if (equal_bind_bodies x1 e1 x2 e2) () in
               go mu1' mu2'
-          (* TODO a Bind whose body is the identity is the distribution it
-             ranges over, but recognizing that belongs in a "simplify
-             distribution" pass rather than here. *)
+          (* A Bind whose body is the identity is the distribution it ranges
+             over, but recognizing that is Ir.Distribution.simplify_distribution's
+             job, run on the push-forward's answer; nothing is normalized
+             here. *)
           | BernoulliF _ | BernoulliI _ | Uniform _ | DeltaV _ | DeltaI _
           | IndepProd _ | Marginal _ | Id _ ->
               None)

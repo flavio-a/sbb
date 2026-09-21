@@ -40,7 +40,7 @@
     - basically code `P ⊢ |E<i>| * Q` iff `P ⊢ |E<i>|` and `P * |E<i>| ⊢ Q`
     - how does this interact with existentials? I have to force a unique resolution (which is bad because one side may not have enough information to resolve the existential)
   - [x] match `e ~ µ` with `e' ~ µ'` when there exists a function `f` not necessarily invertible such that `e = f(e')`
-    - `Solver.Match_push_forward`, answering `µ = Bind(x, µ', f(x))`
+    - `Solver.Match_push_forward`, answering `µ = Bind(x, µ', f(x))`, simplified (`Ir.Distribution.simplify_distribution`): the identity answers `µ'`, a projection its factor/marginal, a tuple of projections over a product the product in the tuple's shape. The identity is offered like any function; `find_matching_distr` tries equality first anyway
     - when `e' ~ µ'` appears directly in P, applies `e' ~ µ' |- e ~ Bind(x, µ', f(x))` (sound but loses information), then usual matching facility
     - when `e' ~ µ'` appears as a conditioning, requires `f` to be injective (invertible on the image)
       - [ ] improve this to use C-FUSE and "marginals", see handwritten notes
@@ -51,7 +51,8 @@
     - [x] joint push-forward: `e` a function of variables owned by *several* `*`-leaves, `x1 ~ µ1 * ... * xn ~ µn |- e ~ Bind(x, µ1 ⊗ ... ⊗ µn, e[xi := πi x])`. `Solver.Match_joint_push_forward`, the tuple then goes through the single-leaf push-forward
       - wired only when `Q` is exactly one `e ~ µ` (`Solve_steps.make_step_q`), after the ordinary search; off under `--push-forward off`. Solves `trichina-gate` and `isw-gate-bool`
       - requires ≥ 2 leaves, so it is disjoint from the single-leaf rule and its `--push-forward` wirings
-      - [ ] fires before indep-split and the backtracking push-forward, so on `isw-gate-bool` the `((a0 ⊕ a1), (b0 ⊕ b1)) ~ mu_own` goal commits `mu_own` to an opaque `Bind` where indep-split would answer `Ber ⊗ Ber`, and the sibling instantiation branches sharing `mu_own` go to Z3 instead of closing syntactically. To be fixed by simplifying distributions (`Bind` of projections/identity -> `⊗`/`Marginal`), see the TODO list, not by reordering
+      - a target that is the tuple of the leaves (any order/nesting) is answered by their product, through the simplification of the push-forward's answer; it beats indep-split to it with the same instantiation
+      - [ ] fires before indep-split and the backtracking push-forward, so on `isw-gate-bool` the `((a0 ⊕ a1), (b0 ⊕ b1)) ~ mu_own` goal commits `mu_own` to `Bind(x, Ber ⊗ Ber, fst x ⊕ snd x) ⊗ Bind(...)` (the simplification splits the product) where indep-split would answer `Ber ⊗ Ber`; the sibling instantiation branches sharing `mu_own` are split by `split_indep_prod_q` and go to Z3 per half. What is missing is semantic, not syntactic: `Bind(x, Ber ⊗ Ber, fst x ⊕ snd x) = Ber`, UNIF-TRANS's knowledge
       - a premise conditioning `C eta -> v . |E = v| * B` is a leaf `E ~ eta` too, consumed whole (no injectivity needed, unlike through C-CONS); several partition expressions of one conditioning share a component, the `Bind` body reads them as the same projection. Not exercised by the corpus
       - [ ] offer it for `*`-conjuncts / as a pass of `find_matching_distr`. Consumes several leaves, so as backtrackable alternatives like `Push_forward_step`
 - [ ] `ot-unif` intermittently answers `SMTFailure` after ~32s instead of solving in ~6s
@@ -72,11 +73,10 @@
   - [x] add `marginal(µ)[i]` in `distribution`
   - [x] add an `EqualDistributions` kind of `expr`
   - [ ] add rewriting for `EqualDistributions`
-  - [ ] more in general, add a "simplify distribution" step, analogous to simplify_expr
-    - `Bind` of projections to `Marginals`
-    - `Bind` of identity to `mu`
-    - `Bind` of `Bind` flattened
-    - would also repair what the joint push-forward commits to on `isw-gate-bool` (see the `[ ]` under joint push-forward)
+  - [x] more in general, add a "simplify distribution" step, analogous to simplify_expr: `Ir.Distribution.simplify_distribution`, purely syntactic (no SMT)
+    - `Bind` of identity to `mu`; `Bind` of `Bind` flattened; `Bind` of a tuple over a product whose halves read disjoint factors to a product of `Bind`s; `Bind` of a projection into a product to the subtree; `Bind` of projections to `Marginal` (order-preserving, only when the marginal's packing has the body's type); `Marginal` of `Marginal`, of a product, of every leaf
+    - run only on the answer of `Match_push_forward.push_forward`, ie. where a `Bind` is born
+    - [ ] run it over P and Q as a normalizing step too, so distributions arriving by substitution (evar bindings) or from the input file get it. Measure the cost first
 - [x] remove variables starting from `Q` and constructing the set of "reachable" variables from there
 - [ ] better existential matching through marginals constraints
   - [ ] arbitrary length tuples, normalize tuples of tuples

@@ -44,9 +44,6 @@ let rec projection_map (proj : typed_expr) (e1 : typed_expr) :
 let push_forward ~(require_injective : bool) (ctx : Z3.context)
     (e1 : typed_expr) (mu1 : distribution) (target : typed_expr) :
     distribution option =
-  (* An identity push-forward is just the match by equality, which every caller
-     has already tried; producing a Bind for it would only obscure the goal. *)
-  let%bind () = Option.some_if (not (are_expr_equal e1 target)) () in
   (* The binder ranges over mu1's output. mk_bind wants it qualified VarBind
      and typed accordingly. *)
   let tau_x = output_type_of_distribution mu1 in
@@ -85,4 +82,5 @@ let push_forward ~(require_injective : bool) (ctx : Z3.context)
       in
       Option.some_if (is_injective ctx body_expr y_vec x_annotated) ()
   in
-  return mu
+  (* Syntactic clean-up of the answer. *)
+  return (simplify_distribution mu)

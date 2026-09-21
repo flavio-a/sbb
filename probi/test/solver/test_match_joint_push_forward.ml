@@ -109,6 +109,55 @@ let%expect_test "a quantified variable in the target is fine" =
     |}]
 
 (* ========================================================================== *)
+(* Tuples of the leaves: the product, in the target's shape *)
+
+let%expect_test "the tuple of the leaves in premise order is their product" =
+  let p = star [ dist a1 flip; dist b1 (BernoulliF 0.25); dist r flip ] in
+  joint_push_forward ctx p (pair a1 b1) |> print_result;
+  [%expect {|
+    Ber(0.50) ⊗ Ber(0.25)
+    rest: r ~ Ber(0.50)
+    |}]
+
+let%expect_test "a permuted tuple is the product in the target's order" =
+  let p = star [ dist a1 flip; dist b1 (BernoulliF 0.25) ] in
+  joint_push_forward ctx p (pair b1 a1) |> print_result;
+  [%expect {|
+    Ber(0.25) ⊗ Ber(0.50)
+    rest: (nothing)
+    |}]
+
+let%expect_test "a re-nested tuple is the product in the target's nesting" =
+  let p =
+    star [ dist a1 flip; dist b1 (BernoulliF 0.25); dist r (Uniform 2) ]
+  in
+  joint_push_forward ctx p (pair a1 (pair b1 r)) |> print_result;
+  [%expect {|
+    Ber(0.50) ⊗ Ber(0.25) ⊗ U(2)
+    rest: (nothing)
+    |}]
+
+let%expect_test "an owned pair is one component of the product" =
+  let b = var_e "b" TBoolean in
+  let c = var_e "c" TBoolean in
+  let mu_bc = dist_var "mu_bc" (TPair (TBoolean, TBoolean)) in
+  let p = star [ dist a1 flip; dist (pair b c) mu_bc ] in
+  joint_push_forward ctx p (pair a1 (pair b c)) |> print_result;
+  [%expect {|
+    Ber(0.50) ⊗ mu_bc
+    rest: (nothing)
+    |}]
+
+let%expect_test "a tuple with a leaf twice is correlated: a push-forward" =
+  let p = star [ dist a1 flip; dist b1 flip ] in
+  joint_push_forward ctx p (pair a1 (pair b1 a1)) |> print_result;
+  [%expect
+    {|
+    (#x_pf <- Ber(0.50) ⊗ Ber(0.50); fst(#x_pf) , snd(#x_pf) , fst(#x_pf))
+    rest: (nothing)
+    |}]
+
+(* ========================================================================== *)
 (* Cases that must not match *)
 
 let%expect_test "a single leaf is left to the ordinary push-forward" =
@@ -209,6 +258,13 @@ let%expect_test "a pair partition expression serves a component mention" =
   [%expect
     {|
     (#x_pf <- Ber(0.50) ⊗ Ber(0.50) ⊗ Ber(0.50); fst(#x_pf) ∧ fst(snd(#x_pf)))
+    rest: (nothing)
+    |}];
+  (* The tuple of the leaves, the conditioning's through its alias: the
+     product, eta included as a whole. *)
+  joint_push_forward ctx p (pair (pair x1 x2) a1) |> print_result;
+  [%expect {|
+    Ber(0.50) ⊗ Ber(0.50) ⊗ Ber(0.50)
     rest: (nothing)
     |}]
 

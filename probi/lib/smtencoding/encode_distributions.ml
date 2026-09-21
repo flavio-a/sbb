@@ -41,7 +41,10 @@ let rec probability_of_outcome (ctx : Z3.context) (mu : distribution)
       Z3.Arithmetic.mk_mul ctx
         [ probability_of_outcome ctx mu1 v1; probability_of_outcome ctx mu2 v2 ]
   | Marginal (mu, idx_list), v ->
-      probability_of_outcome_marginal ctx mu idx_list v
+      (* A marginal is the push-forward selecting its leaves: encoded as one to
+         avoid code duplication. *)
+      let x, mu, e = bind_of_marginal mu idx_list in
+      probability_of_outcome_bind ctx x mu e v
   | Bind (x, mu, e), v -> probability_of_outcome_bind ctx x mu e v
   | Id { id; tau; idx = _ }, v -> (
       match tau with
@@ -105,46 +108,6 @@ and probability_of_outcome_bind (ctx : Z3.context) (x : identifier)
             Some (Z3.Boolean.mk_ite ctx guard weight (z3_0f ctx)))
   in
   if List.is_empty terms then z3_0f ctx else Z3.Arithmetic.mk_add ctx terms
-
-and probability_of_outcome_marginal (ctx : Z3.context) (mu : distribution)
-    (idx_list : int list) (v : value) : Z3.Expr.expr =
-  (* Computes the probability of some value on the marginal of mu *)
-  let tau_out = output_type_of_distribution mu in
-  let mu_support_flat =
-    support_of_finite_distribution mu
-    |> Or_error.ok_exn
-    (* Flat list of output type of mu *)
-    |> flatten_finite_distribution_support
-    (* Remove indices in idx_list *)
-    |> List.mapi ~f:(fun i supp ->
-        if List.mem ~equal:Int.equal idx_list i then None
-        else Some (all_support supp))
-  in
-  let v_flat = flatten_values v in
-  (* Replace Nones with values from v_flat, in order *)
-  let _, list_of_vals =
-    List.fold_map mu_support_flat ~init:v_flat ~f:(fun vs supp ->
-        match supp with
-        | None -> (List.tl_exn vs, [ List.hd_exn vs ])
-        | Some supp -> (vs, supp))
-  in
-  (* Gets the full cartesian_product *)
-  let cartesian_product =
-    List.fold_right ~init:[ [] ]
-      ~f:(fun new_vals prod ->
-        List.bind prod ~f:(fun old_v ->
-            List.map new_vals ~f:(fun new_v -> new_v :: old_v)))
-      list_of_vals
-  in
-  (* Maps to probabilities, sum them *)
-  let probs_sum =
-    cartesian_product
-    |> List.map ~f:(pack_values tau_out)
-    |> List.map ~f:(fun v -> Option.value_exn v ~message:"shouldn't happen")
-    |> List.map ~f:(probability_of_outcome ctx mu)
-    |> Z3.Arithmetic.mk_add ctx
-  in
-  probs_sum
 
 (** Encode equality of mu1 and mu2 (ie. same probability for all values) *)
 let encode_distributions_eq (ctx : Z3.context) (mu1 : distribution)
