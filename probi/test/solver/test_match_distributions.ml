@@ -74,7 +74,7 @@ let%expect_test
   |> print_result;
   [%expect
     {|
-    DMDist ((x1{1} , x2{1}), Ber(0.50) ⊗ U(10))
+    DMDist ((x1 , x2), Ber(0.50) ⊗ U(10))
     rest:
     unifiers: [?mu := Ber(0.50) ⊗ U(10)]
     |}]
@@ -90,8 +90,8 @@ let%expect_test "a projection of a pair goal is matched through UNIF-TRANS" =
   find_matching p0 (unop Not d) flip |> print_result;
   [%expect
     {|
-    DMDist (¬(d{1}), Ber(0.50))
-    rest: x2{1} ~ U(10)
+    DMDist (¬(d), Ber(0.50))
+    rest: x2 ~ U(10)
     unifiers: []
     |}]
 
@@ -125,8 +125,8 @@ let%expect_test "UNIF-TRANS not precise, universal variable" =
   |> print_result;
   [%expect
     {|
-    DMDist ((k{1} ⊕ v), Ber(0.50))
-    rest: m{1} ~ Ber(0.25)
+    DMDist ((k ⊕ v), Ber(0.50))
+    rest: m ~ Ber(0.25)
     unifiers: []
     |}]
 
@@ -145,7 +145,7 @@ let%expect_test "the goal's evar is instantiated to the push-forward" =
   find_matching p0 x2 (mk_dist_evar "nu" (TIntegerBounded 10)) |> print_result;
   [%expect
     {|
-    DMDist (x2{1}, (#x_pf <- mu123; snd(#x_pf)))
+    DMDist (x2, (#x_pf <- mu123; snd(#x_pf)))
     rest:
     unifiers: [nu := (#x_pf <- mu123; snd(#x_pf))]
     |}]
@@ -167,8 +167,8 @@ let%expect_test "the push-forward is tried last, after syntactic equality" =
   find_matching p0 x2 (mk_dist_evar "nu" (TIntegerBounded 10)) |> print_result;
   [%expect
     {|
-    DMDist (x2{1}, U(10))
-    rest: (x1{1} , x2{1}) ~ mu123
+    DMDist (x2, U(10))
+    rest: (x1 , x2) ~ mu123
     unifiers: [nu := U(10)]
     |}]
 
@@ -201,7 +201,7 @@ let%expect_test "push-forward through a fold of two components" =
   |> print_result;
   [%expect
     {|
-    DMDist ((y1{1} , ((y2{1} + y3{1}) % 101)), (#x_pf <- mu123; fst(fst(#x_pf)) , snd(fst(#x_pf)) + snd(#x_pf) % 101))
+    DMDist ((y1 , ((y2 + y3) % 101)), (#x_pf <- mu123; fst(fst(#x_pf)) , snd(fst(#x_pf)) + snd(#x_pf) % 101))
     rest:
     unifiers: [nu := (#x_pf <- mu123; fst(fst(#x_pf)) , snd(fst(#x_pf)) + snd(#x_pf) % 101)]
     |}]
@@ -317,8 +317,8 @@ let%expect_test "the same owned variable is determinized against a Dist leaf" =
   |> print_result;
   [%expect
     {|
-    DMDist ((k{1} ⊕ c{1}), Ber(0.50))
-    rest: c{1} ~ Ber(0.25)
+    DMDist ((k ⊕ c), Ber(0.50))
+    rest: c ~ Ber(0.25)
     unifiers: []
     |}]
 

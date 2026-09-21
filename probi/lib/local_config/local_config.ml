@@ -43,6 +43,8 @@ type t = {
           provable goal into an unprovable one. [test-inputs/ot-unif] is the
           case that pins it -- its query needs appreciably more than 1s. *)
   print_steps : bool;  (** Log solver steps to console. *)
+  print_var_idx : bool;
+      (** Print the world index of program variables ([x{1}]) in expressions. *)
   time_solver : bool;  (** Enable solver timing. *)
   instantiation_max_size : int;
       (** Maximum size of the domain of conditional variables to instantiate. *)
@@ -64,6 +66,7 @@ let defaults =
     frame_inference_timeout = 0;
     invert_functions_timeout = 3000;
     print_steps = true;
+    print_var_idx = false;
     time_solver = true;
     instantiation_max_size = 32;
     push_forward = PFBacktracking;
@@ -127,6 +130,16 @@ let term =
       & opt bool defaults.print_steps
       & info [ "print-steps" ] ~docv:"BOOL" ~doc)
   in
+  let print_var_idx =
+    let doc =
+      "Print the world index of program variables (the $(b,{i}) suffix) in \
+       expressions."
+    in
+    Arg.(
+      value
+      & opt bool defaults.print_var_idx
+      & info [ "print-var-idx" ] ~docv:"BOOL" ~doc)
+  in
   let time_solver =
     let doc = "Enable timing of the solver." in
     Arg.(
@@ -173,6 +186,7 @@ let term =
         frame_inference_timeout
         invert_functions_timeout
         print_steps
+        print_var_idx
         time_solver
         instantiation_max_size
         push_forward
@@ -184,13 +198,14 @@ let term =
             frame_inference_timeout;
             invert_functions_timeout;
             print_steps;
+            print_var_idx;
             time_solver;
             instantiation_max_size;
             push_forward;
             z3_threads;
           } ))
     $ input_file $ precise_solver_timeout $ frame_inference_timeout
-    $ invert_functions_timeout $ print_steps $ time_solver
+    $ invert_functions_timeout $ print_steps $ print_var_idx $ time_solver
     $ instantiation_max_size $ push_forward $ z3_threads)
 
 (* ------------------------------------------------------------------ *)
@@ -206,10 +221,11 @@ let pp fmt t =
   Format.fprintf fmt
     "@[<v>z3_global_timeout        = %d ms@ frame_inference_timeout  = %d ms@ \
      invert_functions_timeout = %d ms@ print_steps              = %b@ \
-     time_solver              = %b@ instantiation_max_size   = %d@ \
-     push_forward             = %s@ z3_threads               = %d@ ]"
+     print_var_idx            = %b@ time_solver              = %b@ \
+     instantiation_max_size   = %d@ push_forward             = %s@ \
+     z3_threads               = %d@ ]"
     t.precise_solver_timeout t.frame_inference_timeout
-    t.invert_functions_timeout t.print_steps t.time_solver
+    t.invert_functions_timeout t.print_steps t.print_var_idx t.time_solver
     t.instantiation_max_size
     (string_of_push_forward_mode t.push_forward)
     t.z3_threads

@@ -7,6 +7,8 @@ type t = {
   frame_inference_timeout : int;
   invert_functions_timeout : int;
   print_steps : bool;
+  print_var_idx : bool;
+      (** Print the world index of program variables ([x{1}]) in expressions. *)
   time_solver : bool;
   instantiation_max_size : int;
   push_forward : push_forward_mode;

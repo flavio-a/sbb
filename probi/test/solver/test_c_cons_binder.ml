@@ -87,8 +87,8 @@ let%expect_test "a match through |q = v ⊕ c| relates the binders by w = v ⊕ 
       ∀ vq@N : Bool
     Gamma:
       vq@N = v ⊕ c
-    P: |(q{1} = (v ⊕ c))| * |(m{1} = v)|
-    Q: |(q{1} = vq@N)| * m{1} ~ Ber(0.50)
+    P: |(q = (v ⊕ c))| * |(m = v)|
+    Q: |(q = vq@N)| * m ~ Ber(0.50)
     --- normalized 0 ---
     Lambda:
       C v <- Ber(0.50)
@@ -114,8 +114,8 @@ let%expect_test "the goal's binder is made fresh, also w.r.t. P's" =
       ∀ v@N : Bool
     Gamma:
       v@N = v ⊕ c
-    P: |(q{1} = (v ⊕ c))|
-    Q: |(q{1} = v@N)|
+    P: |(q = (v ⊕ c))|
+    Q: |(q = v@N)|
     --- normalized: solved ---
     |}]
 
@@ -144,13 +144,13 @@ let%expect_test "a push-forward through a conditioning goes the same way" =
       ∀ vq@N : Int
     Gamma:
       vq@N = l + 1
-    P: |(l = len{1})|
-    Q: |(vq@N = (len{1} + 1))| * m{1} ~ Ber(0.50)
+    P: |(l = len)|
+    Q: |(vq@N = (len + 1))| * m ~ Ber(0.50)
     --- normalized 0 ---
     Lambda:
 
     Gamma:
 
     P:  * |true|
-    Q: m{1} ~ Ber(0.50)
+    Q: m ~ Ber(0.50)
     |}]

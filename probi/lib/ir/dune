@@ -1,6 +1,6 @@
 (library
  (name ir)
- (libraries base)
+ (libraries base local_config)
  (preprocess
   (pps
    ppx_deriving.show

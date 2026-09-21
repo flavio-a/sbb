@@ -38,9 +38,9 @@ let v_ab = cond_var "v" (TPair (TBoolean, TIntegerBounded 10))
 
 let%expect_test "an alias is found either way round" =
   print_partition flip "v" (sure (eq x v_bool));
-  [%expect {| [x{1}] |}];
+  [%expect {| [x] |}];
   print_partition flip "v" (sure (eq v_bool x));
-  [%expect {| [x{1}] |}]
+  [%expect {| [x] |}]
 
 let%expect_test "all aliases, in body order, and only equations on v" =
   star
@@ -52,7 +52,7 @@ let%expect_test "all aliases, in body order, and only equations on v" =
       sure (eq y v_bool);
     ]
   |> print_partition flip "v";
-  [%expect {| [x{1}; y{1}] |}]
+  [%expect {| [x; y] |}]
 
 let%expect_test "an alias is found inside a and and under a nested bunch" =
   star
@@ -61,11 +61,11 @@ let%expect_test "an alias is found inside a and and under a nested bunch" =
       And [ aoat (Dist (a, flip)); sure (eq v_bool y) ] |> aoat;
     ]
   |> print_partition flip "v";
-  [%expect {| [x{1}; y{1}] |}]
+  [%expect {| [x; y] |}]
 
 let%expect_test "a repeated alias is listed once" =
   star [ sure (eq v_bool x); sure (eq x v_bool) ] |> print_partition flip "v";
-  [%expect {| [x{1}] |}]
+  [%expect {| [x] |}]
 
 let%expect_test "no alias: not a partition" =
   let p = sure (eq a c) in
@@ -80,10 +80,10 @@ let%expect_test "no alias: not a partition" =
 let%expect_test "a pair alias is put together from its projections" =
   sure (binop_at And TBoolean (eq (fst_e v_ab) a) (eq (snd_e v_ab) b))
   |> print_partition mu_ab "v";
-  [%expect {| [(a{1} , b{1})] |}];
+  [%expect {| [(a , b)] |}];
   star [ sure (eq (fst_e v_ab) a); sure (eq b (snd_e v_ab)) ]
   |> print_partition mu_ab "v";
-  [%expect {| [(a{1} , b{1})] |}]
+  [%expect {| [(a , b)] |}]
 
 let%expect_test "half a pair is no alias" =
   sure (eq (fst_e v_ab) a) |> print_partition mu_ab "v";
@@ -97,7 +97,7 @@ let%expect_test "direct aliases come before the reassembled ones" =
       sure (eq (snd_e v_ab) b);
     ]
   |> print_partition mu_ab "v";
-  [%expect {| [(x{1} , b{1}); (a{1} , b{1})] |}]
+  [%expect {| [(x , b); (a , b)] |}]
 
 let%expect_test "every alias of a component makes a pair" =
   star
@@ -107,7 +107,7 @@ let%expect_test "every alias of a component makes a pair" =
       sure (eq (snd_e v_ab) b);
     ]
   |> print_partition mu_ab "v";
-  [%expect {| [(a{1} , b{1}); (c{1} , b{1})] |}]
+  [%expect {| [(a , b); (c , b)] |}]
 
 let%expect_test "a nested pair reassembles through both levels" =
   let tau = TPair (TPair (TBoolean, TIntegerBounded 10), TBoolean) in
@@ -120,16 +120,16 @@ let%expect_test "a nested pair reassembles through both levels" =
       sure (eq (snd_e v) c);
     ]
   |> print_partition mu "v";
-  [%expect {| [((a{1} , b{1}) , c{1})] |}];
+  [%expect {| [((a , b) , c)] |}];
   (* The inner pair stated whole, the outer one split *)
   star [ sure (eq (fst_e v) (pair a b)); sure (eq (snd_e v) c) ]
   |> print_partition mu "v";
-  [%expect {| [((a{1} , b{1}) , c{1})] |}]
+  [%expect {| [((a , b) , c)] |}]
 
 let%expect_test "the body c_unit_r makes for a pair-typed expression" =
   (* [Solve_steps.c_unit_r] builds [|v = (a, b)|] and simplifies it on the
      spot, which splits it into the components: the pair is still an alias. *)
   eq v_ab (pair a b) |> simplify_expr |> Ir.Printer.string_of_expr |> Show.line;
-  [%expect {| ((a{1} = fst(v)) ∧ (b{1} = snd(v))) |}];
+  [%expect {| ((a = fst(v)) ∧ (b = snd(v))) |}];
   eq v_ab (pair a b) |> simplify_expr |> sure |> print_partition mu_ab "v";
-  [%expect {| [(a{1} , b{1})] |}]
+  [%expect {| [(a , b)] |}]

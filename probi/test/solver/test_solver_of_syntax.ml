@@ -25,8 +25,7 @@ let%expect_test _ =
       Dist ((Id "m", 1), BernoulliI "p");
     ]
   |> solver_of_syntax |> print_assertion;
-  [%expect
-    {| [(0.00 ≠ p)] * (k{1} ~ Ber(0.50) ∧ |(c{1} = (k{1} ⊕ m{1}))|) * m{1} ~ Ber(p) |}]
+  [%expect {| [(0.00 ≠ p)] * (k ~ Ber(0.50) ∧ |(c = (k ⊕ m))|) * m ~ Ber(p) |}]
 
 (* Conditioning: extract the correct expressions *)
 let%expect_test _ =
@@ -54,7 +53,7 @@ let%expect_test _ =
   |> List.iter ~f:(fun a -> Ir.Printer.string_of_expr a |> Show.line);
   [%expect
     {|
-    C Ber(0.50) -> v . ([(true ≠ v)] * |(c{1} = (k{1} ⊕ v))| * (k{1} ~ Ber(0.50) ∧ |(v = (k{1} ∨ m{1}))|) * m{1} ~ Ber(p) * |(v = c{2})|)
-    (k{1} ∨ m{1})
-    c{2}
+    C Ber(0.50) -> v . ([(true ≠ v)] * |(c = (k ⊕ v))| * (k ~ Ber(0.50) ∧ |(v = (k ∨ m))|) * m ~ Ber(p) * |(v = c)|)
+    (k ∨ m)
+    c
     |}]

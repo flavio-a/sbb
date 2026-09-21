@@ -9,10 +9,9 @@ let string_of_expr (a : typed_expr) : string =
   let rec go (a : typed_expr) =
     match a.expr with
     | Id { id; tau; idx } ->
-        if is_program_vartype tau then
+        if is_program_vartype tau && (Local_config.get ()).print_var_idx then
           Printf.sprintf "%s{%n}" id (idx |> get_identifier_idx)
         else id
-    (* | Id { id; _ } -> id *)
     | ValI _ | ValB _ | ValR _ -> show_expr a.expr
     | Unop (op, a1) -> Printf.sprintf "%s(%s)" (show_expr_un_op op) (go a1)
     | Binop (op, a1, a2) ->

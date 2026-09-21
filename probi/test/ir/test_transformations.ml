@@ -128,30 +128,29 @@ let unif10 = Uniform 10
 
 let%expect_test "a literal pair splits, and the projections simplify away" =
   Dist (pair x1 x2, IndepProd (flip, unif10)) |> aoat |> print_split;
-  [%expect {| x1{1} ~ Ber(0.50) * x2{1} ~ U(10)   [fired: true] |}]
+  [%expect {| x1 ~ Ber(0.50) * x2 ~ U(10)   [fired: true] |}]
 
 let%expect_test "an opaque pair-typed variable splits into fst/snd" =
   let q = var_e "q" (TPair (TBoolean, TIntegerBounded 10)) in
   Dist (q, IndepProd (flip, unif10)) |> aoat |> print_split;
-  [%expect {| fst(q{1}) ~ Ber(0.50) * snd(q{1}) ~ U(10)   [fired: true] |}]
+  [%expect {| fst(q) ~ Ber(0.50) * snd(q) ~ U(10)   [fired: true] |}]
 
 let%expect_test "a nested IndepProd splits all the way down" =
   Dist (pair x1 (pair x2 x3), IndepProd (flip, IndepProd (unif10, flip)))
   |> aoat |> print_split;
-  [%expect
-    {| x1{1} ~ Ber(0.50) * x2{1} ~ U(10) * x3{1} ~ Ber(0.50)   [fired: true] |}]
+  [%expect {| x1 ~ Ber(0.50) * x2 ~ U(10) * x3 ~ Ber(0.50)   [fired: true] |}]
 
 let%expect_test "fires under Exist, under Star, and in a Conditioning's body" =
   let leaf = Dist (pair x1 x2, IndepProd (flip, unif10)) |> aoat in
   Exist ("mu", TDistribution TBoolean, leaf) |> aoat |> print_split;
   [%expect
-    {| ∃ mu : Distr(Bool) . (x1{1} ~ Ber(0.50) * x2{1} ~ U(10))   [fired: true] |}];
+    {| ∃ mu : Distr(Bool) . (x1 ~ Ber(0.50) * x2 ~ U(10))   [fired: true] |}];
   make_star [ Sure (bool_e true); leaf.p ] |> aoat |> print_split;
-  [%expect {| |true| * x1{1} ~ Ber(0.50) * x2{1} ~ U(10)   [fired: true] |}];
+  [%expect {| |true| * x1 ~ Ber(0.50) * x2 ~ U(10)   [fired: true] |}];
   Conditioning { eta = flip; v = "v"; p = Star [ alias "v" x1; leaf ] |> aoat }
   |> aoat |> print_split;
   [%expect
-    {| C Ber(0.50) -> v . (|(v = x1{1})| * x1{1} ~ Ber(0.50) * x2{1} ~ U(10))   [fired: true] |}]
+    {| C Ber(0.50) -> v . (|(v = x1)| * x1 ~ Ber(0.50) * x2 ~ U(10))   [fired: true] |}]
 
 let%expect_test "a Conditioning's own eta is left alone" =
   (* Out of scope: the equivalent move nests two conditionings, and unlike [*]
@@ -160,19 +159,19 @@ let%expect_test "a Conditioning's own eta is left alone" =
     { eta = IndepProd (flip, unif10); v = "v"; p = alias "v" (pair x1 x2) }
   |> aoat |> print_split;
   [%expect
-    {| C Ber(0.50) ⊗ U(10) -> v . (|(v = (x1{1} , x2{1}))|)   [fired: false] |}]
+    {| C Ber(0.50) ⊗ U(10) -> v . (|(v = (x1 , x2))|)   [fired: false] |}]
 
 let%expect_test "shapes other than IndepProd do not fire" =
   let mu = dist_var "mu" (TPair (TBoolean, TIntegerBounded 10)) in
   Dist (pair x1 x2, mu) |> aoat |> print_split;
-  [%expect {| (x1{1} , x2{1}) ~ mu   [fired: false] |}];
+  [%expect {| (x1 , x2) ~ mu   [fired: false] |}];
   Dist
     ( pair x1 x2,
       dist_var ~qualifier:VarExistential "?mu"
         (TPair (TBoolean, TIntegerBounded 10)) )
   |> aoat |> print_split;
-  [%expect {| (x1{1} , x2{1}) ~ ?mu   [fired: false] |}];
+  [%expect {| (x1 , x2) ~ ?mu   [fired: false] |}];
   Dist (pair x1 x2, Marginal (mu, [ 0; 1 ])) |> aoat |> print_split;
-  [%expect {| (x1{1} , x2{1}) ~ marginal(mu)[0, 1]   [fired: false] |}];
+  [%expect {| (x1 , x2) ~ marginal(mu)[0, 1]   [fired: false] |}];
   Dist (x2, unif10) |> aoat |> print_split;
-  [%expect {| x2{1} ~ U(10)   [fired: false] |}]
+  [%expect {| x2 ~ U(10)   [fired: false] |}]

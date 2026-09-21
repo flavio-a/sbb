@@ -100,8 +100,8 @@ let%expect_test "a pair-typed evar splits, with the halves quantified before it"
       ∃ ?mu : Distr((Bool, Int[10]))
     Gamma:
 
-    P: x1{1} ~ Ber(0.50) * x2{1} ~ U(10)
-    Q: (x1{1} , x2{1}) ~ !mu_split ⊗ !mu_split@0
+    P: x1 ~ Ber(0.50) * x2 ~ U(10)
+    Q: (x1 , x2) ~ !mu_split ⊗ !mu_split@0
     unifiers: [?mu := !mu_split ⊗ !mu_split@0]
     introduced: [∃ !mu_split@0 : Distr(Int[10]) before ?mu, ∃ !mu_split : Distr(Bool) before ?mu]
     |}]
@@ -129,8 +129,8 @@ let%expect_test "a half reachable only through UNIF-TRANS still splits" =
       ∃ ?mu : Distr((Int[10], Bool))
     Gamma:
 
-    P: x2{1} ~ U(10) * d{1} ~ Ber(0.50)
-    Q: (x2{1} , ¬(d{1})) ~ !mu_split ⊗ !mu_split@0
+    P: x2 ~ U(10) * d ~ Ber(0.50)
+    Q: (x2 , ¬(d)) ~ !mu_split ⊗ !mu_split@0
     unifiers: [?mu := !mu_split ⊗ !mu_split@0]
     introduced: [∃ !mu_split@0 : Distr(Bool) before ?mu, ∃ !mu_split : Distr(Int[10]) before ?mu]
     |}]
@@ -159,8 +159,8 @@ let%expect_test "guard_either splits on one matched half" =
       ∃ ?mu : Distr((Bool, Int[10]))
     Gamma:
 
-    P: x1{1} ~ Ber(0.50)
-    Q: (x1{1} , x2{1}) ~ !mu_split ⊗ !mu_split@0
+    P: x1 ~ Ber(0.50)
+    Q: (x1 , x2) ~ !mu_split ⊗ !mu_split@0
     unifiers: [?mu := !mu_split ⊗ !mu_split@0]
     introduced: [∃ !mu_split@0 : Distr(Int[10]) before ?mu, ∃ !mu_split : Distr(Bool) before ?mu]
     |}]
@@ -218,8 +218,8 @@ let%expect_test "one candidate per pair-typed evar conjunct, in Q order" =
       ∃ ?mu_b : Distr((Int[10], Bool))
     Gamma:
 
-    P: x1{1} ~ Ber(0.50) * x2{1} ~ U(10) * x3{1} ~ Ber(0.50)
-    Q: (x1{1} , x2{1}) ~ !mu_split ⊗ !mu_split@0 * (x2{1} , x3{1}) ~ ?mu_b
+    P: x1 ~ Ber(0.50) * x2 ~ U(10) * x3 ~ Ber(0.50)
+    Q: (x1 , x2) ~ !mu_split ⊗ !mu_split@0 * (x2 , x3) ~ ?mu_b
     unifiers: [?mu_a := !mu_split ⊗ !mu_split@0]
     introduced: [∃ !mu_split@0 : Distr(Int[10]) before ?mu_a, ∃ !mu_split : Distr(Bool) before ?mu_a]
     --- alternative 1 ---
@@ -230,8 +230,8 @@ let%expect_test "one candidate per pair-typed evar conjunct, in Q order" =
       ∃ ?mu_b : Distr((Int[10], Bool))
     Gamma:
 
-    P: x1{1} ~ Ber(0.50) * x2{1} ~ U(10) * x3{1} ~ Ber(0.50)
-    Q: (x1{1} , x2{1}) ~ ?mu_a * (x2{1} , x3{1}) ~ !mu_split ⊗ !mu_split@0
+    P: x1 ~ Ber(0.50) * x2 ~ U(10) * x3 ~ Ber(0.50)
+    Q: (x1 , x2) ~ ?mu_a * (x2 , x3) ~ !mu_split ⊗ !mu_split@0
     unifiers: [?mu_b := !mu_split ⊗ !mu_split@0]
     introduced: [∃ !mu_split@0 : Distr(Bool) before ?mu_b, ∃ !mu_split : Distr(Int[10]) before ?mu_b]
     |}]
@@ -255,8 +255,8 @@ let%expect_test "a nested pair splits one level per step" =
       ∃ ?mu : Distr((Bool, (Int[10], Bool)))
     Gamma:
 
-    P: x1{1} ~ Ber(0.50) * x2{1} ~ U(10) * x3{1} ~ Ber(0.50)
-    Q: (x1{1} , (x2{1} , x3{1})) ~ !mu_split ⊗ !mu_split@0
+    P: x1 ~ Ber(0.50) * x2 ~ U(10) * x3 ~ Ber(0.50)
+    Q: (x1 , (x2 , x3)) ~ !mu_split ⊗ !mu_split@0
     unifiers: [?mu := !mu_split ⊗ !mu_split@0]
     introduced: [∃ !mu_split@0 : Distr((Int[10], Bool)) before ?mu, ∃ !mu_split : Distr(Bool) before ?mu]
     |}]
