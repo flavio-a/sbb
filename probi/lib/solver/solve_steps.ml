@@ -255,8 +255,7 @@ let make_all_steps_q_inner ~(push_forward : bool) (ctx : Z3.context)
 (** The joint push-forward as a match for a whole goal [e ~ mu], in the shape
     {!Match_distributions.find_matching_distr} answers: a [DMDist] at the
     distribution the target follows, the frame, and the unifiers -- checked
-    against Λ as every match is. Off under [--push-forward off]: it is a
-    push-forward, and that mode documents the behaviour before the rule existed.
+    against Λ as every match is.
 
     Only for a goal that is exactly one [Dist]. The rule is the most permissive
     of all -- it justifies nearly any target whose variables are owned -- and
@@ -268,14 +267,9 @@ let joint_push_forward_match (ctx : Z3.context)
     (lambda : quantified_identifier list) (p : assertion) (e : typed_expr)
     (mu : distribution) : distr_match_result option =
   let open Option.Let_syntax in
-  match (Local_config.get ()).push_forward with
-  | PFOff -> None
-  | PFInline | PFBacktracking ->
-      let%bind mu_e, rest =
-        Match_joint_push_forward.joint_push_forward ctx p e
-      in
-      let%bind unifiers = unify_distrs mu_e mu in
-      checks_all_unifiers_deps lambda (DMDist (e, mu_e), rest, unifiers)
+  let%bind mu_e, rest = Match_joint_push_forward.joint_push_forward ctx p e in
+  let%bind unifiers = unify_distrs mu_e mu in
+  checks_all_unifiers_deps lambda (DMDist (e, mu_e), rest, unifiers)
 
 (** Expects state to be normalized.
 

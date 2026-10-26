@@ -603,15 +603,13 @@ let proj (op : expr_un_op) (x : pure_expr) : pure_expr =
     tau = Option.value_exn tau ~message:"proj: not a pair";
   }
 
-let leaves (tau : basic_var_type) : int = List.length (flatten_pair_types tau)
-
 (** The projection of [x] to its [i]-th leaf, 0-based. Fails on an index past
     the last leaf, as [output_type_of_distribution] does on the same [Marginal].
 *)
 let rec projection_of_index (x : pure_expr) (i : int) : pure_expr =
   match x.tau with
   | TPair (tau1, _) ->
-      let n1 = leaves tau1 in
+      let n1 = List.length (flatten_pair_types tau1) in
       if i < n1 then projection_of_index (proj First x) i
       else projection_of_index (proj Second x) (i - n1)
   | TBoolean | TIntegerBounded _ | TInteger | TReal ->
@@ -620,6 +618,52 @@ let rec projection_of_index (x : pure_expr) (i : int) : pure_expr =
         failwith
           (Printf.sprintf "projection_of_index: leaf %d past the end of %s" i
              (show_basic_var_type x.tau))
+
+(** Right-nested tuple, as {!Types.pack_list_type} packs types. *)
+let rec pack_list_exprs (es : pure_expr list) : pure_expr =
+  match es with
+  | [] -> failwith "can't pack an empty list of expressions"
+  | [ e ] -> e
+  | e :: es ->
+      let rest = pack_list_exprs es in
+      { expr = Binop (Comma, e, rest); tau = TPair (e.tau, rest.tau) }
+
+(** A fresh binder over [mu], qualified [VarBind] as {!mk_bind} wants it. *)
+let fresh_binder ~(prefix : string) (mu : distribution) : pure_expr =
+  let tau = output_type_of_distribution mu in
+  let x = fresh_name ~prefix (fv_distribution mu) in
+  {
+    expr =
+      Id
+        {
+          id = x;
+          idx = None;
+          tau = { var_type = TBasic tau; qualifier = VarBind };
+        };
+    tau;
+  }
+
+(** See the [.mli] for the contract. *)
+let bind_of_marginal (mu : distribution) (idx_list : int list) :
+    identifier * distribution * pure_expr =
+  let x = fresh_binder ~prefix:"#x_mg" mu in
+  let body = List.map idx_list ~f:(projection_of_index x) |> pack_list_exprs in
+  match x.expr with Id { id; _ } -> (id, mu, body) | _ -> assert false
+
+(* ========================================================================== *)
+(* Simplification *)
+
+(** The leaves of a tuple expression, left to right; [e] itself when it is not a
+    pair literal. *)
+let rec tuple_leaves (e : pure_expr) : pure_expr list =
+  match e.expr with
+  | Binop (Comma, e1, e2) -> tuple_leaves e1 @ tuple_leaves e2
+  | _ -> [ e ]
+
+let overlaps ((lo1, hi1) : int * int) ((lo2, hi2) : int * int) : bool =
+  lo1 < hi2 && lo2 < hi1
+
+let leaves (tau : basic_var_type) : int = List.length (flatten_pair_types tau)
 
 (** The half-open range of leaves of the binder [x] that [e] covers, when [e] is
     a projection path of [x] -- [x] itself, or [fst]/[snd] of a path. Read off
@@ -653,51 +697,6 @@ let path_ranges (x : identifier) (e : pure_expr) : (int * int) list =
         | TernaryOp (eg, e1, e2) -> go eg @ go e1 @ go e2)
   in
   go e
-
-(** A fresh binder over [mu], qualified [VarBind] as {!mk_bind} wants it. *)
-let fresh_binder ~(prefix : string) (taken : var_set) (mu : distribution) :
-    pure_expr =
-  let tau = output_type_of_distribution mu in
-  let x = fresh_name ~prefix (union taken (fv_distribution mu)) in
-  {
-    expr =
-      Id
-        {
-          id = x;
-          idx = None;
-          tau = { var_type = TBasic tau; qualifier = VarBind };
-        };
-    tau;
-  }
-
-(** Right-nested tuple, as {!Types.pack_list_type} packs types. *)
-let rec pack_list_exprs (es : pure_expr list) : pure_expr =
-  match es with
-  | [] -> failwith "can't pack an empty list of expressions"
-  | [ e ] -> e
-  | e :: es ->
-      let rest = pack_list_exprs es in
-      { expr = Binop (Comma, e, rest); tau = TPair (e.tau, rest.tau) }
-
-(** See the [.mli] for the contract. *)
-let bind_of_marginal (mu : distribution) (idx_list : int list) :
-    identifier * distribution * pure_expr =
-  let x = fresh_binder ~prefix:"#x_mg" empty mu in
-  let body = List.map idx_list ~f:(projection_of_index x) |> pack_list_exprs in
-  match x.expr with Id { id; _ } -> (id, mu, body) | _ -> assert false
-
-(* ========================================================================== *)
-(* Simplification *)
-
-(** The leaves of a tuple expression, left to right; [e] itself when it is not a
-    pair literal. *)
-let rec tuple_leaves (e : pure_expr) : pure_expr list =
-  match e.expr with
-  | Binop (Comma, e1, e2) -> tuple_leaves e1 @ tuple_leaves e2
-  | _ -> [ e ]
-
-let overlaps ((lo1, hi1) : int * int) ((lo2, hi2) : int * int) : bool =
-  lo1 < hi2 && lo2 < hi1
 
 (** The ⊗-tree of [mu] restricted to the factors [read] touches, with, for each
     kept subtree of the old tree all of whose factors are read, its old
@@ -882,7 +881,7 @@ and split_product (x : identifier) (mu : distribution) (e : pure_expr) :
         (* The new binder keeps the old name: every path of the old one in this
            half is rewritten, so the name is free again -- and it is told apart
            from the old one by its annotation while rewriting. *)
-        let y = fresh_binder ~prefix:x empty pruned in
+        let y = fresh_binder ~prefix:x pruned in
         let rewrites = List.map entries ~f:(fun (old, rel) -> (old, rel y)) in
         let body', _ = replace_subexpressions pure_ops rewrites body in
         (* Every occurrence of the old binder is on a path in the map, unless

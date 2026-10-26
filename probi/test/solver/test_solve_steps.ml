@@ -109,10 +109,3 @@ let%expect_test "not offered on a *-conjunct" =
   Star [ dist (binop And a1 b1) mu_own; dist (binop And a1 r) mu_own ]
   |> aoat |> goal_of |> print_step;
   [%expect {| QNotStep |}]
-
-let%expect_test "off under --push-forward off" =
-  let saved = Local_config.get () in
-  Local_config.init { saved with push_forward = PFOff };
-  goal_of (dist (binop And a1 b1) mu_own) |> print_step;
-  Local_config.init saved;
-  [%expect {| QNotStep |}]

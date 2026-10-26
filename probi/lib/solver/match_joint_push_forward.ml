@@ -20,6 +20,9 @@ type slot = { e : typed_expr; mu : distribution; aliases : typed_expr list }
     the target before the push-forward. A [Dist] leaf has none; a conditioning
     has one per partition expression beyond the first. *)
 
+let is_pair (e : typed_expr) : bool =
+  match e.expr with Binop (Comma, _, _) -> true | _ -> false
+
 (** The slot a conditioning [C eta -> v . body] fills, if any: the partition
     expressions of the body are all equal to [v] inside it, so
     [C eta -> v . (|E = v| * B)] entails [E ~ eta] for each of them (weaken the
@@ -35,9 +38,6 @@ type slot = { e : typed_expr; mu : distribution; aliases : typed_expr list }
     frame. *)
 let slot_of_conditioning (vs : var_set) (cond : decorated_conditioning) :
     slot option =
-  let is_pair (e : typed_expr) : bool =
-    match e.expr with Binop (Comma, _, _) -> true | _ -> false
-  in
   let aliases =
     partition_exprs cond
     |> List.filter ~f:(fun e -> not (is_empty (inter (fv_expr e) vs)))
@@ -53,9 +53,8 @@ let slot_of_conditioning (vs : var_set) (cond : decorated_conditioning) :
 (** See the [.mli] for the contract. *)
 let joint_push_forward (ctx : Z3.context) (p : assertion) (target : typed_expr)
     : (distribution * assertion list) option =
-  let ps =
-    match is_star (simplify_and_star p) with Some ps -> ps | None -> [ p ]
-  in
+  let p = simplify_and_star p in
+  let ps = match is_star p with Some ps -> ps | None -> [ p ] in
   let vs = fv_expr target in
   (* The leaves that share a variable with the target are what the tuple is
      made of; everything else -- other Dist leaves and conditionings, sure and
