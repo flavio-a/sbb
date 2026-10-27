@@ -128,6 +128,12 @@ val nth_support : finite_distribution_support -> int -> Program_states.value
 
 val is_finite_support : distribution -> bool
 
+val has_mass_one : distribution -> bool
+(** Whether [mu] is known to have total mass one, so that a factor of a product
+    that a push-forward does not read can be integrated out of it. [U(n)] has
+    mass one only for [n > 0]: its support is empty otherwise. A distribution
+    variable is taken to range over probability distributions. *)
+
 val fv_distribution : distribution -> var_set
 (** Free variables of a distribution *)
 
@@ -172,7 +178,8 @@ val bind_of_marginal :
 val simplify_distribution : distribution -> distribution
 (** Syntactic simplification, bottom-up and to a fixpoint at each node. Cheap:
     no SMT, only the shapes of bodies and ⊗-trees are looked at. Every rewrite
-    shrinks the nesting of [Bind]s or the body under one, so it terminates.
+    shrinks the nesting of [Bind]s, the body under one or the ⊗-tree it binds
+    over, so it terminates.
 
     On a [Bind (x, mu, e)], in this order:
     - [mu = Bind (y, nu, f)]: flattened to [Bind (y, nu, e[x := f])], the body
@@ -184,16 +191,26 @@ val simplify_distribution : distribution -> distribution
       are independent. Simplified again, this is how a tuple of projections over
       a product becomes the product of the factors it selects, in the tuple's
       own order and nesting. A source that is not a product is left alone: the
-      swap of a correlated pair is not a product;
+      swap of a correlated pair is not a product. Factors neither half reads are
+      dropped, so the split needs them to satisfy {!has_mass_one};
+    - [mu] a product and [e] a projection path of the binder onto a subtree of
+      it: that subtree, when the factors outside it satisfy {!has_mass_one};
     - [e] is a tuple of projection paths of the binder, no leaf twice, with the
       type a marginal packs: [Marginal (mu, idx_list)] -- the inverse of
       {!bind_of_marginal}. Refused when the nesting of [e] differs from the
-      marginal's right-nested packing, since that would change the type.
+      marginal's right-nested packing, since that would change the type;
+    - [mu] a product and [e] reads some but not all of its factors, the others
+      satisfying {!has_mass_one}: the Bind over the ⊗-tree pruned to the factors
+      [e] reads, as the others integrate out;
+    - [e] does not mention [x] and [mu] satisfies {!has_mass_one}: the Bind of
+      [e] over [U(1)], a placeholder source of mass one. Should the IR gain a
+      Dirac on expressions, this is where it would replace the placeholder.
 
     On a [Marginal (mu, idx_list)]:
     - every leaf in order, with [mu]'s own type: [mu];
     - [mu] a marginal: the composed selection;
     - [mu] a product and the selection inside one factor: the marginal of that
-      factor; one leaf of the first factor followed by leaves of the second: the
-      product of the two marginals (that is the only selection across the
-      factors which packs as the product does). *)
+      factor, when the other satisfies {!has_mass_one}; one leaf of the first
+      factor followed by leaves of the second: the product of the two marginals
+      (that is the only selection across the factors which packs as the product
+      does). *)

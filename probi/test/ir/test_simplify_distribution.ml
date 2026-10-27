@@ -109,8 +109,18 @@ let%expect_test "halves sharing a factor are correlated: no split" =
   [%expect {| (x <- Ber(0.50) ⊗ U(4); fst(x) , x) |}]
 
 let%expect_test "a half reading nothing of the binder blocks the split" =
+  (* No split, as the constant half has nothing to bind over; the factor
+     neither half reads is pruned instead. *)
   simplify_bind (IndepProd (flip, u4)) (fun x -> pair (fst_e x) (bool_e true));
-  [%expect {| (x <- Ber(0.50) ⊗ U(4); fst(x) , true) |}]
+  [%expect {| (x <- Ber(0.50); x , true) |}]
+
+let%expect_test "a factor neither half reads must have mass one to be dropped" =
+  (* No split: U(0) would be dropped. The body is then a marginal, which keeps
+     U(0) next to the factor read beside it. *)
+  simplify_bind
+    (IndepProd (IndepProd (flip, Uniform 0), ber25))
+    (fun x -> pair (fst_e (fst_e x)) (snd_e x));
+  [%expect {| marginal(Ber(0.50) ⊗ U(0))[0] ⊗ Ber(0.25) |}]
 
 let%expect_test "a swap over a non-product source is a marginal, not a product"
     =
@@ -156,6 +166,37 @@ let%expect_test "a projection whose nesting is not the marginal's" =
   simplify_bind nu3 fst_e;
   [%expect {| (x <- nu3; fst(x)) |}]
 
+let%expect_test
+    "a projection drops the other factors only if they have mass one" =
+  (* Not the factor: a marginal, which keeps U(0). *)
+  simplify_bind (IndepProd (flip, Uniform 0)) fst_e;
+  [%expect {| marginal(Ber(0.50) ⊗ U(0))[0] |}]
+
+(* ========================================================================== *)
+(* Bind: pruning unread factors *)
+
+let%expect_test "a body reading some factors binds over those alone" =
+  simplify_bind
+    (IndepProd (IndepProd (flip, u4), ber25))
+    (fun x -> binop And (fst_e (fst_e x)) (snd_e x));
+  [%expect {| (x <- Ber(0.50) ⊗ Ber(0.25); fst(x) ∧ snd(x)) |}]
+
+let%expect_test "an unread factor of mass zero is not pruned" =
+  simplify_bind
+    (IndepProd (IndepProd (flip, Uniform 0), ber25))
+    (fun x -> binop And (fst_e (fst_e x)) (snd_e x));
+  [%expect {| (x <- Ber(0.50) ⊗ U(0) ⊗ Ber(0.25); fst(fst(x)) ∧ snd(x)) |}]
+
+let%expect_test "a body constant in the binder binds over U(1)" =
+  simplify_bind (IndepProd (flip, u4)) (fun _ -> bool_e true);
+  [%expect {| (x <- U(1); true) |}];
+  (* Over a source that is not a product too. *)
+  simplify_bind nu (fun _ -> bool_e true);
+  [%expect {| (x <- U(1); true) |}];
+  (* Not over a source of mass zero. *)
+  simplify_bind (IndepProd (flip, Uniform 0)) (fun _ -> bool_e true);
+  [%expect {| (x <- Ber(0.50) ⊗ U(0); true) |}]
+
 (* ========================================================================== *)
 (* Marginal *)
 
@@ -177,6 +218,11 @@ let%expect_test "a marginal inside one factor of a product is of that factor" =
   Marginal (IndepProd (flip, nu), [ 2; 1 ])
   |> simplify_distribution |> Show.distribution;
   [%expect {| marginal(nu)[1, 0] |}]
+
+let%expect_test "a marginal drops the other factor only if it has mass one" =
+  Marginal (IndepProd (Uniform 0, nu), [ 2; 1 ])
+  |> simplify_distribution |> Show.distribution;
+  [%expect {| marginal(U(0) ⊗ nu)[2, 1] |}]
 
 let%expect_test
     "one leaf of the first factor then the second factor's is a product" =

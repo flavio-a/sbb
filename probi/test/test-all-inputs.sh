@@ -7,7 +7,9 @@ export LC_ALL=C
 
 first=true
 for file in test-inputs/*; do
-    if [[ ! $file == "test-inputs/temp" ]]; then
+    # Subdirectories (e.g. temp/, or inputs parked for later) are not part of
+    # the corpus.
+    if [[ -f $file ]]; then
         if [[ $first == true ]]; then
             first=false
         else

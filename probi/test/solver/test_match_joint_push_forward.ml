@@ -235,7 +235,8 @@ let%expect_test "two partition expressions of one conditioning share a slot" =
 
 let%expect_test "a pair partition expression serves a component mention" =
   (* |fst v = x1| * |snd v = x2| reassembles into the alias (x1, x2); the
-     target mentions x1 alone and reads it as fst. *)
+     target mentions x1 alone and reads it as fst, so the factor of eta behind
+     x2 is pruned from the source. *)
   let x1 = var_e "x1" TBoolean in
   let x2 = var_e "x2" TBoolean in
   let v = var_e ~qualifier:VarConditioning "v" (TPair (TBoolean, TBoolean)) in
@@ -257,7 +258,7 @@ let%expect_test "a pair partition expression serves a component mention" =
   joint_push_forward ctx p (binop And a1 x1) |> print_result;
   [%expect
     {|
-    (#x_pf <- Ber(0.50) ⊗ Ber(0.50) ⊗ Ber(0.50); fst(#x_pf) ∧ fst(snd(#x_pf)))
+    (#x_pf <- Ber(0.50) ⊗ Ber(0.50); fst(#x_pf) ∧ snd(#x_pf))
     rest: (nothing)
     |}];
   (* The tuple of the leaves, the conditioning's through its alias: the

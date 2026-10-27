@@ -354,6 +354,14 @@ let rec support_of_finite_distribution (mu : distribution) :
 let is_finite_support : distribution -> bool =
   Fn.compose Or_error.is_ok support_of_finite_distribution
 
+(** See the [.mli] for the contract. *)
+let rec has_mass_one (mu : distribution) : bool =
+  match mu with
+  | BernoulliF _ | BernoulliI _ | DeltaV _ | DeltaI _ | Id _ -> true
+  | Uniform n -> n > 0
+  | IndepProd (mu1, mu2) -> has_mass_one mu1 && has_mass_one mu2
+  | Marginal (mu', _) | Bind (_, mu', _) -> has_mass_one mu'
+
 (** Support of a distribution *)
 let support_of_distribution (mu : distribution) : distribution_support =
   match mu with
@@ -756,6 +764,23 @@ let factors_read (mu : distribution) (ranges : (int * int) list) : int list =
   let fs, _, _ = go mu 0 0 in
   fs
 
+(** The factors of a ⊗-tree, left to right: position [k] is the factor
+    {!factors_read} numbers [k]. *)
+let rec product_factors (mu : distribution) : distribution list =
+  match mu with
+  | IndepProd (mu1, mu2) -> product_factors mu1 @ product_factors mu2
+  | BernoulliF _ | BernoulliI _ | Uniform _ | DeltaV _ | DeltaI _ | Marginal _
+  | Bind _ | Id _ ->
+      [ mu ]
+
+(** Whether every factor of [mu] outside [read] (factor positions) has mass one:
+    a push-forward reading only [read] is then unchanged by dropping them, as
+    they integrate out. *)
+let unread_have_mass_one (mu : distribution) (read : int list) : bool =
+  product_factors mu
+  |> List.filteri ~f:(fun k _ -> not (List.mem ~equal:Int.equal read k))
+  |> List.for_all ~f:has_mass_one
+
 (** See the [.mli] for the contract. *)
 let rec simplify_distribution (mu : distribution) : distribution =
   match mu with
@@ -791,8 +816,14 @@ and simplify_marginal (mu : distribution) (idx_list : int list) : distribution =
         let in2 = List.map in2 ~f:(fun i -> i - n1) in
         let first_in1 = match idx_list with i :: _ -> i < n1 | [] -> false in
         match (in1, in2) with
-        | _, [] -> simplify_marginal mu1 in1
-        | [], _ -> simplify_marginal mu2 in2
+        (* A selection inside one factor drops the other, which must then
+           integrate out. *)
+        | _, [] ->
+            if has_mass_one mu2 then simplify_marginal mu1 in1
+            else Marginal (mu, idx_list)
+        | [], _ ->
+            if has_mass_one mu1 then simplify_marginal mu2 in2
+            else Marginal (mu, idx_list)
         | [ i ], _ when first_in1 ->
             (* One leaf of mu1 first, then leaves of mu2: the marginal packs
                them as (leaf, rest), which is the type of this product. Any
@@ -807,7 +838,7 @@ and simplify_marginal (mu : distribution) (idx_list : int list) : distribution =
 (** [Bind (x, mu, e)] with [mu] already simplified. *)
 and simplify_bind (x : identifier) (mu : distribution) (e : pure_expr) :
     distribution =
-  let rebuild () = Bind (x, mu, e) in
+  let rebuild = Bind (x, mu, e) in
   match mu with
   | Bind (y, nu, f) -> (
       (* Bind of Bind: substitute the inner body for the binder of the outer
@@ -822,7 +853,7 @@ and simplify_bind (x : identifier) (mu : distribution) (e : pure_expr) :
       | Some x_annotated -> (
           match subst_var_pure_expr x_annotated f e with
           | Ok e' -> simplify_bind z nu e'
-          | Error _ -> rebuild ()))
+          | Error _ -> rebuild))
   | _ -> (
       match e.expr with
       | Id y when equal_identifier y.id x -> mu
@@ -831,15 +862,22 @@ and simplify_bind (x : identifier) (mu : distribution) (e : pure_expr) :
           | Some mu' -> mu'
           | None -> (
               match subtree_of_path x mu e with
-              | Some mu' -> mu'
-              | None -> (
+              | Some mu'
+                when unread_have_mass_one mu (factors_read mu (path_ranges x e))
+                ->
+                  mu'
+              | Some _ | None -> (
                   match marginal_of_body x mu e with
                   | Some idx_list -> simplify_marginal mu idx_list
-                  | None -> rebuild ()))))
+                  | None -> (
+                      match prune_unread x mu e with
+                      | Some mu' -> mu'
+                      | None -> rebuild)))))
 
 (** A projection path of the binder into a product selects a subtree of the
     ⊗-tree: that subtree, whatever its nesting. [None] as soon as the path goes
-    through a factor that is not a product. *)
+    through a factor that is not a product. The caller checks that the factors
+    outside the subtree can be dropped. *)
 and subtree_of_path (x : identifier) (mu : distribution) (e : pure_expr) :
     distribution option =
   match e.expr with
@@ -856,14 +894,17 @@ and subtree_of_path (x : identifier) (mu : distribution) (e : pure_expr) :
 
 (** A tuple body over a product whose two halves read disjoint, non-empty sets
     of factors is the product of the two push-forwards, each over the factors
-    its half reads; the halves are then simplified in their turn. *)
+    its half reads; the halves are then simplified in their turn. The factors
+    neither half reads are dropped, so they must have mass one. *)
 and split_product (x : identifier) (mu : distribution) (e : pure_expr) :
     distribution option =
   let open Option.Let_syntax in
   match (mu, e.expr) with
   | IndepProd _, Binop (Comma, e1, e2) ->
-      let r1 = path_ranges x e1 and r2 = path_ranges x e2 in
-      let f1 = factors_read mu r1 and f2 = factors_read mu r2 in
+      let r1 = path_ranges x e1 in
+      let f1 = factors_read mu r1 in
+      let r2 = path_ranges x e2 in
+      let f2 = factors_read mu r2 in
       let%bind () =
         Option.some_if
           (not
@@ -871,30 +912,64 @@ and split_product (x : identifier) (mu : distribution) (e : pure_expr) :
              || List.exists f1 ~f:(List.mem f2 ~equal:Int.equal)))
           ()
       in
+      let%bind () = Option.some_if (unread_have_mass_one mu (f1 @ f2)) () in
       let%bind x_annotated = binder_annotation x e in
-      let x_old =
-        { expr = Id x_annotated; tau = output_type_of_distribution mu }
-      in
-      let rebind (ranges : (int * int) list) (body : pure_expr) :
-          distribution option =
-        let%bind pruned, _, entries = prune_product ranges mu x_old 0 in
-        (* The new binder keeps the old name: every path of the old one in this
-           half is rewritten, so the name is free again -- and it is told apart
-           from the old one by its annotation while rewriting. *)
-        let y = fresh_binder ~prefix:x pruned in
-        let rewrites = List.map entries ~f:(fun (old, rel) -> (old, rel y)) in
-        let body', _ = replace_subexpressions pure_ops rewrites body in
-        (* Every occurrence of the old binder is on a path in the map, unless
-           its annotation drifted from the one the paths were built with; then
-           mk_bind refuses the leftover, and so does the split. *)
-        match y.expr with
-        | Id y ->
-            mk_bind y.id pruned body' |> Result.ok >>| simplify_distribution
-        | _ -> None
-      in
-      let%bind mu1 = rebind r1 e1 in
-      let%map mu2 = rebind r2 e2 in
+      let%bind mu1 = rebind_pruned x_annotated mu r1 e1 in
+      let%map mu2 = rebind_pruned x_annotated mu r2 e2 in
       IndepProd (mu1, mu2)
+  | _ -> None
+
+(** A body over a product reading only some of its factors is the push-forward
+    over those factors alone, when every factor it drops has mass one: an unread
+    factor integrates out. A body not mentioning the binder at all, over any
+    source of mass one, binds over [U(1)] instead. *)
+and prune_unread (x : identifier) (mu : distribution) (e : pure_expr) :
+    distribution option =
+  let open Option.Let_syntax in
+  match (mu, binder_annotation x e) with
+  | Uniform 1, None -> None
+  | _, None ->
+      (* A body constant in the binder is the push-forward of any distribution
+         of mass one; U(1) is the canonical one. With a Dirac on expressions in
+         the IR, this would be that Dirac on [e] instead. *)
+      let%bind () = Option.some_if (has_mass_one mu) () in
+      mk_bind x (Uniform 1) e |> Result.ok
+  | IndepProd _, Some x_annotated ->
+      let ranges = path_ranges x e in
+      let read = factors_read mu ranges in
+      let%bind () =
+        Option.some_if
+          ((not (List.is_empty read))
+          && List.length read < List.length (product_factors mu)
+          && unread_have_mass_one mu read)
+          ()
+      in
+      rebind_pruned x_annotated mu ranges e
+  | ( ( BernoulliF _ | BernoulliI _ | Uniform _ | DeltaV _ | DeltaI _
+      | Marginal _ | Bind _ | Id _ ),
+      Some _ ) ->
+      None
+
+(** [body] over the binder [x_annotated] of [mu], rebound over the ⊗-tree [mu]
+    pruned to the factors [ranges] touches, then simplified. [ranges] has to
+    cover every path of the binder in [body]. The caller is responsible for the
+    pruned factors being droppable. *)
+and rebind_pruned (x_annotated : annotated_identifier) (mu : distribution)
+    (ranges : (int * int) list) (body : pure_expr) : distribution option =
+  let open Option.Let_syntax in
+  let x_old = { expr = Id x_annotated; tau = output_type_of_distribution mu } in
+  let%bind pruned, _, entries = prune_product ranges mu x_old 0 in
+  (* The new binder keeps the old name: every path of the old one in [body] is
+     rewritten, so the name is free again -- and it is told apart from the old
+     one by its annotation while rewriting. *)
+  let y = fresh_binder ~prefix:x_annotated.id pruned in
+  let rewrites = List.map entries ~f:(fun (old, rel) -> (old, rel y)) in
+  let body', _ = replace_subexpressions pure_ops rewrites body in
+  (* Every occurrence of the old binder is on a path in the map, unless its
+     annotation drifted from the one the paths were built with; then mk_bind
+     refuses the leftover, and so does the rewrite. *)
+  match y.expr with
+  | Id y -> mk_bind y.id pruned body' |> Result.ok >>| simplify_distribution
   | _ -> None
 
 (** The leaf indices a body selects, when it is a tuple of projection paths of

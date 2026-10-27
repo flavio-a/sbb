@@ -2,5 +2,6 @@ _build
 dune.lock
 
 test-inputs/temp
+test-inputs/future-promotion
 
 .claude
