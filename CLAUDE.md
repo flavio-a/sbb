@@ -40,6 +40,12 @@ One-shot check for result changes (timing changes ignored) on any file in `test-
 probi/test/check-no-regression.sh
 ```
 
+Benchmark the corpus (per-input solver/wall time as CSV; see `scripts/README.md`):
+
+```sh
+scripts/benchmark.py -o bench.csv
+```
+
 Formatting is enforced by `dune fmt` and
 run automatically by the local pre-commit hook.
 There is no separate lint step; `dune build` surfaces type errors and `.mli` mismatches.
