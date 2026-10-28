@@ -1,23 +1,28 @@
 #!/usr/bin/env python3
 """Benchmark the solver on the test-inputs corpus and write the timings as CSV.
 
-Each input is solved several times, each time in a fresh `main` process, so
-that no global state (Z3 global params, fresh-name counters, Local_config)
-leaks from one run into the next. Two times are recorded per run:
+Each input is solved several times, each time in a fresh process of the chosen
+executable (`main` by default, `solve_precise` with --exe), so that no global
+state (Z3 global params, fresh-name counters, Local_config) leaks from one run
+into the next. Two times are recorded per run:
 
-  - solver time: what `main` itself reports ("Time taken by the solver: Xs"),
-    i.e. the proof search only, excluding parsing and Z3 context creation;
-  - wall time: the whole `main` process, measured from here.
+  - solver time: what the executable itself reports ("Time taken by the
+    solver: Xs"), i.e. the proof search only, excluding parsing and Z3 context
+    creation;
+  - wall time: the whole process, measured from here.
 
-The result line ("Solved" / "Unsolvable: <reason>") is recorded as well, so a
-change in what gets proved shows up next to the change in time.
+The result line is recorded as well, so a change in what gets proved shows up
+next to the change in time. For `main` it is "Solved" / "Unsolvable: <reason>";
+for `solve_precise` it is "Entailment true" / "Entailment false" / "Unknown" /
+"Not precise: P" / "Not precise: Q".
 
 Run from anywhere (the repository root is found from the script's location):
 
   scripts/benchmark.py                          # whole corpus, CSV on stdout
   scripts/benchmark.py -n 10 -o bench.csv       # 10 runs per input
   scripts/benchmark.py otp-unary ot-unif        # only some inputs
-  scripts/benchmark.py -- --push-forward=inline # extra flags for `main`
+  scripts/benchmark.py --exe solve_precise      # time solve_precise instead of main
+  scripts/benchmark.py -- --push-forward=inline # extra flags for the executable
 """
 
 import argparse
@@ -32,14 +37,34 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 INPUTS_DIR = REPO_ROOT / "test-inputs"
-MAIN_EXE = REPO_ROOT / "_build/default/probi/bin/main.exe"
 
-# Always passed to `main`: no step log (it is slow to print and we discard it),
-# and the solver time printed, since we parse it.
-FIXED_MAIN_ARGS = ["--print-steps=false", "--time-solver=true"]
+
+@dataclass
+class Executable:
+    path: Path
+    # Matches the line of stdout holding the result of the run.
+    result_re: re.Pattern
+
+
+EXECUTABLES = {
+    "main": Executable(
+        REPO_ROOT / "_build/default/probi/bin/main.exe",
+        re.compile(r"^(Solved|Unsolvable: .*)$", re.MULTILINE),
+    ),
+    "solve_precise": Executable(
+        REPO_ROOT / "_build/default/probi/bin/solve_precise.exe",
+        re.compile(
+            r"^(Entailment true|Entailment false|Unknown|Not precise: [PQ])$",
+            re.MULTILINE,
+        ),
+    ),
+}
+
+# Always passed to the executable: no step log (it is slow to print and we
+# discard it), and the solver time printed, since we parse it.
+FIXED_EXE_ARGS = ["--print-steps=false", "--time-solver=true"]
 
 SOLVER_TIME_RE = re.compile(r"^Time taken by the solver: ([0-9.]+)s$", re.MULTILINE)
-RESULT_RE = re.compile(r"^(Solved|Unsolvable: .*)$", re.MULTILINE)
 
 SUMMARY_COLUMNS = [
     "input",
@@ -58,29 +83,27 @@ RAW_COLUMNS = ["input", "run", "result", "solver_s", "wall_s"]
 @dataclass
 class Run:
     result: str
-    # None when `main` did not print it (crash or timeout).
+    # None when the executable did not print it (crash or timeout).
     solver_s: float | None
     wall_s: float
 
 
-def parse_args() -> tuple[argparse.Namespace, list[str]]:
+def split_passthrough(argv: list[str]) -> tuple[list[str], list[str]]:
     """Splits argv at `--`: what comes before is ours, what comes after goes
-    to `main` untouched."""
-    argv = sys.argv[1:]
+    to the executable untouched."""
     if "--" in argv:
         split = argv.index("--")
-        own_argv, main_argv = argv[:split], argv[split + 1 :]
-    else:
-        own_argv, main_argv = argv, []
+        return argv[:split], argv[split + 1 :]
+    return argv, []
 
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+
+def add_run_options(parser: argparse.ArgumentParser) -> None:
+    """Adds the options that control how a benchmark is run."""
     parser.add_argument(
-        "inputs",
-        nargs="*",
-        help="inputs to benchmark, as names in test-inputs/ or paths "
-        "(default: every file in test-inputs/)",
+        "--exe",
+        choices=list(EXECUTABLES),
+        default="main",
+        help="executable to benchmark (default: main)",
     )
     parser.add_argument(
         "-n", "--runs", type=int, default=5, help="measured runs per input (default: 5)"
@@ -101,7 +124,21 @@ def parse_args() -> tuple[argparse.Namespace, list[str]]:
         "-o", "--output", help="summary CSV, one row per input (default: stdout)"
     )
     parser.add_argument("--raw-output", help="also write a CSV with one row per run")
-    return parser.parse_args(own_argv), main_argv
+
+
+def parse_args() -> tuple[argparse.Namespace, list[str]]:
+    own_argv, exe_argv = split_passthrough(sys.argv[1:])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "inputs",
+        nargs="*",
+        help="inputs to benchmark, as names in test-inputs/ or paths "
+        "(default: every file in test-inputs/)",
+    )
+    add_run_options(parser)
+    return parser.parse_args(own_argv), exe_argv
 
 
 def resolve_inputs(names: list[str]) -> list[Path]:
@@ -120,8 +157,10 @@ def resolve_inputs(names: list[str]) -> list[Path]:
     return inputs
 
 
-def run_once(input_path: Path, main_argv: list[str], timeout: float) -> Run:
-    cmd = [str(MAIN_EXE), *FIXED_MAIN_ARGS, *main_argv, str(input_path)]
+def run_once(
+    exe: Executable, input_path: Path, exe_argv: list[str], timeout: float
+) -> Run:
+    cmd = [str(exe.path), *FIXED_EXE_ARGS, *exe_argv, str(input_path)]
     start = time.perf_counter()
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -129,7 +168,7 @@ def run_once(input_path: Path, main_argv: list[str], timeout: float) -> Run:
         return Run("timeout", None, time.perf_counter() - start)
     wall_s = time.perf_counter() - start
 
-    result_match = RESULT_RE.search(proc.stdout)
+    result_match = exe.result_re.search(proc.stdout)
     time_match = SOLVER_TIME_RE.search(proc.stdout)
     if proc.returncode != 0 or result_match is None or time_match is None:
         return Run("error", None, wall_s)
@@ -161,11 +200,14 @@ def summarize(input_name: str, runs: list[Run]) -> dict:
     return row
 
 
-def main() -> None:
-    args, main_argv = parse_args()
+def run_benchmark(
+    inputs: list[Path], args: argparse.Namespace, exe_argv: list[str]
+) -> None:
+    """Builds, benchmarks every input with the options of `add_run_options`
+    (read from `args`), and writes the summary (and raw) CSVs."""
     if args.runs < 1:
         sys.exit("--runs must be at least 1")
-    inputs = resolve_inputs(args.inputs)
+    exe = EXECUTABLES[args.exe]
 
     print("Building...", file=sys.stderr)
     subprocess.run(["dune", "build"], cwd=REPO_ROOT, check=True)
@@ -175,8 +217,8 @@ def main() -> None:
     for i, input_path in enumerate(inputs, start=1):
         print(f"[{i}/{len(inputs)}] {input_path.name} ...", end=" ", flush=True, file=sys.stderr)
         for _ in range(args.warmup):
-            run_once(input_path, main_argv, args.timeout)
-        runs = [run_once(input_path, main_argv, args.timeout) for _ in range(args.runs)]
+            run_once(exe, input_path, exe_argv, args.timeout)
+        runs = [run_once(exe, input_path, exe_argv, args.timeout) for _ in range(args.runs)]
 
         row = summarize(input_path.name, runs)
         summary_rows.append(row)
@@ -207,6 +249,11 @@ def write_csv(path: str | None, columns: list[str], rows: list[dict]) -> None:
         writer = csv.DictWriter(f, fieldnames=columns)
         writer.writeheader()
         writer.writerows(rows)
+
+
+def main() -> None:
+    args, exe_argv = parse_args()
+    run_benchmark(resolve_inputs(args.inputs), args, exe_argv)
 
 
 if __name__ == "__main__":
