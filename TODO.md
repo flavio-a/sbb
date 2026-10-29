@@ -152,6 +152,8 @@
 - [x] `precise_assertions.make_precise_assertion`: TODO rename bound variables on conds to avoid captures
 - [ ] better substitution: currently if `false = ¬d`, `¬d` doesn't get replaced by `false`. Ideally I should observe that `false = ¬d` can be rewritten as `d = true`
 - [ ] add a split in gamma for `e1 /\ e2` to become two separate entries
+- [ ] in [pcol-entrpy-mixer-conditioned](test-inputs/temp/pcol-entrpy-mixer-conditioned), lift almost sure stuff outside the conditioning to enable rewrites
+- [ ] [multiparty-sum-bluebell-inside-3](test-inputs/temp/multiparty-sum-bluebell-inside-3): probi/lib/smtencoding/invert_functions.ml, function `is_invertible`: support pair types in `y_vec` (if they are determinized it doesn't matter that they are a pair, just encode each as a separate variable)
 
 - [x] extend types: bounded integers
   - [x] support in ast and parser
@@ -216,12 +218,12 @@ dropped from `Λ` by `remove_variables`.
 - [x] [conditional-indep-pair-wrong](test-inputs/conditional-indep-pair-wrong): invalid; the pair evar above the conditioning must not be split differently per branch
 - [x] [isw-gate-bool](test-inputs/isw-gate-bool): a sample of the pairs of wires whose independence from `(a, b)` makes the gate 2-probing secure, each a pair of functions of separately owned bits: joint push-forward. Every pair tried solves; those through `c2` take 10-20s and are left out
 - [x] [multiparty-sum-psl](test-inputs/multiparty-sum-psl)
-- [ ] [multiparty-sum-bluebell](test-inputs/multiparty-sum-bluebell): distributions push-forward with functions (the body of the conditioning it can prove)
+- [ ] [multiparty-sum-bluebell-wrong](test-inputs/multiparty-sum-bluebell-wrong): invalid because it makes mu123 a product of m1 * mu23
+- [ ] [multiparty-sum-bluebell](test-inputs/multiparty-sum-bluebell): doesn't work for now, the two parts are [conditioning-match](test-inputs/temp/multiparty-sum-bluebell-conditioning-match) and [inside](test-inputs/temp/multiparty-sum-bluebell-inside)
 - [x] [ot-indep](test-inputs/ot-indep): invalid
 - [x] [ot-indep-inspired](test-inputs/ot-indep-inspired): match otp + instantiation through existentials
 - [ ] [ot-indep-inspired2](test-inputs/ot-indep-inspired2): delayed change of variable
 - [ ] [ot-indep-fixed](test-inputs/ot-indep-fixed): this is actually the hardest input by far (I'm not even sure how to solve it on paper without full conditioning)
-- [ ] [otp-binary](test-inputs/otp-binary): invalid and idk if it can be fixed
 - [x] [otp-unary](test-inputs/otp-unary): basic
 - [x] [otp-unary-scale-out](test-inputs/otp-unary-scale-out): basic (performance: conditionals instantiation)
 - [x] [otp-unary-scale-up](test-inputs/otp-unary-scale-up): basic (performance: conditionals instantiation)

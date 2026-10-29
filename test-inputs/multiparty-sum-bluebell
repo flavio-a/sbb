@@ -24,7 +24,7 @@ unifp := U(101)
 
 %
 
-  ((x1 ~ mu1) * (x2 ~ mu2) /\ |x3 = x1|)
+  ((x1 ~ mu1) /\ (x2 ~ mu2) /\ (x3 ~ mu3))
 * (r11 ~ unifp) * (r12 ~ unifp) * |r13 = (x1 - r11 - r12) % 101|
 * (r21 ~ unifp) * (r22 ~ unifp) * |r23 = (x2 - r21 - r22) % 101|
 * (r31 ~ unifp) * (r32 ~ unifp) * |r33 = (x3 - r31 - r32) % 101|
@@ -34,9 +34,8 @@ unifp := U(101)
 
 |-
 
-E mu1 : Distr(Int[101]) . (C mu1 -> v1 . |x1 = v1|
-  * (E mu0 : Distr(Int[101]) . (C mu0 -> v23 . ( |(x2 + x3) % 101 = v23|
-    /\ (own(x2, x3)
-      * ((r11 ~ unifp) * (r12 ~ unifp) * (r22 ~ unifp) * (r23 ~ unifp) * (r32 ~ unifp) * (r33 ~ unifp))
-      * |s1 = (r11 + r21 + r31) % 101| * |s2 = (r12 + r22 + r32) % 101|* |s3 = (r13 + r23 + r33) % 101|)
-))))
+E mu123 : Distr(Int[101], Int[101]) . (C mu123 -> v123 . |x1 = fst(v123)| * |(x2 + x3) % 101 = snd(v123)|
+  * own(x2, x3)
+  * (r11 ~ unifp) * (r12 ~ unifp) * (r22 ~ unifp) * (r23 ~ unifp) * (r32 ~ unifp) * (r33 ~ unifp)
+  * |s1 = (r11 + r21 + r31) % 101| * |s2 = (r12 + r22 + r32) % 101| * |s3 = (r13 + r23 + r33) % 101|
+)

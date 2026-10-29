@@ -16,7 +16,7 @@ val match_uniform_transform :
   distribution ->
   typed_expr ->
   bool
-(** Matches expressions through C-TRANS, that is, it tries to apply an
+(** Matches expressions through UNIF-TRANS, that is, it tries to apply an
     invertible function to e2 to match e1 when e1 is distributed uniformly.
 
     In other words, it matches [e2] if
