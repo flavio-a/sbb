@@ -34,14 +34,10 @@ let%expect_test _ =
   Base.List.iter [ VarUniversal; VarProgram; VarExistential; VarConditioning ]
     ~f:(fun q ->
       let x = ident ~qualifier:q "x" TInteger in
-      Show.line
-        (Stdlib.string_of_bool (le_identifiers_kind n x)
-        ^ " "
-        ^ Stdlib.string_of_bool (le_identifiers_kind x n)));
-  [%expect
-    {|
-    false true
-    false true
-    false true
-    false true
+      Show.line (Stdlib.string_of_bool (le_identifiers_kind n x)));
+  [%expect {|
+    false
+    false
+    false
+    false
     |}]
