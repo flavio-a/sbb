@@ -246,11 +246,7 @@ let%expect_test "noinv_x_first_b % 16: (.. + (vq ? x : r1)) % 16, solving for x"
    modulus. Here every modulus is concrete. *)
 
 let show_status (status : Z3.Solver.status) : unit =
-  (match status with
-    | Z3.Solver.SATISFIABLE -> "SATISFIABLE"
-    | Z3.Solver.UNSATISFIABLE -> "UNSATISFIABLE"
-    | Z3.Solver.UNKNOWN -> "UNKNOWN")
-  |> Show.line
+  Z3.Solver.string_of_status status |> Show.line
 
 let int_numeral (n : int) : Z3.Expr.expr =
   Z3.Arithmetic.Integer.mk_numeral_i ctx n
@@ -284,8 +280,8 @@ let%expect_test "the candidate found for inv_b % 4 checks at modulus 4" =
     (Option.value_exn candidate)
   |> show_status;
   [%expect {|
-    SATISFIABLE
-    UNSATISFIABLE
+    satisfiable
+    unsatisfiable
     |}]
 
 (* otp: (x + vq) % 4. The inverse is (v - vq) % 4; the check rejects (v + vq)
@@ -306,19 +302,17 @@ let%expect_test "check_candidate on the right and a wrong inverse of otp % 4" =
   check (-1);
   check 1;
   [%expect {|
-    UNSATISFIABLE
-    SATISFIABLE
+    unsatisfiable
+    satisfiable
     |}]
 
 (* ========================================================================== *)
 (* Checking against a symbolic modulus *)
 
-(* This is the machinery part 2 of the symbolic-sizes work will use: search for
-   a candidate at several concrete moduli, then check it with the modulus a
-   symbolic Z3 constant [n] (with [n >= 1]). The search alone cannot handle a
-   symbolic modulus. The params are bounded by [n] in [dom]: without those
-   bounds Z3 answers [unknown] on the check whatever the tactic (see the
-   symbolic-sizes findings, section 5.3). *)
+(* Searching for inverse at a symbolic modulus always fail, therefore we search
+   for a candidate at several concrete moduli, then check it with the modulus a
+   symbolic Z3 constant [n] (with [n >= 1]). The params are bounded by [n] in
+   [dom]: without those bounds Z3 answers [unknown] on the check. *)
 
 (* The symbolic pieces, built by hand. The constants are named like the IR
    identifiers, so they are the same Z3 constants. *)
@@ -374,8 +368,8 @@ let%expect_test
         ~assumptions:sym_assumptions candidate
       |> show_status);
   [%expect {|
-    SATISFIABLE
-    UNSATISFIABLE
+    satisfiable
+    unsatisfiable
     |}]
 
 let%expect_test "otp: a wrong candidate fails against a symbolic modulus" =
@@ -385,7 +379,7 @@ let%expect_test "otp: a wrong candidate fails against a symbolic modulus" =
     ~assumptions:sym_assumptions
     { b = int_numeral 0; a = [ int_numeral 1; int_numeral 1 ] }
   |> show_status;
-  [%expect {| SATISFIABLE |}]
+  [%expect {| satisfiable |}]
 
 (* inv_b: ((c ? m1 : m0) + r1d) % M, solving for r1d. *)
 let inv_b_search () =
@@ -440,8 +434,8 @@ let%expect_test
         candidate
       |> show_status);
   [%expect {|
-    SATISFIABLE
-    UNSATISFIABLE
+    satisfiable
+    unsatisfiable
     |}]
 
 (* Same check without the bounds on m0, m1. The candidate is still a right
@@ -468,7 +462,7 @@ let%expect_test "inv_b: dropping the bounds on m0, m1 loses the check" =
         | Z3.Solver.UNSATISFIABLE -> "verified"
         | Z3.Solver.SATISFIABLE | Z3.Solver.UNKNOWN -> "not verified"));
   [%expect {|
-    SATISFIABLE
+    satisfiable
     not verified
     |}]
 
@@ -517,25 +511,25 @@ let%expect_test "a pair-typed parameter answers false rather than raising" =
 let print_reuse (cached : Z3.Solver.status * int) (timeout : int) : unit =
   (match Smtencoding.Invert_functions.reusable_answer timeout cached with
     | None -> "ask again"
-    | Some Z3.Solver.SATISFIABLE -> "reuse SATISFIABLE"
-    | Some Z3.Solver.UNSATISFIABLE -> "reuse UNSATISFIABLE"
-    | Some Z3.Solver.UNKNOWN -> "reuse UNKNOWN")
+    | Some Z3.Solver.SATISFIABLE -> "reuse satisfiable"
+    | Some Z3.Solver.UNSATISFIABLE -> "reuse unsatisfiable"
+    | Some Z3.Solver.UNKNOWN -> "reuse unknown")
   |> Show.line
 
 let%expect_test "a verdict is reused at any budget, even a smaller one" =
   print_reuse (Z3.Solver.SATISFIABLE, 30000) 1;
   print_reuse (Z3.Solver.UNSATISFIABLE, 30000) 1;
   [%expect {|
-    reuse SATISFIABLE
-    reuse UNSATISFIABLE
+    reuse satisfiable
+    reuse unsatisfiable
     |}]
 
-let%expect_test "an UNKNOWN is re-asked only with more time" =
+let%expect_test "an unknown is re-asked only with more time" =
   print_reuse (Z3.Solver.UNKNOWN, 1000) 30000;
   print_reuse (Z3.Solver.UNKNOWN, 1000) 1000;
   print_reuse (Z3.Solver.UNKNOWN, 1000) 500;
   [%expect {|
     ask again
-    reuse UNKNOWN
-    reuse UNKNOWN
+    reuse unknown
+    reuse unknown
     |}]

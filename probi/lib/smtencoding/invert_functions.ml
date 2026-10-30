@@ -8,11 +8,11 @@ open Smt_utils
 open Quantifiers_utils
 open Base
 
-(** Given [(vq@2 + r1{1}) % 32] and [r1 : Bool] produces the expression
-    [mod (+ vq@2 x) 32] and the list [[vq@2 : Bool]].
+(** Given [(vq + r1) % 32] and [r1 : Int] produces the expression
+    [mod (+ vq x) 32].
 
     This is the stuff needed to build
-    [(define-fun f ((x Int) (vq@2 Int)) Int (mod (+ vq@2 x) 32))]. *)
+    [(define-fun f ((x Int) (vq Int)) Int (mod (+ vq x) 32))]. *)
 let mk_func_of_expr (ctx : Z3.context) (e : typed_expr) : Z3.Expr.expr =
   (* Encodes the expression using variables names *)
   encode_typed_expr ctx
@@ -89,9 +89,7 @@ let apply_affine (ctx : Z3.context) ~(modulus : Z3.Expr.expr option)
     (coeffs : affine_coefficients) (actual_params : Z3.Expr.expr list) :
     Z3.Expr.expr =
   let actual_params_int =
-    List.filter actual_params ~f:(fun e ->
-        Z3enums.int_of_sort_kind (Z3.Sort.get_sort_kind (Z3.Expr.get_sort e))
-        <> Z3enums.int_of_sort_kind Z3enums.BOOL_SORT)
+    List.filter actual_params ~f:(Fn.non Z3.Boolean.is_bool)
   in
   let a_time_x_s =
     List.map2_exn coeffs.a actual_params_int ~f:(fun a x ->
@@ -140,8 +138,8 @@ let mk_timed_solver (ctx : Z3.context) : Z3.Solver.solver =
   Z3.Solver.set_parameters solver solver_params;
   solver
 
-(** Reads a coefficient function back from [model], as a nested [ite] over the
-    boolean params.
+(** Reads the coefficient function [decl] back from [model], as a nested [ite]
+    over the boolean params.
 
     Each boolean assignment is evaluated separately, by applying [decl] to
     literals. Evaluating [decl] applied to the free boolean constants instead
@@ -173,26 +171,36 @@ let rec all_bool_assignments (ctx : Z3.context) (n : int) :
       ~f:(fun lit -> List.map rest ~f:(fun tl -> lit :: tl))
 
 (** Bounds every coefficient function in [decls] to [-(m-1) .. m-1] for every
-    boolean assignment, [m] the smallest of [moduli].
+    boolean assignment, [m] the smallest of [moduli]: one modulus per instance,
+    [None] for an instance without a mod.
 
     Under [mod m] a coefficient only matters modulo [m], so with a single
     modulus this rules out no inverse. With several, it is what stops the solver
     from answering with coefficients that are right only modulo every one of
     them at once (CRT-style), such as [b = -60, a_x = -119] for [{3, 4, 5}],
-    which no check against another modulus would accept. *)
-let coefficient_bounds (ctx : Z3.context) ~(n_bools : int) ~(moduli : int list)
-    (decls : Z3.FuncDecl.func_decl list) : Z3.Expr.expr list =
-  let m = List.min_elt moduli ~compare:Int.compare |> Option.value_exn in
-  let upper = Z3.Arithmetic.Integer.mk_numeral_i ctx (m - 1) in
-  let lower = Z3.Arithmetic.Integer.mk_numeral_i ctx (-(m - 1)) in
-  List.concat_map decls ~f:(fun decl ->
-      List.map (all_bool_assignments ctx n_bools) ~f:(fun assignment ->
-          let coeff = Z3.FuncDecl.apply decl assignment in
-          Z3.Boolean.mk_and ctx
-            [
-              Z3.Arithmetic.mk_le ctx lower coeff;
-              Z3.Arithmetic.mk_le ctx coeff upper;
-            ]))
+    which no check against another modulus would accept.
+
+    No bound at all unless every instance has a modulus: without a mod (a
+    [TInteger] x) there is no range a coefficient can be reduced to, and since
+    the coefficients are shared, bounding them could rule out the inverse of
+    that instance. *)
+let coefficient_bounds (ctx : Z3.context) ~(n_bools : int)
+    ~(moduli : int option list) (decls : Z3.FuncDecl.func_decl list) :
+    Z3.Expr.expr list =
+  match Option.all moduli with
+  | None | Some [] -> []
+  | Some moduli ->
+      let m = List.min_elt moduli ~compare:Int.compare |> Option.value_exn in
+      let upper = Z3.Arithmetic.Integer.mk_numeral_i ctx (m - 1) in
+      let lower = Z3.Arithmetic.Integer.mk_numeral_i ctx (-(m - 1)) in
+      List.concat_map decls ~f:(fun decl ->
+          List.map (all_bool_assignments ctx n_bools) ~f:(fun assignment ->
+              let coeff = Z3.FuncDecl.apply decl assignment in
+              Z3.Boolean.mk_and ctx
+                [
+                  Z3.Arithmetic.mk_le ctx lower coeff;
+                  Z3.Arithmetic.mk_le ctx coeff upper;
+                ]))
 
 (** Searches for an inverse of [f] in [x], one inverse shared by all
     [instances]:
@@ -255,14 +263,10 @@ let search_inverse (ctx : Z3.context) ~(params : annotated_identifier list)
                  ~f:(Z3.Arithmetic.Integer.mk_numeral_i ctx))
             coeffs
         in
-        (* Without a mod (a TInteger x) there is no range a coefficient can be
-           reduced to, so bounding it could rule out the inverse. *)
         let constraints =
-          match List.map instances ~f:(fun i -> i.modulus) |> Option.all with
-          | None | Some [] -> []
-          | Some moduli ->
-              coefficient_bounds ctx ~n_bools:(List.length params_bool) ~moduli
-                (b_decl :: a_decls)
+          coefficient_bounds ctx ~n_bools:(List.length params_bool)
+            ~moduli:(List.map instances ~f:(fun i -> i.modulus))
+            (b_decl :: a_decls)
         in
         let read_candidate model =
           let read = coefficient_of_model ctx model bool_consts in
@@ -301,6 +305,7 @@ let check_candidate (ctx : Z3.context) ~(f : Z3.Expr.expr) ~(dom : Z3.Expr.expr)
   let property =
     inverse_property ctx ~f ~x ~params
       ~f_inv:(apply_affine ctx ~modulus candidate)
+    |> z3_simplify_finv_expr ctx
   in
   Z3.Solver.add solver (assumptions @ [ dom; Z3.Boolean.mk_not ctx property ]);
   Z3.Solver.check solver []

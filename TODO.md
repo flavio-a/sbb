@@ -66,7 +66,9 @@
 - [x] invertibility: split the inverse search (`Invert_functions.search_inverse`) from checking a candidate (`check_candidate`)
   - the search shares one affine inverse between several concrete moduli, with coefficients bounded by the smallest; the check is quantifier-free and takes the modulus as a Z3 term, so it can be symbolic
   - `is_invertible` runs only the search, at the modulus of `x`'s type: at a concrete modulus SAT is already a proof
-  - first half of symbolic sizes (`U(n)`, `Int[n]`); the check is only reached from tests until `n` exists
+- [ ] invertibility search over several moduli: bound the coefficients by `B = Σ |literals of f|`, not by the smallest modulus, and choose moduli with `lcm > 2B`
+  - today `(x + 5) % M` at `{3, 4, 5}` finds no inverse: `-5` is outside `[-2, 2]`; only the multi-modulus search is affected, not `is_invertible`
+  - probes fix the coefficients only mod the lcm, so a fixed modulus set always misses some inverse; an inverse valid at a symbolic `M` has slopes ±1 and constants that are signed sums of `f`'s literals, so `B` covers it
 - [ ] infer `Int[N]` for `x` from `x ~ µ` with `µ : Distr(Int[N])`, or from `x ~ U(N)`
   - today the inputs declare it (`ot-unif`, `otp-unary-scale-up`); an `Int` param leaves the invertibility query unbounded, which is slower and less stable at a concrete modulus and makes the check against a symbolic one fail
   - independent of the rest of the symbolic-sizes work
