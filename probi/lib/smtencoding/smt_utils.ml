@@ -25,6 +25,12 @@ let mk_nonnull ctx e : Z3.Expr.expr =
 let mk_sum_1 ctx es : Z3.Expr.expr =
   Z3.Boolean.mk_eq ctx (z3_1f ctx) (Z3.Arithmetic.mk_add ctx es)
 
+(** The constraint every size variable satisfies, [n >= 1], for the Z3 integer
+    [n]. Sizes carry it through their qualifier [VarSize] rather than through Γ,
+    so each encoding that quantifies over a size adds it from here. *)
+let mk_size_constraint ctx (n : Z3.Expr.expr) : Z3.Expr.expr =
+  Z3.Arithmetic.mk_ge ctx n (Z3.Arithmetic.Integer.mk_numeral_i ctx 1)
+
 let prob_of_bernoulli (ctx : Z3.context) (p : Z3.Expr.expr) (b : bool) :
     Z3.Expr.expr =
   if b then p

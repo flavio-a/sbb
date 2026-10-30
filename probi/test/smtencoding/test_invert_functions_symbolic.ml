@@ -3,11 +3,12 @@
     against [n] itself (see
     [Smtencoding.Invert_functions.ask_invertible_symbolic]).
 
-    The cases are those of [.claude/docs/symbolic-integer-sizes.md] §5.2, with
-    every integer param bounded by [n] (the [_b] variants), as the check needs.
-    Each verdict is printed as the raw status, so that a rejection through
-    [UNKNOWN] (a timeout, or a candidate the check refutes) is told apart from
-    an [UNSATISFIABLE] search. *)
+    The cases are the invertibility queries of [ot-unif] and
+    [otp-unary-scale-up], with every integer param bounded by [n] (the [_b]
+    variants of [test_invert_functions.ml]), as the check needs. Each verdict is
+    printed as the raw status, so that a rejection through [UNKNOWN] (a timeout,
+    or a candidate the check refutes) is told apart from an [UNSATISFIABLE]
+    search. *)
 
 open Ir.Types
 open Ir.Expr

@@ -55,21 +55,17 @@
       - [ ] fires before indep-split and the backtracking push-forward, so on `isw-gate-bool` the `((a0 ⊕ a1), (b0 ⊕ b1)) ~ mu_own` goal commits `mu_own` to `Bind(x, Ber ⊗ Ber, fst x ⊕ snd x) ⊗ Bind(...)` (the simplification splits the product) where indep-split would answer `Ber ⊗ Ber`; the sibling instantiation branches sharing `mu_own` are split by `split_indep_prod_q` and go to Z3 per half. What is missing is semantic, not syntactic: `Bind(x, Ber ⊗ Ber, fst x ⊕ snd x) = Ber`, UNIF-TRANS's knowledge
       - a premise conditioning `C eta -> v . |E = v| * B` is a leaf `E ~ eta` too, consumed whole (no injectivity needed, unlike through C-CONS); several partition expressions of one conditioning share a component, the `Bind` body reads them as the same projection. Not exercised by the corpus
       - [ ] offer it for `*`-conjuncts / as a pass of `find_matching_distr`. Consumes several leaves, so as backtrackable alternatives like `Push_forward_step`
-- [ ] `ot-unif` intermittently answers `SMTFailure` after ~32s instead of solving in ~6s
-  - not seen since the inverse's coefficients are bounded and `ot-unif` declares its integers `Int[4]`: it solves in ~0.15s, without the 3s `unknown` it used to pay
-- [ ] `ot-indep-inspired` takes either ~0.3s or ~3.3s depending on the build, not on the code path
-  - with the inverse's coefficients bounded it takes ~0.24s; whether the coin flip is gone has not been measured
-  - one UNIF-TRANS query (is `m0 + (vq ? x : r0) % 32` invertible in `x`: no) is answered `unsat` by Z3 in 0.08s in some binaries and hits the 3s `invert_functions_timeout` (`unknown`) in others; the 17 queries asked are the same. Adding an unrelated print to the binary flips it. Z3's quantified mod-arithmetic is fragile, not the solver
-  - roughly 1 run in 10, in every `--push-forward` mode (1/15 with `off`, 2/15 with `backtracking`), so it is not the push-forward step
-  - a Z3 coin flip on a query that runs out the whole `--invert-functions-timeout`: raising the budget to 8s does not help, it only makes every run proportionally slower. The 3s of `invert_functions_timeout` reduces the rate rather than removing it
-  - `check-no-regression.sh` reports it as a regression when it happens
+- [x] `ot-unif` intermittently answered `SMTFailure` after ~32s, `ot-indep-inspired` took ~0.3s or ~3.3s depending on the build: Z3 coin flips on invertibility queries that ran out the 3s `invert_functions_timeout`
+  - gone since the inverse's coefficients are bounded (and `ot-unif` declares `Int[4]`): 10 renamings of the variables (prefixes, suffixes, permutations, which change the Z3 names) × every `--push-forward` mode, plus 10 runs of each original, all solved, in at most 0.25s (`ot-unif`) and 0.63s (`ot-indep-inspired`)
 - [x] invertibility: split the inverse search (`Invert_functions.search_inverse`) from checking a candidate (`check_candidate`)
   - the search shares one affine inverse between several concrete moduli, with coefficients bounded by the smallest; the check is quantifier-free and takes the modulus as a Z3 term, so it can be symbolic
   - `is_invertible` runs only the search, at the modulus of `x`'s type: at a concrete modulus SAT is already a proof
-- [x] symbolic sizes: `n : Int @size`, `Int[n]`, `U(n)`, `% n` (`otp-unary-scale-up-symbolic`, `ot-unif-symbolic` solved)
+- [x] symbolic sizes: `n : Int @size`, `Int[n]`, `U(n)`, `% n` (`otp-unary-symbolic`, `ot-unif-symbolic` solved)
   - `int_bound = BConst | BVar` in `TIntegerBounded`/`Uniform`; a size is a `VarSize` in the IR and a `QISize` in Λ, with `n >= 1` in the premise; never rewritten, never sampled, kept alive in Λ by the types mentioning it
   - invertibility with a size in the query: search at the concrete `--invert-functions-symbolic-moduli` (default 5,7,8), then `check_candidate` against `n`; only the check is a proof
-  - every site needing a concrete bound declines on a `BVar` (finite supports, instantiation, frame search, the probability of `U(n)`); design and experiments in `.claude/docs/symbolic-integer-sizes.md`
+  - every site needing a concrete bound declines on a `BVar` (finite supports, instantiation, frame search, the probability of `U(n)`)
+  - [ ] `Encode_distributions.probability_of_outcome` of `U(n)`: `ite(0 <= v < n, 1/to_real n, 0)`; today it raises, so a precise goal with a symbolic uniform cannot be encoded. Not needed by the corpus
+  - [ ] `mod_arith` rewrites `((e % p) + e') % p` only for a literal `p`: generalise to the same modulus expression, a size `n` included. Not needed by the corpus
 - [ ] invertibility search over several moduli: bound the coefficients by `B = Σ |literals of f|`, not by the smallest modulus, and choose moduli with `lcm > 2B`
   - today `(x + 5) % M` at `{3, 4, 5}` finds no inverse: `-5` is outside `[-2, 2]`; only the multi-modulus search is affected, which `is_invertible` runs when a size is symbolic
   - probes fix the coefficients only mod the lcm, so a fixed modulus set always misses some inverse; an inverse valid at a symbolic `M` has slopes ±1 and constants that are signed sums of `f`'s literals, so `B` covers it
@@ -242,7 +238,9 @@ dropped from `Λ` by `remove_variables`.
 - [x] [otp-unary](test-inputs/otp-unary): basic
 - [x] [otp-unary-scale-out](test-inputs/otp-unary-scale-out): basic (performance: conditionals instantiation)
 - [x] [otp-unary-scale-up](test-inputs/otp-unary-scale-up): basic (performance: conditionals instantiation)
+- [x] [otp-unary-symbolic](test-inputs/otp-unary-symbolic): symbolic bounds
 - [x] [ot-unif](test-inputs/ot-unif): either frame inference or match_uniform_transform
+- [x] [ot-unif-symbolic](test-inputs/ot-unif-symbolic): `ot-unif` plus symbolic bounds
 - [x] [pir-indep](test-inputs/pir-indep): matching existential otp through conditioning
 - [x] [pir-unif](test-inputs/pir-unif): split ∧ and solve precise
 - [x] [trichina-gate](test-inputs/trichina-gate): `own(a1 ∧ b1)` needs the joint push-forward of `a1 ~ flip * b1 ~ flip`

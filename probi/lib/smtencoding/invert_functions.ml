@@ -334,16 +334,21 @@ let check_candidate (ctx : Z3.context) ~(f : Z3.Expr.expr) ~(dom : Z3.Expr.expr)
   Z3.Solver.add solver (assumptions @ [ dom; Z3.Boolean.mk_not ctx property ]);
   Z3.Solver.check solver []
 
-(** Whether [e] is invertible in [x] when [sizes] are symbolic ("option 3" of
-    [.claude/docs/symbolic-integer-sizes.md]).
+(** Whether [e] is invertible in [x] when [sizes] are symbolic.
 
-    The search can't handle a symbolic modulus (nonlinear integer arithmetic),
-    so it runs at the concrete [invert_functions_symbolic_moduli] instead, every
-    size set to the same [M] in each instance. The candidate it finds is then
-    checked against the sizes themselves, assuming only [n >= 1]. Only the check
-    is a proof: the search is a heuristic, so [SATISFIABLE] is answered only
-    when the check verifies the candidate, and a candidate it rejects is
-    [UNKNOWN].
+    The search can't handle a symbolic modulus: with one, it is nonlinear
+    integer arithmetic under a quantifier, and Z3 answered [unknown] on every
+    try, even the plain one-time pad at a 30s timeout. So it runs at the
+    concrete [invert_functions_symbolic_moduli] instead, every size set to the
+    same [M] in each instance. The candidate it finds is then checked against
+    the sizes themselves, assuming only [n >= 1]: that is quantifier-free, and
+    cheap (~0.1-0.5s). Only the check is a proof: the search is a heuristic, so
+    [SATISFIABLE] is answered only when the check verifies the candidate, and a
+    candidate it rejects is [UNKNOWN].
+
+    The check needs the integer params bounded by their types ([Int[n]]):
+    without the bounds it was [unknown] for [(c ? m1 : m0) + x] whatever the Z3
+    tactic.
 
     The sizes are not params: in the search they are the [M] of each instance,
     and in the check free constants. A [b + a_n * n] in the inverse is therefore
@@ -371,10 +376,7 @@ let ask_invertible_symbolic (ctx : Z3.context) (e : typed_expr)
   let moduli = (Local_config.get ()).invert_functions_symbolic_moduli in
   match search_inverse ctx ~params ~x (List.map moduli ~f:instance_at) with
   | Z3.Solver.SATISFIABLE, Some candidate -> (
-      let assumptions =
-        List.map size_consts ~f:(fun n ->
-            Z3.Arithmetic.mk_ge ctx n (Z3.Arithmetic.Integer.mk_numeral_i ctx 1))
-      in
+      let assumptions = List.map size_consts ~f:(mk_size_constraint ctx) in
       let modulus = Option.map (bound_of_target x) ~f:(mk_bound_expr ctx) in
       match
         check_candidate ctx ~f ~dom ~x ~params ~modulus ~assumptions candidate

@@ -63,11 +63,9 @@ let wrap_in_universal_vars (ctx : context) (vars : variables_environment)
           | TBasic var_type ->
               (* TODO: to understand if I should include constraints for, eg. bounded integers *)
               let constr =
-                (* A size variable is an Int that is always >= 1. *)
                 if equal_var_qualifier VarSize tau.qualifier then
-                  Z3.Arithmetic.mk_ge ctx
+                  mk_size_constraint ctx
                     (as_scalar (mk_basic_const ctx var_type v))
-                    (Z3.Arithmetic.Integer.mk_numeral_i ctx 1)
                 else Boolean.mk_true ctx
               in
               (leaves (mk_basic_const ctx var_type v), constr)

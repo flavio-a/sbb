@@ -118,7 +118,7 @@ m ~ msgsampl * c ~ U(32)
 Solved
 Time taken by the solver: 0.009s
 
-======================== test-inputs/otp-unary-scale-up-symbolic ============================
+======================== test-inputs/otp-unary-symbolic ============================
 
 m ~ msgsampl * k ~ U(n) * |(c = ((k + m) % n))| * [(n ≥ 1)]
  |-

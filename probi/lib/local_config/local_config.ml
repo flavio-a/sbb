@@ -47,8 +47,10 @@ type t = {
           symbolic, before checking the candidate against [n] itself.
 
           Only a heuristic for finding candidates: soundness rests on the check.
-          [{5, 7, 8}] did better than [{3, 4, 5}] in the experiments of
-          [.claude/docs/symbolic-integer-sizes.md] (§5.2). *)
+          [{5, 7, 8}] did better than [{3, 4, 5}] on the hard non-invertible
+          query [((c ? m1 : m0) + (vq ? x : r1)) % n], which [{3, 4, 5}] left
+          [unknown] (rather than [unsat]) in 2 runs out of 8 (namings × seeds).
+      *)
   print_steps : bool;  (** Log solver steps to console. *)
   print_var_idx : bool;
       (** Print the world index of program variables ([x{1}]) in expressions. *)

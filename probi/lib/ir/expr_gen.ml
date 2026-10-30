@@ -293,9 +293,10 @@ let rec recompute_types (e : 'd typed_expr) : 'd typed_expr =
                 TIntegerBounded (BConst (n1 + n2))
             (* A symbolic bound can't be added: fall back to unbounded *)
             | TIntegerBounded (BVar _), TIntegerBounded _
-            | TIntegerBounded _, TIntegerBounded (BVar _) ->
+            | TIntegerBounded _, TIntegerBounded (BVar _)
+            | TInteger, _
+            | _, TInteger ->
                 TInteger
-            | TInteger, _ | _, TInteger -> TInteger
             | _, _ -> failwith "typecheck failure")
         | Minus ->
             (* I'm doing a minus, the result can be negative *)
@@ -306,9 +307,10 @@ let rec recompute_types (e : 'd typed_expr) : 'd typed_expr =
                 TIntegerBounded (BConst (n1 * n2))
             (* A symbolic bound can't be multiplied: fall back to unbounded *)
             | TIntegerBounded (BVar _), TIntegerBounded _
-            | TIntegerBounded _, TIntegerBounded (BVar _) ->
+            | TIntegerBounded _, TIntegerBounded (BVar _)
+            | TInteger, _
+            | _, TInteger ->
                 TInteger
-            | TInteger, _ | _, TInteger -> TInteger
             | _, _ -> failwith "typecheck failure")
         | Mod -> (
             match e2.expr with
