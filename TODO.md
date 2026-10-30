@@ -66,8 +66,12 @@
 - [x] invertibility: split the inverse search (`Invert_functions.search_inverse`) from checking a candidate (`check_candidate`)
   - the search shares one affine inverse between several concrete moduli, with coefficients bounded by the smallest; the check is quantifier-free and takes the modulus as a Z3 term, so it can be symbolic
   - `is_invertible` runs only the search, at the modulus of `x`'s type: at a concrete modulus SAT is already a proof
+- [x] symbolic sizes: `n : Int @size`, `Int[n]`, `U(n)`, `% n` (`otp-unary-scale-up-symbolic`, `ot-unif-symbolic` solved)
+  - `int_bound = BConst | BVar` in `TIntegerBounded`/`Uniform`; a size is a `VarSize` in the IR and a `QISize` in Λ, with `n >= 1` in the premise; never rewritten, never sampled, kept alive in Λ by the types mentioning it
+  - invertibility with a size in the query: search at the concrete `--invert-functions-symbolic-moduli` (default 5,7,8), then `check_candidate` against `n`; only the check is a proof
+  - every site needing a concrete bound declines on a `BVar` (finite supports, instantiation, frame search, the probability of `U(n)`); design and experiments in `.claude/docs/symbolic-integer-sizes.md`
 - [ ] invertibility search over several moduli: bound the coefficients by `B = Σ |literals of f|`, not by the smallest modulus, and choose moduli with `lcm > 2B`
-  - today `(x + 5) % M` at `{3, 4, 5}` finds no inverse: `-5` is outside `[-2, 2]`; only the multi-modulus search is affected, not `is_invertible`
+  - today `(x + 5) % M` at `{3, 4, 5}` finds no inverse: `-5` is outside `[-2, 2]`; only the multi-modulus search is affected, which `is_invertible` runs when a size is symbolic
   - probes fix the coefficients only mod the lcm, so a fixed modulus set always misses some inverse; an inverse valid at a symbolic `M` has slopes ±1 and constants that are signed sums of `f`'s literals, so `B` covers it
 - [ ] infer `Int[N]` for `x` from `x ~ µ` with `µ : Distr(Int[N])`, or from `x ~ U(N)`
   - today the inputs declare it (`ot-unif`, `otp-unary-scale-up`); an `Int` param leaves the invertibility query unbounded, which is slower and less stable at a concrete modulus and makes the check against a symbolic one fail

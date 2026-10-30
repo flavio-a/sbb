@@ -1,0 +1,14 @@
+// one time pad unary spec, over a symbolic size n
+n : Int @size
+k : Int[n]
+m : Int[n]
+c : Int[n]
+msgsampl : Distr(Int[n]) @universal
+%
+unif := U(n)
+%
+
+%
+(m ~ msgsampl) * (k ~ unif) * |c = (k + m) % n|
+|-
+(m ~ msgsampl) * (c ~ unif)

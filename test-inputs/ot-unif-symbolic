@@ -1,0 +1,35 @@
+// oblivious transfer   uniformity, over a symbolic size n
+n : Int @size
+m0 : Int[n]
+m1 : Int[n]
+c : Bool
+r0 : Int[n]
+r1 : Int[n]
+d : Bool
+rd : Int[n]
+r1d : Int[n]
+e : Bool
+f0 : Int[n]
+f1 : Int[n]
+mc : Int[n]
+f1c : Int[n]
+mu0 : Distr(Int[n]) @universal
+mu1 : Distr(Int[n]) @universal
+muc : Distr(Bool) @universal
+%
+flip := Ber(f0.5)
+unifn := U(n)
+%
+
+%
+
+  (m0 ~ mu0) * (m1 ~ mu1) * (c ~ muc) * (d ~ flip)
+* (r0 ~ unifn) * (r1 ~ unifn)
+* |rd = (d ? r1 : r0)| * |r1d = (d ? r0 : r1)| * |e = c ^ d|
+* |f0 = (m0 + (e ? r1 : r0)) % n| * |f1  = (m1 + (e ? r0 : r1)) % n|
+* |mc = (rd + (c ? f1 : f0)) % n| * |f1c = ((c ? m1 : m0) + r1d) % n|
+
+|-
+
+   ((e ~ flip) * (r0 ~ unifn) * (r1 ~ unifn))
+/\ ((d ~ flip) * (rd ~ unifn) * (f1c ~ unifn))
