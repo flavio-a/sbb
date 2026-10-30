@@ -97,7 +97,7 @@ let%expect_test _ =
 (* C U(3) -> v . [0 <= v && v < 3] * |(x + y = v)<1>| * x<1> ~ U(2) *)
 let%expect_test _ =
   Conditioning
-    ( Uniform 3,
+    ( Uniform (BConst 3),
       "v",
       Star
         [
@@ -107,7 +107,7 @@ let%expect_test _ =
                  Binop (LessOrEqual, ValI 0, Id "v"),
                  Binop (LessThan, Id "v", ValI 3) ));
           Sure (Binop (Equal, Binop (Plus, Id "x", Id "y"), Id "v"), 1);
-          Dist ((Id "x", 1), Uniform 2);
+          Dist ((Id "x", 1), Uniform (BConst 2));
         ] )
   |> make_pspace |> print_pspace;
   [%expect
@@ -135,7 +135,7 @@ let%expect_test _ =
 (* C U(2) -> v . |(x, x) = (v, v * 2)| * |x = v|. This is unsat *)
 let%expect_test _ =
   Conditioning
-    ( Uniform 2,
+    ( Uniform (BConst 2),
       "v",
       Star
         [
@@ -155,7 +155,7 @@ let%expect_test _ =
 (* C U(1) -> v . |x = v * 2| * |x = v|. This is sat *)
 let%expect_test _ =
   Conditioning
-    ( Uniform 1,
+    ( Uniform (BConst 1),
       "v",
       Star
         [
@@ -173,7 +173,7 @@ let%expect_test _ =
   Star
     [
       Sure (Binop (Equal, Id "x", Binop (Minus, Id "y", Id "y")), 1);
-      Dist ((Id "x", 1), Uniform 5);
+      Dist ((Id "x", 1), Uniform (BConst 5));
     ]
   |> make_pspace |> print_pspace;
   [%expect {|
@@ -182,14 +182,14 @@ let%expect_test _ =
 
 (* 0 ~ U(5) . This is unsat *)
 let%expect_test _ =
-  Dist ((ValI 0, 1), Uniform 5) |> make_pspace |> print_pspace;
+  Dist ((ValI 0, 1), Uniform (BConst 5)) |> make_pspace |> print_pspace;
   [%expect {|
     invalid resource
     |}]
 
 (* (y - y) ~ U(5) . This is unsat *)
 let%expect_test _ =
-  Dist ((Binop (Minus, Id "y", Id "y"), 1), Uniform 5)
+  Dist ((Binop (Minus, Id "y", Id "y"), 1), Uniform (BConst 5))
   |> make_pspace |> print_pspace;
   [%expect {|
     invalid resource

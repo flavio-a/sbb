@@ -31,22 +31,22 @@ let print_replace (x : annotated_identifier) (v : value) (e : pure_expr) : unit
 let%expect_test "an occurrence with a wider annotation is replaced" =
   let body =
     plus
-      (var_e ~qualifier:VarBind "x" (TIntegerBounded 10))
-      (var_e ~qualifier:VarBind "x" (TIntegerBounded 20))
+      (var_e ~qualifier:VarBind "x" (TIntegerBounded (BConst 10)))
+      (var_e ~qualifier:VarBind "x" (TIntegerBounded (BConst 20)))
   in
   print_replace
-    (ident ~qualifier:VarBind "x" (TIntegerBounded 10))
+    (ident ~qualifier:VarBind "x" (TIntegerBounded (BConst 10)))
     (IntegerV 3) body;
   [%expect {| 6 |}]
 
 let%expect_test "an occurrence with a narrower annotation is replaced" =
   let body =
     plus
-      (var_e ~qualifier:VarBind "x" (TIntegerBounded 20))
-      (var_e ~qualifier:VarBind "x" (TIntegerBounded 10))
+      (var_e ~qualifier:VarBind "x" (TIntegerBounded (BConst 20)))
+      (var_e ~qualifier:VarBind "x" (TIntegerBounded (BConst 10)))
   in
   print_replace
-    (ident ~qualifier:VarBind "x" (TIntegerBounded 20))
+    (ident ~qualifier:VarBind "x" (TIntegerBounded (BConst 20)))
     (IntegerV 3) body;
   [%expect {| 6 |}]
 
@@ -54,7 +54,7 @@ let%expect_test "TInteger and TIntegerBounded are the same variable" =
   let body =
     plus
       (var_e ~qualifier:VarBind "x" TInteger)
-      (var_e ~qualifier:VarBind "x" (TIntegerBounded 10))
+      (var_e ~qualifier:VarBind "x" (TIntegerBounded (BConst 10)))
   in
   print_replace (ident ~qualifier:VarBind "x" TInteger) (IntegerV 3) body;
   [%expect {| 6 |}]
@@ -88,9 +88,9 @@ let%expect_test "a different name is a different variable" =
 
 let%expect_test "the substituted value is checked against the given annotation"
     =
-  let body = var_e ~qualifier:VarBind "x" (TIntegerBounded 20) in
+  let body = var_e ~qualifier:VarBind "x" (TIntegerBounded (BConst 20)) in
   print_replace
-    (ident ~qualifier:VarBind "x" (TIntegerBounded 10))
+    (ident ~qualifier:VarBind "x" (TIntegerBounded (BConst 10)))
     (IntegerV 15) body;
   [%expect
     {| Error: Error in replacement: 15 is out of bounds for type Int[10] |}]

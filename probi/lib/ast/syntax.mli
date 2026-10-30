@@ -22,11 +22,15 @@ type syntax_expr_bin_op =
   | GreaterThan
 [@@deriving eq, show]
 
+(** Bound of a bounded integer type or of a uniform distribution. The parser
+    only produces [BConst] for now. *)
+type int_bound = BConst of int | BVar of string [@@deriving eq, show]
+
 (** Distributions *)
 type distribution =
   | BernoulliF of float
   | BernoulliI of identifier
-  | Uniform of int
+  | Uniform of int_bound
   | Id of identifier
 [@@deriving eq, show]
 
@@ -48,7 +52,7 @@ type syntax_expr =
 type syntax_basic_type =
   | Boolean
   | Integer
-  | IntegerBounded of int
+  | IntegerBounded of int_bound
   | Real
   | Pair of syntax_basic_type * syntax_basic_type
 [@@deriving eq, show]

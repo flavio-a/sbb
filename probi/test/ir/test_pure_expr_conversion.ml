@@ -31,20 +31,23 @@ let%expect_test "program variables are not this function's business" =
   [%expect {| { expr = x; tau = Int } |}]
 
 let%expect_test "ProbOf does not convert" =
-  let e = { expr = ProbOf (Uniform 10, IntegerV 3); tau = TReal } in
+  let e = { expr = ProbOf (Uniform (BConst 10), IntegerV 3); tau = TReal } in
   pure_of_typed_expr e |> print_pure;
   [%expect {| None |}]
 
 let%expect_test "DistributionEq does not convert" =
   let e =
-    { expr = DistributionEq (Uniform 10, BernoulliF 0.5); tau = TBoolean }
+    {
+      expr = DistributionEq (Uniform (BConst 10), BernoulliF 0.5);
+      tau = TBoolean;
+    }
   in
   pure_of_typed_expr e |> print_pure;
   [%expect {| None |}]
 
 let%expect_test "a distribution nested deep in the expression is still found" =
   let x = var_e "x" TInteger in
-  let prob = { expr = ProbOf (Uniform 10, IntegerV 3); tau = TReal } in
+  let prob = { expr = ProbOf (Uniform (BConst 10), IntegerV 3); tau = TReal } in
   let e = unop_at Not TBoolean (binop_at Plus TReal x prob) in
   pure_of_typed_expr e |> print_pure;
   [%expect {| None |}]

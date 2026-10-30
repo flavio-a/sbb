@@ -81,19 +81,19 @@ let%expect_test "Ber(0) is false with probability 1" =
 (* x < n, for x bound over U(10) *)
 let bind_body_lt (n : int) : Ir.Expr_gen.pure_expr =
   binop_at LessThan TBoolean
-    (var_e ~qualifier:VarBind "x" (TIntegerBounded 10))
-    (int_e ~tau:(TIntegerBounded (n + 1)) n)
+    (var_e ~qualifier:VarBind "x" (TIntegerBounded (BConst 10)))
+    (int_e ~tau:(TIntegerBounded (BConst (n + 1))) n)
 
 let%expect_test "a Bind whose image is {true}" =
-  print_leaf (bind_exn "x" (Uniform 10) (bind_body_lt 100));
+  print_leaf (bind_exn "x" (Uniform (BConst 10)) (bind_body_lt 100));
   [%expect {| (AtBase 0): state (= _u_st_c true), mu = 1.0 |}]
 
 let%expect_test "a Bind whose image is {false}" =
-  print_leaf (bind_exn "x" (Uniform 10) (bind_body_lt 0));
+  print_leaf (bind_exn "x" (Uniform (BConst 10)) (bind_body_lt 0));
   [%expect {| (AtBase 0): state (= _u_st_c false), mu = 1.0 |}]
 
 let%expect_test "a Bind whose image is both booleans" =
-  print_leaf (bind_exn "x" (Uniform 10) (bind_body_lt 5));
+  print_leaf (bind_exn "x" (Uniform (BConst 10)) (bind_body_lt 5));
   [%expect
     {|
     (AtBase 0): state (= _u_st_c false), mu = (/ 1.0 2.0)

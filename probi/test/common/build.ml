@@ -25,7 +25,10 @@ let bind_var (id : string) (tau : basic_var_type) : 'd typed_expr =
   var_e ~qualifier:VarBind id tau
 
 let int_e ?(tau = TInteger) (n : int) : 'd typed_expr = { expr = ValI n; tau }
-let int_lit (n : int) : 'd typed_expr = int_e ~tau:(TIntegerBounded n) n
+
+let int_lit (n : int) : 'd typed_expr =
+  int_e ~tau:(TIntegerBounded (BConst n)) n
+
 let bool_e (b : bool) : 'd typed_expr = { expr = ValB b; tau = TBoolean }
 let real_e (r : float) : 'd typed_expr = { expr = ValR r; tau = TReal }
 

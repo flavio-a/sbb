@@ -28,7 +28,7 @@ let%expect_test _ =
   let input =
     make_star
       [
-        Dist (int_e 0, Uniform 1);
+        Dist (int_e 0, Uniform (BConst 1));
         make_star
           [
             make_sure 100;
@@ -43,7 +43,7 @@ let%expect_test _ =
   let expected_output =
     make_star
       [
-        Dist (int_e 0, Uniform 1);
+        Dist (int_e 0, Uniform (BConst 1));
         make_sure 100;
         make_sure 110;
         make_sure 111;
@@ -58,7 +58,7 @@ let%expect_test _ =
 
 (* Test sure_no_and *)
 let%expect_test _ =
-  let dist = Dist (int_e 0, Uniform 1) in
+  let dist = Dist (int_e 0, Uniform (BConst 1)) in
   let input =
     make_and
       [
@@ -78,7 +78,7 @@ let%expect_test _ =
 
 (* Test simplify_and_star, full thing *)
 let%expect_test _ =
-  let dist = Dist (int_e 0, Uniform 1) in
+  let dist = Dist (int_e 0, Uniform (BConst 1)) in
   let pure_true = Pure (bool_e true) in
   let input =
     make_star
@@ -121,17 +121,17 @@ let print_split (p : assertion) : unit =
   |> Show.line
 
 let x1 = var_e "x1" TBoolean
-let x2 = var_e "x2" (TIntegerBounded 10)
+let x2 = var_e "x2" (TIntegerBounded (BConst 10))
 let x3 = var_e "x3" TBoolean
 let flip = BernoulliF 0.5
-let unif10 = Uniform 10
+let unif10 = Uniform (BConst 10)
 
 let%expect_test "a literal pair splits, and the projections simplify away" =
   Dist (pair x1 x2, IndepProd (flip, unif10)) |> aoat |> print_split;
   [%expect {| x1 ~ Ber(0.50) * x2 ~ U(10)   [fired: true] |}]
 
 let%expect_test "an opaque pair-typed variable splits into fst/snd" =
-  let q = var_e "q" (TPair (TBoolean, TIntegerBounded 10)) in
+  let q = var_e "q" (TPair (TBoolean, TIntegerBounded (BConst 10))) in
   Dist (q, IndepProd (flip, unif10)) |> aoat |> print_split;
   [%expect {| fst(q) ~ Ber(0.50) * snd(q) ~ U(10)   [fired: true] |}]
 
@@ -162,13 +162,13 @@ let%expect_test "a Conditioning's own eta is left alone" =
     {| C Ber(0.50) ⊗ U(10) -> v . (|(v = (x1 , x2))|)   [fired: false] |}]
 
 let%expect_test "shapes other than IndepProd do not fire" =
-  let mu = dist_var "mu" (TPair (TBoolean, TIntegerBounded 10)) in
+  let mu = dist_var "mu" (TPair (TBoolean, TIntegerBounded (BConst 10))) in
   Dist (pair x1 x2, mu) |> aoat |> print_split;
   [%expect {| (x1 , x2) ~ mu   [fired: false] |}];
   Dist
     ( pair x1 x2,
       dist_var ~qualifier:VarExistential "?mu"
-        (TPair (TBoolean, TIntegerBounded 10)) )
+        (TPair (TBoolean, TIntegerBounded (BConst 10))) )
   |> aoat |> print_split;
   [%expect {| (x1 , x2) ~ ?mu   [fired: false] |}];
   Dist (pair x1 x2, Marginal (mu, [ 0; 1 ])) |> aoat |> print_split;

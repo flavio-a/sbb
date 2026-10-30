@@ -32,7 +32,8 @@ let rec probability_of_outcome (ctx : Z3.context) (mu : distribution)
   | BernoulliI x, BooleanV b ->
       let p = Z3.Arithmetic.Real.mk_const_s ctx x.id in
       prob_of_bernoulli ctx p b
-  | Uniform n, IntegerV v ->
+  | Uniform (BVar _), _ -> failwith "symbolic U(n): not encoded yet"
+  | Uniform (BConst n), IntegerV v ->
       if 0 <= v && v < n then
         Z3.Arithmetic.mk_div ctx (z3_1f ctx)
           (mk_real_of_float ctx (Float.of_int n))

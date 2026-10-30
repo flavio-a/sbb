@@ -27,11 +27,18 @@ type syntax_expr_bin_op =
   | GreaterThan [@printer fun fmt () -> fprintf fmt ">"]
 [@@deriving eq, show { with_path = false }]
 
+(* Bound of a bounded integer type or of a uniform distribution *)
+type int_bound =
+  | BConst of int [@printer fun fmt n -> fprintf fmt "%d" n]
+  | BVar of string [@printer fun fmt x -> fprintf fmt "%s" x]
+[@@deriving eq, show { with_path = false }]
+
 (* Distributions *)
 type distribution =
   | BernoulliF of float [@printer fun fmt p -> fprintf fmt "Ber(%.2f)" p]
   | BernoulliI of identifier [@printer fun fmt x -> fprintf fmt "Ber(%s)" x]
-  | Uniform of int [@printer fun fmt n -> fprintf fmt "U(%n)" n]
+  | Uniform of int_bound
+      [@printer fun fmt b -> fprintf fmt "U(%a)" pp_int_bound b]
   | Id of identifier [@printer fun fmt d -> fprintf fmt "%s" d]
 [@@deriving eq, show { with_path = false }]
 
@@ -70,7 +77,8 @@ type syntax_expr =
 type syntax_basic_type =
   | Boolean [@printer fun fmt () -> fprintf fmt "Bool"]
   | Integer [@printer fun fmt () -> fprintf fmt "Int"]
-  | IntegerBounded of int [@printer fun fmt n -> fprintf fmt "Int[%d]" n]
+  | IntegerBounded of int_bound
+      [@printer fun fmt b -> fprintf fmt "Int[%a]" pp_int_bound b]
   | Real [@printer fun fmt () -> fprintf fmt "Real"]
   | Pair of syntax_basic_type * syntax_basic_type
       [@printer

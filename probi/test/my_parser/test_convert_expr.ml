@@ -75,7 +75,9 @@ let%expect_test _ =
 (* marginals(...) equality *)
 let%expect_test _ =
   let mu = ident ~qualifier:VarUniversal "mu" TReal in
-  let expr : syntax_expr = MarginalEq (Uniform 4, [ 0 ], Uniform 4) in
+  let expr : syntax_expr =
+    MarginalEq (Uniform (BConst 4), [ 0 ], Uniform (BConst 4))
+  in
   convert (env_of_idents [ mu ]) expr
   |> Show.or_error ~prefix:"" ~ok:(fun e -> show_basic_var_type e.tau);
   [%expect {| Bool |}]

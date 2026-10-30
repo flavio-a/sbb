@@ -9,10 +9,10 @@ open Solver_fixtures
 module Show = Test_common.Show
 
 let x1 = var_e "x1" TBoolean
-let x2 = var_e "x2" (TIntegerBounded 10)
+let x2 = var_e "x2" (TIntegerBounded (BConst 10))
 let x3 = var_e "x3" TBoolean
 let flip = BernoulliF 0.5
-let unif10 = Uniform 10
+let unif10 = Uniform (BConst 10)
 let dist e mu = Dist (e, mu) |> aoat
 
 (** The evar a goal [E ~ ?mu] carries, together with its Λ entry. *)
@@ -86,7 +86,7 @@ let print_alternatives ?(guard : guard = guard_both) (state : goal) : unit =
 
 let%expect_test "a pair-typed evar splits, with the halves quantified before it"
     =
-  let mu, qi = evar "?mu" (TPair (TBoolean, TIntegerBounded 10)) in
+  let mu, qi = evar "?mu" (TPair (TBoolean, TIntegerBounded (BConst 10))) in
   goal ~lambda:[ qi ]
     ~p:(Star [ dist x1 flip; dist x2 unif10 ] |> aoat)
     ~q:(dist (pair x1 x2) mu)
@@ -115,7 +115,7 @@ let%expect_test "a pair-typed evar splits, with the halves quantified before it"
    precise goal at that scale does not terminate in reasonable time. *)
 let%expect_test "a half reachable only through UNIF-TRANS still splits" =
   let d = var_e "d" TBoolean in
-  let mu, qi = evar "?mu" (TPair (TIntegerBounded 10, TBoolean)) in
+  let mu, qi = evar "?mu" (TPair (TIntegerBounded (BConst 10), TBoolean)) in
   goal ~lambda:[ qi ]
     ~p:(Star [ dist x2 unif10; dist d flip ] |> aoat)
     ~q:(dist (pair x2 (unop Not d)) mu)
@@ -136,7 +136,7 @@ let%expect_test "a half reachable only through UNIF-TRANS still splits" =
     |}]
 
 let%expect_test "the guard refuses when P owns only one half" =
-  let mu, qi = evar "?mu" (TPair (TBoolean, TIntegerBounded 10)) in
+  let mu, qi = evar "?mu" (TPair (TBoolean, TIntegerBounded (BConst 10))) in
   goal ~lambda:[ qi ] ~p:(dist x1 flip) ~q:(dist (pair x1 x2) mu)
   |> print_alternatives;
   [%expect {| no alternatives |}]
@@ -147,7 +147,7 @@ let%expect_test "the guard refuses when P owns only one half" =
    halves are independent -- but it leaves x2 ~ ?mu_split@1 for the rest of the
    solver, which is why it is not the default. *)
 let%expect_test "guard_either splits on one matched half" =
-  let mu, qi = evar "?mu" (TPair (TBoolean, TIntegerBounded 10)) in
+  let mu, qi = evar "?mu" (TPair (TBoolean, TIntegerBounded (BConst 10))) in
   goal ~lambda:[ qi ] ~p:(dist x1 flip) ~q:(dist (pair x1 x2) mu)
   |> print_alternatives ~guard:guard_either;
   [%expect
@@ -166,7 +166,7 @@ let%expect_test "guard_either splits on one matched half" =
     |}]
 
 let%expect_test "guard_either still needs one half to match" =
-  let mu, qi = evar "?mu" (TPair (TBoolean, TIntegerBounded 10)) in
+  let mu, qi = evar "?mu" (TPair (TBoolean, TIntegerBounded (BConst 10))) in
   goal ~lambda:[ qi ] ~p:(dist x3 flip) ~q:(dist (pair x1 x2) mu)
   |> print_alternatives ~guard:guard_either;
   [%expect {| no alternatives |}]
@@ -187,14 +187,15 @@ let%expect_test "no candidate for a ground distribution" =
   goal ~lambda:[]
     ~p:(Star [ dist x1 flip; dist x2 unif10 ] |> aoat)
     ~q:
-      (dist (pair x1 x2) (dist_var "mu" (TPair (TBoolean, TIntegerBounded 10))))
+      (dist (pair x1 x2)
+         (dist_var "mu" (TPair (TBoolean, TIntegerBounded (BConst 10)))))
   |> print_alternatives;
   [%expect {| no alternatives |}]
 
 let%expect_test "an evar absent from Lambda is declined, not guessed at" =
   (* Without a position in Λ there is nowhere to put the halves such that
      checks_unifier_deps means anything. *)
-  let mu, _ = evar "?mu" (TPair (TBoolean, TIntegerBounded 10)) in
+  let mu, _ = evar "?mu" (TPair (TBoolean, TIntegerBounded (BConst 10))) in
   goal ~lambda:[]
     ~p:(Star [ dist x1 flip; dist x2 unif10 ] |> aoat)
     ~q:(dist (pair x1 x2) mu)
@@ -202,8 +203,12 @@ let%expect_test "an evar absent from Lambda is declined, not guessed at" =
   [%expect {| no alternatives |}]
 
 let%expect_test "one candidate per pair-typed evar conjunct, in Q order" =
-  let mu_a, qi_a = evar "?mu_a" (TPair (TBoolean, TIntegerBounded 10)) in
-  let mu_b, qi_b = evar "?mu_b" (TPair (TIntegerBounded 10, TBoolean)) in
+  let mu_a, qi_a =
+    evar "?mu_a" (TPair (TBoolean, TIntegerBounded (BConst 10)))
+  in
+  let mu_b, qi_b =
+    evar "?mu_b" (TPair (TIntegerBounded (BConst 10), TBoolean))
+  in
   goal ~lambda:[ qi_a; qi_b ]
     ~p:(Star [ dist x1 flip; dist x2 unif10; dist x3 flip ] |> aoat)
     ~q:(Star [ dist (pair x1 x2) mu_a; dist (pair x2 x3) mu_b ] |> aoat)
@@ -240,7 +245,7 @@ let%expect_test "a nested pair splits one level per step" =
   (* The successor carries a pair-typed evar of its own, which the search will
      offer again -- bounded by the pair-nesting depth of the type. *)
   let mu, qi =
-    evar "?mu" (TPair (TBoolean, TPair (TIntegerBounded 10, TBoolean)))
+    evar "?mu" (TPair (TBoolean, TPair (TIntegerBounded (BConst 10), TBoolean)))
   in
   goal ~lambda:[ qi ]
     ~p:(Star [ dist x1 flip; dist x2 unif10; dist x3 flip ] |> aoat)

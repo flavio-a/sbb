@@ -79,7 +79,7 @@ let%expect_test _ =
 (* marginals(...) equality still parses to MarginalEq. *)
 let%expect_test _ =
   check "[marginals(U(4))[0] = U(4)]"
-    (Pure (MarginalEq (Uniform 4, [ 0 ], Uniform 4)));
+    (Pure (MarginalEq (Uniform (BConst 4), [ 0 ], Uniform (BConst 4))));
   [%expect {| ok |}]
 
 (* A malformed expression is still rejected. *)
@@ -101,9 +101,10 @@ let%expect_test _ =
     |}]
 
 let%expect_test _ =
-  check "(x ~ U(4))" (Dist ((Id "x", 1), Uniform 4));
-  check "(x{2} ~ U(4))" (Dist ((Id "x", 2), Uniform 4));
-  check "((x + a) ~ U(4))" (Dist ((Binop (Plus, Id "x", Id "a"), 1), Uniform 4));
+  check "(x ~ U(4))" (Dist ((Id "x", 1), Uniform (BConst 4)));
+  check "(x{2} ~ U(4))" (Dist ((Id "x", 2), Uniform (BConst 4)));
+  check "((x + a) ~ U(4))"
+    (Dist ((Binop (Plus, Id "x", Id "a"), 1), Uniform (BConst 4)));
   [%expect {|
     ok
     ok

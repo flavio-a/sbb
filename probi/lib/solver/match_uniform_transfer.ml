@@ -21,7 +21,7 @@ let rec check_mu_uniform (mu : distribution) : basic_var_type option =
   | BernoulliF 0.5 -> return TBoolean
   | BernoulliF _ -> None
   | BernoulliI _ -> None (* TODO approximation *)
-  | Uniform n -> return (TIntegerBounded n)
+  | Uniform b -> return (TIntegerBounded b)
   | DeltaV _ -> None (* TODO approximation *)
   | DeltaI _ -> None (* TODO approximation *)
   | IndepProd (mu1, mu2) ->

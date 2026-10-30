@@ -207,7 +207,7 @@ let le_identifiers_kind (x1 : annotated_identifier) (x2 : annotated_identifier)
 let rec typed_expr_of_value (v : value) : 'd typed_expr =
   match v with
   | BooleanV b -> { expr = ValB b; tau = TBoolean }
-  | IntegerV n -> { expr = ValI n; tau = TIntegerBounded (n + 1) }
+  | IntegerV n -> { expr = ValI n; tau = TIntegerBounded (BConst (n + 1)) }
   | RealV x -> { expr = ValR x; tau = TReal }
   | PairV (v1, v2) ->
       let v1 = typed_expr_of_value v1 in
@@ -270,7 +270,7 @@ let rec recompute_types (e : 'd typed_expr) : 'd typed_expr =
   match e.expr with
   | Id x ->
       { expr = e.expr; tau = get_basic_type x.tau.var_type |> Option.value_exn }
-  | ValI n -> { expr = e.expr; tau = TIntegerBounded n }
+  | ValI n -> { expr = e.expr; tau = TIntegerBounded (BConst n) }
   | ValB _ | ValR _ -> e
   | Unop (op, e) ->
       let e = recompute_types e in
@@ -288,7 +288,12 @@ let rec recompute_types (e : 'd typed_expr) : 'd typed_expr =
         match op with
         | Plus -> (
             match (e1.tau, e2.tau) with
-            | TIntegerBounded n1, TIntegerBounded n2 -> TIntegerBounded (n1 + n2)
+            | TIntegerBounded (BConst n1), TIntegerBounded (BConst n2) ->
+                TIntegerBounded (BConst (n1 + n2))
+            (* A symbolic bound can't be added: fall back to unbounded *)
+            | TIntegerBounded (BVar _), TIntegerBounded _
+            | TIntegerBounded _, TIntegerBounded (BVar _) ->
+                TInteger
             | TInteger, _ | _, TInteger -> TInteger
             | _, _ -> failwith "typecheck failure")
         | Minus ->
@@ -296,7 +301,12 @@ let rec recompute_types (e : 'd typed_expr) : 'd typed_expr =
             TInteger
         | Times -> (
             match (e1.tau, e2.tau) with
-            | TIntegerBounded n1, TIntegerBounded n2 -> TIntegerBounded (n1 * n2)
+            | TIntegerBounded (BConst n1), TIntegerBounded (BConst n2) ->
+                TIntegerBounded (BConst (n1 * n2))
+            (* A symbolic bound can't be multiplied: fall back to unbounded *)
+            | TIntegerBounded (BVar _), TIntegerBounded _
+            | TIntegerBounded _, TIntegerBounded (BVar _) ->
+                TInteger
             | TInteger, _ | _, TInteger -> TInteger
             | _, _ -> failwith "typecheck failure")
         | Mod ->
@@ -314,8 +324,12 @@ let rec recompute_types (e : 'd typed_expr) : 'd typed_expr =
       let e2 = recompute_types e2 in
       let tau =
         match (e1.tau, e2.tau) with
-        | TIntegerBounded n1, TIntegerBounded n2 ->
-            TIntegerBounded (Int.max n1 n2)
+        | TIntegerBounded (BConst n1), TIntegerBounded (BConst n2) ->
+            TIntegerBounded (BConst (Int.max n1 n2))
+        | TIntegerBounded (BVar a), TIntegerBounded (BVar b)
+          when equal_identifier a b ->
+            e1.tau
+        | TIntegerBounded _, TIntegerBounded _ -> TInteger
         | TInteger, _ | _, TInteger -> TInteger
         | TBoolean, TBoolean | TReal, TReal | TPair _, TPair _ -> e1.tau
         | _ -> failwith "typecheck failure"
@@ -640,12 +654,19 @@ let replace_var_expr (ops : 'd d_ops) (x : annotated_identifier) (v : value)
         Or_error.error_string "Can't replace a distribution variable"
     | { var_type = TBasic tau_x; qualifier = _ } -> (
         match (tau_x, v) with
-        | TIntegerBounded max, IntegerV n ->
+        | TIntegerBounded (BConst max), IntegerV n ->
             if Int.between ~low:0 ~high:(max - 1) n then return ()
             else
               Or_error.errorf
                 "Error in replacement: %d is out of bounds for type %s" n
                 (show_basic_var_type tau_x)
+        | TIntegerBounded (BVar _), IntegerV n ->
+            (* The bound is symbolic, so it can't be checked statically *)
+            Or_error.errorf
+              "Error in replacement: can't check statically that %d is within \
+               the symbolic bound of type %s"
+              n
+              (show_basic_var_type tau_x)
         | _ ->
             Result.ok_if_true
               (is_same_type tau_x v_expr.tau)

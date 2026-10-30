@@ -7,7 +7,7 @@ module Show = Test_common.Show
 (* are_expr_equal *)
 
 let%expect_test "eta-expansion: (fst q, snd q) is recognized equal to q" =
-  let q = var_e "q" (TPair (TBoolean, TIntegerBounded 10)) in
+  let q = var_e "q" (TPair (TBoolean, TIntegerBounded (BConst 10))) in
   are_expr_equal (pair (fst_e q) (snd_e q)) q |> Show.bool;
   [%expect {| true |}]
 

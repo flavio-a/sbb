@@ -1,8 +1,13 @@
 type identifier = string [@@deriving eq, show, ord]
 
+(** Bound [n] of [TIntegerBounded] / [Uniform]. [BVar] names a size variable (a
+    universally quantified Int, declared later as [@size]); it is a plain
+    identifier, not an expression, so types don't depend on expressions. *)
+type int_bound = BConst of int | BVar of identifier [@@deriving eq, show]
+
 type basic_var_type =
   | TBoolean
-  | TIntegerBounded of int
+  | TIntegerBounded of int_bound
   | TInteger
   | TReal
   | TPair of basic_var_type * basic_var_type

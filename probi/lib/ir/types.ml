@@ -8,10 +8,17 @@ open Base
 (* Identifiers *)
 type identifier = string [@@deriving eq, show, ord]
 
+(* Bound of a bounded integer type or of a uniform distribution *)
+type int_bound =
+  | BConst of int [@printer fun fmt n -> fprintf fmt "%d" n]
+  | BVar of identifier [@printer fun fmt x -> fprintf fmt "%s" x]
+[@@deriving eq, show { with_path = false }]
+
 (* Basic (ie. not distributions) types *)
 type basic_var_type =
   | TBoolean [@printer fun fmt () -> fprintf fmt "Bool"]
-  | TIntegerBounded of int [@printer fun fmt n -> fprintf fmt "Int[%d]" n]
+  | TIntegerBounded of int_bound
+      [@printer fun fmt b -> fprintf fmt "Int[%a]" pp_int_bound b]
   | TInteger [@printer fun fmt () -> fprintf fmt "Int"]
   | TReal [@printer fun fmt () -> fprintf fmt "Real"]
   | TPair of basic_var_type * basic_var_type
@@ -164,7 +171,9 @@ let rec contains_type (outer : basic_var_type) (inner : basic_var_type) : bool =
   match (outer, inner) with
   | TBoolean, TBoolean -> true
   | TInteger, (TInteger | TIntegerBounded _) -> true
-  | TIntegerBounded n, TIntegerBounded m -> m <= n
+  | TIntegerBounded (BConst n), TIntegerBounded (BConst m) -> m <= n
+  | TIntegerBounded (BVar a), TIntegerBounded (BVar b) -> equal_identifier a b
+  | TIntegerBounded _, TIntegerBounded _ -> false
   | TReal, TReal -> true
   | TPair (outer1, outer2), TPair (inner1, inner2) ->
       contains_type outer1 inner1 && contains_type outer2 inner2

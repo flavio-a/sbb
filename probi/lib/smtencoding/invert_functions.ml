@@ -27,7 +27,8 @@ let mk_constraint_of_type (ctx : Z3.context) (x : annotated_identifier) :
   let tau_x = x.tau.var_type |> get_basic_type |> Option.value_exn in
   match tau_x with
   | TBoolean -> (Z3.Boolean.mk_sort ctx, Z3.Boolean.mk_true ctx)
-  | TIntegerBounded n ->
+  | TIntegerBounded (BVar _) -> failwith "symbolic size: not supported yet"
+  | TIntegerBounded (BConst n) ->
       let int_sort = Z3.Arithmetic.Integer.mk_sort ctx in
       let expr_x = Z3.Expr.mk_const_s ctx x.id int_sort in
       let expr_0 = Z3.Arithmetic.Integer.mk_numeral_i ctx 0 in
@@ -123,7 +124,8 @@ let instance_of_expr (ctx : Z3.context) (e : typed_expr)
   in
   let modulus =
     match x.tau.var_type |> get_basic_type |> Option.value_exn with
-    | TIntegerBounded n -> Some n
+    | TIntegerBounded (BConst n) -> Some n
+    | TIntegerBounded (BVar _) -> failwith "symbolic size: not supported yet"
     | TInteger | TBoolean | TReal | TPair _ -> None
   in
   { f = mk_func_of_expr ctx e; dom; modulus }

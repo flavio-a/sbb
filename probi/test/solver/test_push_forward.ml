@@ -15,7 +15,7 @@ let print_result : distribution option -> unit = Show.option show_distribution
 (* ========================================================================== *)
 (* push_forward *)
 
-let tau101 = TIntegerBounded 101
+let tau101 = TIntegerBounded (BConst 101)
 let x1 = var_e "x1" tau101
 let x2 = var_e "x2" tau101
 let x3 = var_e "x3" tau101

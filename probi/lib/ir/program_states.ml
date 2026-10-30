@@ -15,7 +15,7 @@ let is_booleanv v : bool option =
 let rec get_type (v : value) : basic_var_type =
   match v with
   | BooleanV _ -> TBoolean
-  | IntegerV n -> TIntegerBounded (n + 1)
+  | IntegerV n -> TIntegerBounded (BConst (n + 1))
   | RealV _ -> TReal
   | PairV (v1, v2) ->
       let t1 = get_type v1 in

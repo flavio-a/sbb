@@ -54,7 +54,8 @@ type distribution =
   | BernoulliF of float [@printer fun fmt p -> fprintf fmt "Ber(%.2f)" p]
   | BernoulliI of annotated_identifier
       [@printer fun fmt x -> fprintf fmt "Ber(%s)" x.id]
-  | Uniform of int [@printer fun fmt n -> fprintf fmt "U(%n)" n]
+  | Uniform of int_bound
+      [@printer fun fmt b -> fprintf fmt "U(%a)" pp_int_bound b]
   | DeltaV of value [@printer fun fmt v -> fprintf fmt "ẟ(%s)" (show_value v)]
   | DeltaI of annotated_identifier
       [@printer fun fmt x -> fprintf fmt "ẟ(%s)" x.id]
@@ -91,7 +92,7 @@ let rec equal_distribution (mu1 : distribution) (mu2 : distribution) : bool =
   match (mu1, mu2) with
   | BernoulliF p1, BernoulliF p2 -> Float.equal p1 p2
   | BernoulliI x1, BernoulliI x2 -> equal_annotated_identifier x1 x2
-  | Uniform n1, Uniform n2 -> Int.equal n1 n2
+  | Uniform b1, Uniform b2 -> equal_int_bound b1 b2
   | DeltaV v1, DeltaV v2 -> equal_value v1 v2
   | DeltaI x1, DeltaI x2 -> equal_annotated_identifier x1 x2
   | IndepProd (a1, b1), IndepProd (a2, b2) ->
@@ -143,7 +144,7 @@ let rec pack_list_finite_distribution_support
 let rec output_type_of_distribution (mu : distribution) : basic_var_type =
   match mu with
   | BernoulliF _ | BernoulliI _ -> TBoolean
-  | Uniform n -> TIntegerBounded n
+  | Uniform b -> TIntegerBounded b
   | DeltaV v -> get_type v
   | DeltaI x ->
       get_basic_type x.tau.var_type
@@ -174,8 +175,9 @@ let rec output_type_of_distribution (mu : distribution) : basic_var_type =
 let support_of_distribution_type (tau : var_type) : distribution_support =
   match tau with
   | TDistribution TBoolean -> Finite (FSBoolean (true, true))
-  | TDistribution (TIntegerBounded n) ->
+  | TDistribution (TIntegerBounded (BConst n)) ->
       Finite (FSInteger (List.init n ~f:Fn.id))
+  | TDistribution (TIntegerBounded (BVar _)) -> Infinite IntegerI
   | TDistribution TInteger -> Infinite IntegerI
   | TDistribution TReal -> Infinite RealI
   | _ -> raise (Invalid_argument "This shouldn't happen if it typechecks")
@@ -185,7 +187,9 @@ let rec support_of_finite_distribution_type (tau : basic_var_type) :
     finite_distribution_support Or_error.t =
   match tau with
   | TBoolean -> return (FSBoolean (true, true))
-  | TIntegerBounded n -> return (FSInteger (List.init n ~f:Fn.id))
+  | TIntegerBounded (BConst n) -> return (FSInteger (List.init n ~f:Fn.id))
+  | TIntegerBounded (BVar _) ->
+      Or_error.error_string "symbolic size: support not enumerable"
   | TInteger | TReal ->
       Or_error.error_string "Distribution doesn't have (known) finite support"
   | TPair (tau1, tau2) ->
@@ -304,7 +308,9 @@ let rec support_of_finite_distribution (mu : distribution) :
      iff p > 0 -- in that order, per FSBoolean's first-is-false convention. *)
   | BernoulliF p -> return (FSBoolean (Float.( < ) p 1.0, Float.( > ) p 0.0))
   | BernoulliI _ -> return (FSBoolean (true, true))
-  | Uniform n -> return (FSInteger (List.init n ~f:Fn.id))
+  | Uniform (BConst n) -> return (FSInteger (List.init n ~f:Fn.id))
+  | Uniform (BVar _) ->
+      Or_error.error_string "symbolic size: support not enumerable"
   | DeltaV v -> return (support_of_delta v)
   | DeltaI x ->
       (* TODO this may be too coarse, could bite us later *)
@@ -358,7 +364,9 @@ let is_finite_support : distribution -> bool =
 let rec has_mass_one (mu : distribution) : bool =
   match mu with
   | BernoulliF _ | BernoulliI _ | DeltaV _ | DeltaI _ | Id _ -> true
-  | Uniform n -> n > 0
+  | Uniform (BConst n) -> n > 0
+  (* Size variables are >= 1 by declaration. *)
+  | Uniform (BVar _) -> true
   | IndepProd (mu1, mu2) -> has_mass_one mu1 && has_mass_one mu2
   | Marginal (mu', _) | Bind (_, mu', _) -> has_mass_one mu'
 
@@ -927,13 +935,13 @@ and prune_unread (x : identifier) (mu : distribution) (e : pure_expr) :
     distribution option =
   let open Option.Let_syntax in
   match (mu, binder_annotation x e) with
-  | Uniform 1, None -> None
+  | Uniform (BConst 1), None -> None
   | _, None ->
       (* A body constant in the binder is the push-forward of any distribution
          of mass one; U(1) is the canonical one. With a Dirac on expressions in
          the IR, this would be that Dirac on [e] instead. *)
       let%bind () = Option.some_if (has_mass_one mu) () in
-      mk_bind x (Uniform 1) e |> Result.ok
+      mk_bind x (Uniform (BConst 1)) e |> Result.ok
   | IndepProd _, Some x_annotated ->
       let ranges = path_ranges x e in
       let read = factors_read mu ranges in

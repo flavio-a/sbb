@@ -148,7 +148,7 @@ expr:
   | "Ber" "(" x = identifier ")"
     { Syntax.BernoulliI x }
   | "U" "(" n = INT ")"
-    { Syntax.Uniform n }
+    { Syntax.Uniform (Syntax.BConst n) }
   | id = identifier
     { Syntax.Id id }
 
@@ -158,7 +158,7 @@ expr:
   | INT_T
     { Syntax.Integer }
   | INT_T "[" n = INT "]"
-    { Syntax.IntegerBounded n }
+    { Syntax.IntegerBounded (Syntax.BConst n) }
   | REAL_T
     { Syntax.Real }
   | t1 = syntax_type_base "," t2 = syntax_type_base

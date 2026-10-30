@@ -53,7 +53,7 @@ let%expect_test _ =
    (k ~ flip) * (m ~ Ber(p)) * |(c = k ^ m)| * (x ~ U(32))  ⊢  (m ~ Ber(p)) * (c ~ flip) *)
 let%expect_test _ =
   print_frame_inferred
-    (Star [ kflip; mber; csure; Dist ((Id "x", 1), Uniform 32) ])
+    (Star [ kflip; mber; csure; Dist ((Id "x", 1), Uniform (BConst 32)) ])
     (Star [ mber; cflip ]);
   [%expect
     {|

@@ -5,26 +5,40 @@ open Ir.Expr
 open Base
 open Base.Or_error.Let_syntax
 
-let rec convert_basic_var_type (tau : Ast.Types.syntax_basic_type) :
-    basic_var_type =
-  match tau with
-  | Ast.Syntax.Boolean -> TBoolean
-  | Ast.Syntax.Integer -> TInteger
-  | Ast.Syntax.IntegerBounded n -> TIntegerBounded n
-  | Ast.Syntax.Real -> TReal
-  | Ast.Syntax.Pair (tau1, tau2) ->
-      TPair (convert_basic_var_type tau1, convert_basic_var_type tau2)
+let convert_int_bound (b : Ast.Syntax.int_bound) : int_bound Or_error.t =
+  match b with
+  | Ast.Syntax.BConst n -> return (BConst n)
+  | Ast.Syntax.BVar _ ->
+      Or_error.error_string "symbolic sizes not supported yet"
 
-let convert_var_type (tau : Ast.Types.syntax_type) : var_type =
+let rec convert_basic_var_type (tau : Ast.Types.syntax_basic_type) :
+    basic_var_type Or_error.t =
   match tau with
-  | Ast.Syntax.Basic t -> TBasic (convert_basic_var_type t)
-  | Ast.Syntax.Distribution t -> TDistribution (convert_basic_var_type t)
+  | Ast.Syntax.Boolean -> return TBoolean
+  | Ast.Syntax.Integer -> return TInteger
+  | Ast.Syntax.IntegerBounded b ->
+      let%map b' = convert_int_bound b in
+      TIntegerBounded b'
+  | Ast.Syntax.Real -> return TReal
+  | Ast.Syntax.Pair (tau1, tau2) ->
+      let%bind tau1' = convert_basic_var_type tau1 in
+      let%map tau2' = convert_basic_var_type tau2 in
+      TPair (tau1', tau2')
+
+let convert_var_type (tau : Ast.Types.syntax_type) : var_type Or_error.t =
+  match tau with
+  | Ast.Syntax.Basic t ->
+      let%map t' = convert_basic_var_type t in
+      TBasic t'
+  | Ast.Syntax.Distribution t ->
+      let%map t' = convert_basic_var_type t in
+      TDistribution t'
 
 let convert_annotated_var_type
     ((var_name, { var_type; qualifier }) :
       identifier * Ast.Types.annotated_var_type) :
     (identifier * annotated_var_type * typed_expr) Or_error.t =
-  let var_type = convert_var_type var_type in
+  let%bind var_type = convert_var_type var_type in
   let wrap_bool expr = { expr; tau = TBoolean } in
   let%map qualifier', constr =
     match qualifier with

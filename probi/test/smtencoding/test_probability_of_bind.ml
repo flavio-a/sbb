@@ -16,7 +16,7 @@ open Test_common.Build
 open Smt_fixtures
 module Show = Test_common.Show
 
-let tau10 = TIntegerBounded 10
+let tau10 = TIntegerBounded (BConst 10)
 let bvar : string -> basic_var_type -> pure_expr = bind_var
 
 let print_prob (mu : distribution) (v : value) : unit =
@@ -30,9 +30,9 @@ let print_prob (mu : distribution) (v : value) : unit =
 let%expect_test "non-injective push-forward sums its preimage" =
   (* x <- U(5); x % 2 -- outcomes have 3 and 2 preimages, respectively *)
   let mu =
-    bind_exn "x" (Uniform 5)
-      (binop_at Mod (TIntegerBounded 2)
-         (bvar "x" (TIntegerBounded 5))
+    bind_exn "x" (Uniform (BConst 5))
+      (binop_at Mod (TIntegerBounded (BConst 2))
+         (bvar "x" (TIntegerBounded (BConst 5)))
          (int_lit 2))
   in
   print_prob mu (IntegerV 0);
@@ -45,9 +45,11 @@ let%expect_test "non-injective push-forward sums its preimage" =
 let%expect_test "a bijective push-forward keeps the weights" =
   (* x <- U(4); (x + 1) % 4 *)
   let mu =
-    bind_exn "x" (Uniform 4)
-      (binop_at Mod (TIntegerBounded 4)
-         (binop_at Plus TInteger (bvar "x" (TIntegerBounded 4)) (int_lit 1))
+    bind_exn "x" (Uniform (BConst 4))
+      (binop_at Mod (TIntegerBounded (BConst 4))
+         (binop_at Plus TInteger
+            (bvar "x" (TIntegerBounded (BConst 4)))
+            (int_lit 1))
          (int_lit 4))
   in
   print_prob mu (IntegerV 0);
@@ -60,8 +62,8 @@ let%expect_test "a bijective push-forward keeps the weights" =
 let%expect_test "an outcome with an empty preimage has probability 0" =
   (* x <- U(10); x * 2 never takes an odd value *)
   let mu =
-    bind_exn "x" (Uniform 10)
-      (binop_at Times (TIntegerBounded 20) (bvar "x" tau10) (int_lit 2))
+    bind_exn "x" (Uniform (BConst 10))
+      (binop_at Times (TIntegerBounded (BConst 20)) (bvar "x" tau10) (int_lit 2))
   in
   print_prob mu (IntegerV 4);
   print_prob mu (IntegerV 5);
@@ -84,7 +86,7 @@ let%expect_test "a push-forward of a Bernoulli reweights it" =
 
 let%expect_test "a constant body collapses onto one outcome" =
   (* x <- U(4); 1 -- the binder does not occur *)
-  let mu = bind_exn "x" (Uniform 4) (int_lit 1) in
+  let mu = bind_exn "x" (Uniform (BConst 4)) (int_lit 1) in
   print_prob mu (IntegerV 1);
   print_prob mu (IntegerV 0);
   print_prob mu (IntegerV 6);
@@ -101,10 +103,10 @@ let%expect_test "an open body emits a guarded sum over the whole support" =
   (* x <- U(2); (x + y) % 2, with y universal: the answer depends on y, so
      each term keeps its guard. *)
   let mu =
-    bind_exn "x" (Uniform 2)
-      (binop_at Mod (TIntegerBounded 2)
+    bind_exn "x" (Uniform (BConst 2))
+      (binop_at Mod (TIntegerBounded (BConst 2))
          (binop_at Plus TInteger
-            (bvar "x" (TIntegerBounded 2))
+            (bvar "x" (TIntegerBounded (BConst 2)))
             (var_e ~qualifier:VarUniversal "y" TInteger))
          (int_lit 2))
   in
@@ -126,11 +128,11 @@ let%expect_test "an open body emits a guarded sum over the whole support" =
 let%expect_test "drifted binder annotations still settle in OCaml" =
   (* x <- U(4); x + x, with the two occurrences annotated Int[4] and Int[8]. *)
   let body =
-    binop_at Plus (TIntegerBounded 8)
-      (bvar "x" (TIntegerBounded 4))
-      (bvar "x" (TIntegerBounded 8))
+    binop_at Plus (TIntegerBounded (BConst 8))
+      (bvar "x" (TIntegerBounded (BConst 4)))
+      (bvar "x" (TIntegerBounded (BConst 8)))
   in
-  let mu = bind_exn "x" (Uniform 4) body in
+  let mu = bind_exn "x" (Uniform (BConst 4)) body in
   print_prob mu (IntegerV 4);
   print_prob mu (IntegerV 3);
   [%expect {|
@@ -156,7 +158,11 @@ let%expect_test "a marginal honours the order of its indices" =
 let%expect_test "a marginal sums out the leaves it drops" =
   (* marginal(U(2) ⊗ U(3) ⊗ U(4))[2, 0]: the U(3) is summed out. *)
   let mu =
-    Marginal (IndepProd (IndepProd (Uniform 2, Uniform 3), Uniform 4), [ 2; 0 ])
+    Marginal
+      ( IndepProd
+          ( IndepProd (Uniform (BConst 2), Uniform (BConst 3)),
+            Uniform (BConst 4) ),
+        [ 2; 0 ] )
   in
   print_prob mu (PairV (IntegerV 3, IntegerV 1));
   [%expect {| (/ 1.0 8.0) |}]

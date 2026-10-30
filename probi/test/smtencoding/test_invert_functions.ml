@@ -44,7 +44,7 @@ let%expect_test "otp-unary: k ^ m, solving for k" =
    Despite being mathematically true, this caused a regression in smtml (see
    related branch). *)
 let%expect_test "otp-unary-scale-up: (k + m) % 32, solving for k" =
-  let k = ident "k" (TIntegerBounded 32) in
+  let k = ident "k" (TIntegerBounded (BConst 32)) in
   let m = ident "m" TInteger in
   print_invertible (binop Mod (binop Plus (id_e k) (id_e m)) (int_e 32)) [ m ] k;
   [%expect {| true |}]
@@ -56,8 +56,8 @@ let%expect_test "otp-unary-scale-up: (k + m) % 32, solving for k" =
 let%expect_test
     "multiparty-sum-bluebell-inside: (x2 - r21 - r22) % 101, solving for r21" =
   let x2 = ident "x2" TInteger in
-  let r21 = ident "r21" (TIntegerBounded 101) in
-  let r22 = ident "r22" (TIntegerBounded 101) in
+  let r21 = ident "r21" (TIntegerBounded (BConst 101)) in
+  let r22 = ident "r22" (TIntegerBounded (BConst 101)) in
   let e =
     binop Mod
       (binop Minus (binop Minus (id_e x2) (id_e r21)) (id_e r22))
@@ -87,10 +87,10 @@ let poly_hash a0 a1 a2 x =
    genuinely UNSAT (not a timeout) by re-running the check with a 120s
    timeout, well above the 1s default. *)
 let%expect_test "poly-hash-unif: (a0 + a1*x + a2*x*x) % 19, solving for a0" =
-  let a0 = ident "a0" (TIntegerBounded 19) in
-  let a1 = ident "a1" (TIntegerBounded 19) in
-  let a2 = ident "a2" (TIntegerBounded 19) in
-  let x = ident ~qualifier:VarUniversal "x" (TIntegerBounded 16) in
+  let a0 = ident "a0" (TIntegerBounded (BConst 19)) in
+  let a1 = ident "a1" (TIntegerBounded (BConst 19)) in
+  let a2 = ident "a2" (TIntegerBounded (BConst 19)) in
+  let x = ident ~qualifier:VarUniversal "x" (TIntegerBounded (BConst 16)) in
   print_invertible (poly_hash a0 a1 a2 x) [ a1; a2; x ] a0;
   [%expect {| false |}]
 
@@ -100,10 +100,10 @@ let%expect_test "poly-hash-unif: (a0 + a1*x + a2*x*x) % 19, solving for a0" =
    term is quadratic in x, outside the affine-candidate search used for
    Integer-typed targets, and genuinely not a bijection in general. *)
 let%expect_test "poly-hash-indep: (a0 + a1*x + a2*x*x) % 19, solving for x" =
-  let a0 = ident "a0" (TIntegerBounded 19) in
-  let a1 = ident "a1" (TIntegerBounded 19) in
-  let a2 = ident "a2" (TIntegerBounded 19) in
-  let x = ident ~qualifier:VarUniversal "x" (TIntegerBounded 16) in
+  let a0 = ident "a0" (TIntegerBounded (BConst 19)) in
+  let a1 = ident "a1" (TIntegerBounded (BConst 19)) in
+  let a2 = ident "a2" (TIntegerBounded (BConst 19)) in
+  let x = ident ~qualifier:VarUniversal "x" (TIntegerBounded (BConst 16)) in
   print_invertible (poly_hash a0 a1 a2 x) [ a0; a1; a2 ] x;
   [%expect {| false |}]
 
@@ -125,7 +125,7 @@ let%expect_test "ot-unif: ((c ? m1 : m0) + r1d) % 4, solving for r1d" =
   let c = ident "c" TBoolean in
   let m0 = ident "m0" TInteger in
   let m1 = ident "m1" TInteger in
-  let r1d = ident "r1d" (TIntegerBounded 4) in
+  let r1d = ident "r1d" (TIntegerBounded (BConst 4)) in
   let e =
     binop Mod
       (binop Plus (ternary TInteger (id_e c) (id_e m1) (id_e m0)) (id_e r1d))
@@ -141,21 +141,19 @@ let%expect_test "ot-unif: ((c ? m1 : m0) + r1d) % 4, solving for r1d" =
    every integer parameter declared [Int[N]] instead of [Int]. With unbounded
    parameters Z3's answer on the quantified mod-arithmetic query is unstable
    (the ot-unif test above needs a 30s timeout); bounding the parameters is
-   what makes it stable. They pin the behaviour before the inverse search is
-   refactored into a separate candidate search and check. All use the default
-   timeout. *)
+   what makes it stable. All use the default timeout. *)
 
 (* ot-unif, N = 4: |(f1c = ((c ? m1 : m0) + r1d) % 4){1}|, solving for r1d with
    c, m0, m1 fixed. Mathematically invertible. *)
 let%expect_test "inv_b % 4: ((c ? m1 : m0) + r1d) % 4, solving for r1d" =
   let c = ident "c" TBoolean in
-  let m0 = ident "m0" (TIntegerBounded 4) in
-  let m1 = ident "m1" (TIntegerBounded 4) in
-  let r1d = ident "r1d" (TIntegerBounded 4) in
+  let m0 = ident "m0" (TIntegerBounded (BConst 4)) in
+  let m1 = ident "m1" (TIntegerBounded (BConst 4)) in
+  let r1d = ident "r1d" (TIntegerBounded (BConst 4)) in
   let e =
     binop Mod
       (binop Plus
-         (ternary (TIntegerBounded 4) (id_e c) (id_e m1) (id_e m0))
+         (ternary (TIntegerBounded (BConst 4)) (id_e c) (id_e m1) (id_e m0))
          (id_e r1d))
       (int_e 4)
   in
@@ -168,15 +166,15 @@ let%expect_test "inv_b % 4: ((c ? m1 : m0) + r1d) % 4, solving for r1d" =
 let%expect_test "noinv_x_first_b % 4: (.. + (vq ? x : r1)) % 4, solving for x" =
   let c = ident "c" TBoolean in
   let vq = ident "vq" TBoolean in
-  let m0 = ident "m0" (TIntegerBounded 4) in
-  let m1 = ident "m1" (TIntegerBounded 4) in
-  let r1 = ident "r1" (TIntegerBounded 4) in
-  let x = ident "x" (TIntegerBounded 4) in
+  let m0 = ident "m0" (TIntegerBounded (BConst 4)) in
+  let m1 = ident "m1" (TIntegerBounded (BConst 4)) in
+  let r1 = ident "r1" (TIntegerBounded (BConst 4)) in
+  let x = ident "x" (TIntegerBounded (BConst 4)) in
   let e =
     binop Mod
       (binop Plus
-         (ternary (TIntegerBounded 4) (id_e c) (id_e m1) (id_e m0))
-         (ternary (TIntegerBounded 4) (id_e vq) (id_e x) (id_e r1)))
+         (ternary (TIntegerBounded (BConst 4)) (id_e c) (id_e m1) (id_e m0))
+         (ternary (TIntegerBounded (BConst 4)) (id_e vq) (id_e x) (id_e r1)))
       (int_e 4)
   in
   print_invertible e [ c; m0; m1; vq; r1 ] x;
@@ -188,15 +186,15 @@ let%expect_test "noinv_x_second_b % 4: (.. + (vq ? r0 : x)) % 4, solving for x"
     =
   let c = ident "c" TBoolean in
   let vq = ident "vq" TBoolean in
-  let m0 = ident "m0" (TIntegerBounded 4) in
-  let m1 = ident "m1" (TIntegerBounded 4) in
-  let r0 = ident "r0" (TIntegerBounded 4) in
-  let x = ident "x" (TIntegerBounded 4) in
+  let m0 = ident "m0" (TIntegerBounded (BConst 4)) in
+  let m1 = ident "m1" (TIntegerBounded (BConst 4)) in
+  let r0 = ident "r0" (TIntegerBounded (BConst 4)) in
+  let x = ident "x" (TIntegerBounded (BConst 4)) in
   let e =
     binop Mod
       (binop Plus
-         (ternary (TIntegerBounded 4) (id_e c) (id_e m1) (id_e m0))
-         (ternary (TIntegerBounded 4) (id_e vq) (id_e r0) (id_e x)))
+         (ternary (TIntegerBounded (BConst 4)) (id_e c) (id_e m1) (id_e m0))
+         (ternary (TIntegerBounded (BConst 4)) (id_e vq) (id_e r0) (id_e x)))
       (int_e 4)
   in
   print_invertible e [ c; m0; m1; vq; r0 ] x;
@@ -205,13 +203,13 @@ let%expect_test "noinv_x_second_b % 4: (.. + (vq ? r0 : x)) % 4, solving for x"
 (* Same as the first case, with N = 16. Mathematically invertible. *)
 let%expect_test "inv_b % 16: ((c ? m1 : m0) + r1d) % 16, solving for r1d" =
   let c = ident "c" TBoolean in
-  let m0 = ident "m0" (TIntegerBounded 16) in
-  let m1 = ident "m1" (TIntegerBounded 16) in
-  let r1d = ident "r1d" (TIntegerBounded 16) in
+  let m0 = ident "m0" (TIntegerBounded (BConst 16)) in
+  let m1 = ident "m1" (TIntegerBounded (BConst 16)) in
+  let r1d = ident "r1d" (TIntegerBounded (BConst 16)) in
   let e =
     binop Mod
       (binop Plus
-         (ternary (TIntegerBounded 16) (id_e c) (id_e m1) (id_e m0))
+         (ternary (TIntegerBounded (BConst 16)) (id_e c) (id_e m1) (id_e m0))
          (id_e r1d))
       (int_e 16)
   in
@@ -223,15 +221,15 @@ let%expect_test "noinv_x_first_b % 16: (.. + (vq ? x : r1)) % 16, solving for x"
     =
   let c = ident "c" TBoolean in
   let vq = ident "vq" TBoolean in
-  let m0 = ident "m0" (TIntegerBounded 16) in
-  let m1 = ident "m1" (TIntegerBounded 16) in
-  let r1 = ident "r1" (TIntegerBounded 16) in
-  let x = ident "x" (TIntegerBounded 16) in
+  let m0 = ident "m0" (TIntegerBounded (BConst 16)) in
+  let m1 = ident "m1" (TIntegerBounded (BConst 16)) in
+  let r1 = ident "r1" (TIntegerBounded (BConst 16)) in
+  let x = ident "x" (TIntegerBounded (BConst 16)) in
   let e =
     binop Mod
       (binop Plus
-         (ternary (TIntegerBounded 16) (id_e c) (id_e m1) (id_e m0))
-         (ternary (TIntegerBounded 16) (id_e vq) (id_e x) (id_e r1)))
+         (ternary (TIntegerBounded (BConst 16)) (id_e c) (id_e m1) (id_e m0))
+         (ternary (TIntegerBounded (BConst 16)) (id_e vq) (id_e x) (id_e r1)))
       (int_e 16)
   in
   print_invertible e [ c; m0; m1; vq; r1 ] x;
@@ -241,9 +239,8 @@ let%expect_test "noinv_x_first_b % 16: (.. + (vq ? x : r1)) % 16, solving for x"
 (* Candidate search and check *)
 
 (* is_invertible only runs search_inverse. These test the search together with
-   check_candidate, which verifies a candidate inverse without quantifiers, so
-   that part 2 of the symbolic-sizes work can check it against a symbolic
-   modulus. Here every modulus is concrete. *)
+   check_candidate, which verifies a candidate inverse without quantifiers.
+   Here every modulus is concrete. *)
 
 let show_status (status : Z3.Solver.status) : unit =
   Z3.Solver.string_of_status status |> Show.line
@@ -255,13 +252,13 @@ let int_numeral (n : int) : Z3.Expr.expr =
    check_candidate agrees with the search it complements. *)
 let%expect_test "the candidate found for inv_b % 4 checks at modulus 4" =
   let c = ident "c" TBoolean in
-  let m0 = ident "m0" (TIntegerBounded 4) in
-  let m1 = ident "m1" (TIntegerBounded 4) in
-  let r1d = ident "r1d" (TIntegerBounded 4) in
+  let m0 = ident "m0" (TIntegerBounded (BConst 4)) in
+  let m1 = ident "m1" (TIntegerBounded (BConst 4)) in
+  let r1d = ident "r1d" (TIntegerBounded (BConst 4)) in
   let e =
     binop Mod
       (binop Plus
-         (ternary (TIntegerBounded 4) (id_e c) (id_e m1) (id_e m0))
+         (ternary (TIntegerBounded (BConst 4)) (id_e c) (id_e m1) (id_e m0))
          (id_e r1d))
       (int_e 4)
   in
@@ -287,8 +284,8 @@ let%expect_test "the candidate found for inv_b % 4 checks at modulus 4" =
 (* otp: (x + vq) % 4. The inverse is (v - vq) % 4; the check rejects (v + vq)
    % 4, which only agrees with it when vq is 0 or 2. *)
 let%expect_test "check_candidate on the right and a wrong inverse of otp % 4" =
-  let x = ident "x" (TIntegerBounded 4) in
-  let vq = ident "vq" (TIntegerBounded 4) in
+  let x = ident "x" (TIntegerBounded (BConst 4)) in
+  let vq = ident "vq" (TIntegerBounded (BConst 4)) in
   let e = binop Mod (binop Plus (id_e x) (id_e vq)) (int_e 4) in
   let instance = Smtencoding.Invert_functions.instance_of_expr ctx e [ vq ] x in
   let check (a_vq : int) =
@@ -335,8 +332,8 @@ let sym_int (name : string) : Z3.Expr.expr =
    so the idents of any one of the M variants work for all of them. *)
 let otp_instances_and_idents () =
   let build m =
-    let x = ident "x" (TIntegerBounded m) in
-    let vq = ident "vq" (TIntegerBounded m) in
+    let x = ident "x" (TIntegerBounded (BConst m)) in
+    let vq = ident "vq" (TIntegerBounded (BConst m)) in
     let e = binop Mod (binop Plus (id_e x) (id_e vq)) (int_e m) in
     (Smtencoding.Invert_functions.instance_of_expr ctx e [ vq ] x, x, vq)
   in
@@ -385,13 +382,13 @@ let%expect_test "otp: a wrong candidate fails against a symbolic modulus" =
 let inv_b_search () =
   let build m =
     let c = ident "c" TBoolean in
-    let m0 = ident "m0" (TIntegerBounded m) in
-    let m1 = ident "m1" (TIntegerBounded m) in
-    let r1d = ident "r1d" (TIntegerBounded m) in
+    let m0 = ident "m0" (TIntegerBounded (BConst m)) in
+    let m1 = ident "m1" (TIntegerBounded (BConst m)) in
+    let r1d = ident "r1d" (TIntegerBounded (BConst m)) in
     let e =
       binop Mod
         (binop Plus
-           (ternary (TIntegerBounded m) (id_e c) (id_e m1) (id_e m0))
+           (ternary (TIntegerBounded (BConst m)) (id_e c) (id_e m1) (id_e m0))
            (id_e r1d))
         (int_e m)
     in

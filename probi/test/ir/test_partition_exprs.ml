@@ -26,12 +26,12 @@ let print_partition (eta : distribution) (v : string) (p : assertion) : unit =
 let x = var_e "x" TBoolean
 let y = var_e "y" TBoolean
 let a = var_e "a" TBoolean
-let b = var_e "b" (TIntegerBounded 10)
+let b = var_e "b" (TIntegerBounded (BConst 10))
 let c = var_e "c" TBoolean
 let flip = BernoulliF 0.5
-let mu_ab = dist_var "mu" (TPair (TBoolean, TIntegerBounded 10))
+let mu_ab = dist_var "mu" (TPair (TBoolean, TIntegerBounded (BConst 10)))
 let v_bool = cond_var "v" TBoolean
-let v_ab = cond_var "v" (TPair (TBoolean, TIntegerBounded 10))
+let v_ab = cond_var "v" (TPair (TBoolean, TIntegerBounded (BConst 10)))
 
 (* ========================================================================== *)
 (* Direct aliases *)
@@ -110,7 +110,7 @@ let%expect_test "every alias of a component makes a pair" =
   [%expect {| [(a , b); (c , b)] |}]
 
 let%expect_test "a nested pair reassembles through both levels" =
-  let tau = TPair (TPair (TBoolean, TIntegerBounded 10), TBoolean) in
+  let tau = TPair (TPair (TBoolean, TIntegerBounded (BConst 10)), TBoolean) in
   let v = cond_var "v" tau in
   let mu = dist_var "mu" tau in
   star

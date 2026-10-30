@@ -7,7 +7,7 @@ module Show = Test_common.Show
 
 let flip = BernoulliF 0.5
 let ber25 = BernoulliF 0.25
-let u4 = Uniform 4
+let u4 = Uniform (BConst 4)
 let bb = TPair (TBoolean, TBoolean)
 
 (* A universal pair-typed distribution: a factor that is not a product. *)
@@ -53,7 +53,8 @@ let%expect_test "the identity push-forward is the distribution itself" =
 
 let%expect_test "a Bind of a Bind composes the bodies" =
   let inner =
-    bind_exn "y" u4 (binop Plus (bind_var "y" (TIntegerBounded 4)) (int_lit 1))
+    bind_exn "y" u4
+      (binop Plus (bind_var "y" (TIntegerBounded (BConst 4))) (int_lit 1))
   in
   simplify_bind inner (fun x -> binop Times x (int_lit 2));
   [%expect {| (y <- U(4); y + 1 * 2) |}]
@@ -118,7 +119,7 @@ let%expect_test "a factor neither half reads must have mass one to be dropped" =
   (* No split: U(0) would be dropped. The body is then a marginal, which keeps
      U(0) next to the factor read beside it. *)
   simplify_bind
-    (IndepProd (IndepProd (flip, Uniform 0), ber25))
+    (IndepProd (IndepProd (flip, Uniform (BConst 0)), ber25))
     (fun x -> pair (fst_e (fst_e x)) (snd_e x));
   [%expect {| marginal(Ber(0.50) ⊗ U(0))[0] ⊗ Ber(0.25) |}]
 
@@ -152,7 +153,9 @@ let%expect_test "a projection whose nesting is not the marginal's" =
   (* fst x : ((Bool, Int[4]), Bool) whereas marginal(mu)[0, 1, 2] packs as
      (Bool, (Int[4], Bool)). Over a product the path selects the subtree, with
      its nesting; the source here is a Bind of the identity, simplified first. *)
-  let mu = IndepProd (IndepProd (IndepProd (flip, u4), ber25), Uniform 2) in
+  let mu =
+    IndepProd (IndepProd (IndepProd (flip, u4), ber25), Uniform (BConst 2))
+  in
   simplify_bind
     (Bind ("y", mu, bind_var "y" (output_type_of_distribution mu)))
     fst_e;
@@ -169,7 +172,7 @@ let%expect_test "a projection whose nesting is not the marginal's" =
 let%expect_test
     "a projection drops the other factors only if they have mass one" =
   (* Not the factor: a marginal, which keeps U(0). *)
-  simplify_bind (IndepProd (flip, Uniform 0)) fst_e;
+  simplify_bind (IndepProd (flip, Uniform (BConst 0))) fst_e;
   [%expect {| marginal(Ber(0.50) ⊗ U(0))[0] |}]
 
 (* ========================================================================== *)
@@ -183,7 +186,7 @@ let%expect_test "a body reading some factors binds over those alone" =
 
 let%expect_test "an unread factor of mass zero is not pruned" =
   simplify_bind
-    (IndepProd (IndepProd (flip, Uniform 0), ber25))
+    (IndepProd (IndepProd (flip, Uniform (BConst 0)), ber25))
     (fun x -> binop And (fst_e (fst_e x)) (snd_e x));
   [%expect {| (x <- Ber(0.50) ⊗ U(0) ⊗ Ber(0.25); fst(fst(x)) ∧ snd(x)) |}]
 
@@ -194,7 +197,7 @@ let%expect_test "a body constant in the binder binds over U(1)" =
   simplify_bind nu (fun _ -> bool_e true);
   [%expect {| (x <- U(1); true) |}];
   (* Not over a source of mass zero. *)
-  simplify_bind (IndepProd (flip, Uniform 0)) (fun _ -> bool_e true);
+  simplify_bind (IndepProd (flip, Uniform (BConst 0))) (fun _ -> bool_e true);
   [%expect {| (x <- Ber(0.50) ⊗ U(0); true) |}]
 
 (* ========================================================================== *)
@@ -220,7 +223,7 @@ let%expect_test "a marginal inside one factor of a product is of that factor" =
   [%expect {| marginal(nu)[1, 0] |}]
 
 let%expect_test "a marginal drops the other factor only if it has mass one" =
-  Marginal (IndepProd (Uniform 0, nu), [ 2; 1 ])
+  Marginal (IndepProd (Uniform (BConst 0), nu), [ 2; 1 ])
   |> simplify_distribution |> Show.distribution;
   [%expect {| marginal(U(0) ⊗ nu)[2, 1] |}]
 

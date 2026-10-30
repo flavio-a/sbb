@@ -129,7 +129,7 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
                 None)
       | Uniform n2 -> (
           match mu1 with
-          | Uniform n1 -> Option.some_if (Int.equal n1 n2) []
+          | Uniform n1 -> Option.some_if (equal_int_bound n1 n2) []
           | BernoulliF _ | BernoulliI _ | DeltaV _ | DeltaI _ | IndepProd _
           | Marginal _ | Bind _ ->
               None

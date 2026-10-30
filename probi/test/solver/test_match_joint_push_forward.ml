@@ -129,7 +129,8 @@ let%expect_test "a permuted tuple is the product in the target's order" =
 
 let%expect_test "a re-nested tuple is the product in the target's nesting" =
   let p =
-    star [ dist a1 flip; dist b1 (BernoulliF 0.25); dist r (Uniform 2) ]
+    star
+      [ dist a1 flip; dist b1 (BernoulliF 0.25); dist r (Uniform (BConst 2)) ]
   in
   joint_push_forward ctx p (pair a1 (pair b1 r)) |> print_result;
   [%expect {|

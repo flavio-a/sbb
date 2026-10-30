@@ -77,8 +77,8 @@ let%expect_test "unchanged input is returned as is" =
 
 (* A rebuilt ring node is typed [TInteger]; the outer node keeps its type. *)
 let%expect_test "rebuilt node is retyped, outer node keeps its type" =
-  let sum = binop_at Plus (TIntegerBounded 10) (x % 5) y in
-  let e = binop_at Mod (TIntegerBounded 5) sum (int_e 5) in
+  let sum = binop_at Plus (TIntegerBounded (BConst 10)) (x % 5) y in
+  let e = binop_at Mod (TIntegerBounded (BConst 5)) sum (int_e 5) in
   let e' = simplify e in
   Show.basic_var_type e'.tau;
   (match e'.expr with

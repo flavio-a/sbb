@@ -10,10 +10,10 @@ open Solver_fixtures
 module Show = Test_common.Show
 
 let x1 = var_e "x1" TBoolean
-let x2 = var_e "x2" (TIntegerBounded 10)
+let x2 = var_e "x2" (TIntegerBounded (BConst 10))
 let pair12 = pair x1 x2
 let flip = BernoulliF 0.5
-let unif10 = Uniform 10
+let unif10 = Uniform (BConst 10)
 
 let mk_dist_evar (id : string) (tau : basic_var_type) : distribution =
   dist_var ~qualifier:VarExistential id tau
@@ -61,7 +61,7 @@ let%expect_test
 let%expect_test "an unresolved evar at a pair type is not matched here" =
   let p0 = Star [ aoat (Dist (x1, flip)); aoat (Dist (x2, unif10)) ] |> aoat in
   find_matching p0 pair12
-    (mk_dist_evar "?mu" (TPair (TBoolean, TIntegerBounded 10)))
+    (mk_dist_evar "?mu" (TPair (TBoolean, TIntegerBounded (BConst 10))))
   |> print_result;
   [%expect {| None |}]
 
@@ -70,7 +70,7 @@ let%expect_test
      in P" =
   let p0 = aoat (Dist (pair12, IndepProd (flip, unif10))) in
   find_matching p0 pair12
-    (mk_dist_evar "?mu" (TPair (TBoolean, TIntegerBounded 10)))
+    (mk_dist_evar "?mu" (TPair (TBoolean, TIntegerBounded (BConst 10))))
   |> print_result;
   [%expect
     {|
@@ -137,12 +137,13 @@ let%expect_test "UNIF-TRANS not precise, universal variable" =
    it reaches the search -- that it is tried last, that a Conditioning leaf
    only accepts an injective function, and what it does with the goal's evar. *)
 
-let mu123 = dist_var "mu123" (TPair (TBoolean, TIntegerBounded 10))
+let mu123 = dist_var "mu123" (TPair (TBoolean, TIntegerBounded (BConst 10)))
 
 let%expect_test "the goal's evar is instantiated to the push-forward" =
   (* P owns the pair, Q asks for the second component alone under an evar. *)
   let p0 = aoat (Dist (pair12, mu123)) in
-  find_matching p0 x2 (mk_dist_evar "nu" (TIntegerBounded 10)) |> print_result;
+  find_matching p0 x2 (mk_dist_evar "nu" (TIntegerBounded (BConst 10)))
+  |> print_result;
   [%expect
     {|
     DMDist (x2, marginal(mu123)[1])
@@ -153,7 +154,7 @@ let%expect_test "the goal's evar is instantiated to the push-forward" =
 let%expect_test "with push_forward off, the same goal finds nothing" =
   let p0 = aoat (Dist (pair12, mu123)) in
   find_matching ~push_forward:false p0 x2
-    (mk_dist_evar "nu" (TIntegerBounded 10))
+    (mk_dist_evar "nu" (TIntegerBounded (BConst 10)))
   |> print_result;
   [%expect {| None |}]
 
@@ -164,7 +165,8 @@ let%expect_test "the push-forward is tried last, after syntactic equality" =
   let p0 =
     Star [ aoat (Dist (pair12, mu123)); aoat (Dist (x2, unif10)) ] |> aoat
   in
-  find_matching p0 x2 (mk_dist_evar "nu" (TIntegerBounded 10)) |> print_result;
+  find_matching p0 x2 (mk_dist_evar "nu" (TIntegerBounded (BConst 10)))
+  |> print_result;
   [%expect
     {|
     DMDist (x2, U(10))
@@ -179,10 +181,11 @@ let%expect_test "a conditioning is not pushed forward along a projection" =
   let p0 =
     Conditioning { eta = mu123; v = "v12"; p = alias "v12" pair12 } |> aoat
   in
-  find_matching p0 x2 (mk_dist_evar "nu" (TIntegerBounded 10)) |> print_result;
+  find_matching p0 x2 (mk_dist_evar "nu" (TIntegerBounded (BConst 10)))
+  |> print_result;
   [%expect {| None |}]
 
-let tau101 = TIntegerBounded 101
+let tau101 = TIntegerBounded (BConst 101)
 let y1 = var_e "y1" tau101
 let y2 = var_e "y2" tau101
 let y3 = var_e "y3" tau101

@@ -8,7 +8,7 @@ open Base
 type distribution =
   | BernoulliF of float
   | BernoulliI of annotated_identifier
-  | Uniform of int
+  | Uniform of int_bound
   | DeltaV of value
   | DeltaI of annotated_identifier
   | IndepProd of distribution * distribution

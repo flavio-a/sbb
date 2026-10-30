@@ -21,22 +21,28 @@ open Pspace_ordering
 open Base
 open Base.Result.Let_syntax
 
+(** A random value of type [tau]; [None] if the type has a symbolic bound, for
+    which no concrete value can be drawn. *)
 let rec get_random_value (ctx : Z3.context) (tau : basic_var_type) :
-    encoded_value =
+    encoded_value option =
   match tau with
-  | TBoolean -> Scalar (Random.bool () |> Z3.Boolean.mk_val ctx)
-  | TIntegerBounded n ->
-      Scalar (Random.int n |> Z3.Arithmetic.Integer.mk_numeral_i ctx)
+  | TBoolean -> Some (Scalar (Random.bool () |> Z3.Boolean.mk_val ctx))
+  | TIntegerBounded (BConst n) ->
+      Some (Scalar (Random.int n |> Z3.Arithmetic.Integer.mk_numeral_i ctx))
+  | TIntegerBounded (BVar _) -> None
   | TInteger ->
-      Scalar (Random.int 256 + 5321 |> Z3.Arithmetic.Integer.mk_numeral_i ctx)
+      Some
+        (Scalar (Random.int 256 + 5321 |> Z3.Arithmetic.Integer.mk_numeral_i ctx))
   | TReal ->
       (* We expect floats to be probabilities in disguise *)
-      Scalar
-        (Random.float_range 0.05 1.0
-        |> Float.to_string
-        |> Z3.Arithmetic.Real.mk_numeral_s ctx)
+      Some
+        (Scalar
+           (Random.float_range 0.05 1.0
+           |> Float.to_string
+           |> Z3.Arithmetic.Real.mk_numeral_s ctx))
   | TPair (tau1, tau2) ->
-      Pair (get_random_value ctx tau1, get_random_value ctx tau2)
+      Option.bind (get_random_value ctx tau1) ~f:(fun v1 ->
+          Option.map (get_random_value ctx tau2) ~f:(fun v2 -> Pair (v1, v2)))
 
 let get_random_distribution_probs (ctx : Z3.context)
     (prob_vars : Z3.Expr.expr list) : Z3.Expr.expr list =
@@ -63,24 +69,27 @@ let get_random_distribution_probs (ctx : Z3.context)
   in
   last :: vals
 
-(** Assign a random value to each universal variable in vars. *)
+(** Assign a random value to each universal variable in vars. [None] if some
+    variable has no concrete random value (symbolic bound). *)
 let randomize_universal_vars (ctx : Z3.context) (vars : variables_environment) :
-    Z3.Expr.expr list =
-  let assignments : Z3.Expr.expr list =
+    Z3.Expr.expr list option =
+  let assignments : Z3.Expr.expr list option list =
     List.filter_map vars ~f:(fun (x, tau) ->
         match tau with
         | { var_type = TBasic var_type; qualifier = VarUniversal } ->
-            let v = get_random_value ctx var_type in
-            let ev = mk_basic_const ctx var_type x in
-            Some [ equal_encoded ctx ev v ]
+            Some
+              (Option.map (get_random_value ctx var_type) ~f:(fun v ->
+                   let ev = mk_basic_const ctx var_type x in
+                   [ equal_encoded ctx ev v ]))
         | { var_type = TDistribution var_type; qualifier = VarUniversal } ->
             let prob_vars, _ = universal_distribution_to_vars ctx x var_type in
             let prob_vals = get_random_distribution_probs ctx prob_vars in
-            Some (List.map2_exn prob_vars prob_vals ~f:(Z3.Boolean.mk_eq ctx))
+            Some
+              (Some
+                 (List.map2_exn prob_vars prob_vals ~f:(Z3.Boolean.mk_eq ctx)))
         | _ -> None)
-    |> List.concat
   in
-  assignments
+  Option.map (Option.all assignments) ~f:List.concat
 
 let get_indicator_name (i1 : int) (i2 : int) : string =
   Printf.sprintf "!i_%n_%n" i1 i2
@@ -119,18 +128,20 @@ let le_random_universals (ctx : Z3.context) (vars : variables_environment)
       (List.init 5 ~f:(Fn.const ()))
       ~f:(fun () ->
         (* Gets an assignment *)
-        let random_assignments = randomize_universal_vars ctx vars in
-        Z3.Solver.push solver;
-        (* Checks if the assignment validates has_model_p2 *)
-        Z3.Solver.add solver random_assignments;
-        match Z3.Solver.check solver [] with
-        | Z3.Solver.UNSATISFIABLE | Z3.Solver.UNKNOWN ->
-            (* UNSAT or UNKNOWN: remove current assignment and retries *)
-            Z3.Solver.pop solver 1;
-            None
-        | Z3.Solver.SATISFIABLE ->
-            (* We found the assignment, we return it and leave it in the solver *)
-            Some random_assignments)
+        (* Symbolic sizes can't be randomized: no assignment, so we decline *)
+        Option.bind (randomize_universal_vars ctx vars)
+          ~f:(fun random_assignments ->
+            Z3.Solver.push solver;
+            (* Checks if the assignment validates has_model_p2 *)
+            Z3.Solver.add solver random_assignments;
+            match Z3.Solver.check solver [] with
+            | Z3.Solver.UNSATISFIABLE | Z3.Solver.UNKNOWN ->
+                (* UNSAT or UNKNOWN: remove current assignment and retries *)
+                Z3.Solver.pop solver 1;
+                None
+            | Z3.Solver.SATISFIABLE ->
+                (* We found the assignment, we return it and leave it in the solver *)
+                Some random_assignments))
     |> Result.of_option ~error:NotFound
   in
   (* Checks if the assignemnt validates has_model_p1 *)
