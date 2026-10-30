@@ -162,6 +162,38 @@ let coefficient_of_model (ctx : Z3.context) (model : Z3.Model.model)
   in
   go [] bool_consts
 
+(** Every assignment of [n] booleans, as lists of Z3 literals. *)
+let rec all_bool_assignments (ctx : Z3.context) (n : int) :
+    Z3.Expr.expr list list =
+  if n = 0 then [ [] ]
+  else
+    let rest = all_bool_assignments ctx (n - 1) in
+    List.concat_map
+      [ Z3.Boolean.mk_true ctx; Z3.Boolean.mk_false ctx ]
+      ~f:(fun lit -> List.map rest ~f:(fun tl -> lit :: tl))
+
+(** Bounds every coefficient function in [decls] to [-(m-1) .. m-1] for every
+    boolean assignment, [m] the smallest of [moduli].
+
+    Under [mod m] a coefficient only matters modulo [m], so with a single
+    modulus this rules out no inverse. With several, it is what stops the solver
+    from answering with coefficients that are right only modulo every one of
+    them at once (CRT-style), such as [b = -60, a_x = -119] for [{3, 4, 5}],
+    which no check against another modulus would accept. *)
+let coefficient_bounds (ctx : Z3.context) ~(n_bools : int) ~(moduli : int list)
+    (decls : Z3.FuncDecl.func_decl list) : Z3.Expr.expr list =
+  let m = List.min_elt moduli ~compare:Int.compare |> Option.value_exn in
+  let upper = Z3.Arithmetic.Integer.mk_numeral_i ctx (m - 1) in
+  let lower = Z3.Arithmetic.Integer.mk_numeral_i ctx (-(m - 1)) in
+  List.concat_map decls ~f:(fun decl ->
+      List.map (all_bool_assignments ctx n_bools) ~f:(fun assignment ->
+          let coeff = Z3.FuncDecl.apply decl assignment in
+          Z3.Boolean.mk_and ctx
+            [
+              Z3.Arithmetic.mk_le ctx lower coeff;
+              Z3.Arithmetic.mk_le ctx coeff upper;
+            ]))
+
 (** Searches for an inverse of [f] in [x], one inverse shared by all
     [instances]:
     [exists f_inv. /\_i forall x, params. dom_i -> inverse_property].
@@ -169,15 +201,17 @@ let coefficient_of_model (ctx : Z3.context) (model : Z3.Model.model)
     For an integer [x] the inverse is affine (see {!affine_coefficients}) and,
     on [SATISFIABLE], the coefficients found are returned as a candidate. A
     [SATISFIABLE] answer is a proof by itself at the moduli of the instances.
-    For a boolean or real [x] the inverse is an uninterpreted function, the
-    solver is smart enough to find it, and there is no candidate. *)
+    When every instance has a modulus, the coefficients are bounded (see
+    {!coefficient_bounds}). For a boolean or real [x] the inverse is an
+    uninterpreted function, the solver is smart enough to find it, and there is
+    no candidate. *)
 let search_inverse (ctx : Z3.context) ~(params : annotated_identifier list)
     ~(x : annotated_identifier) (instances : search_instance list) :
     Z3.Solver.status * affine_coefficients option =
   let vars = List.map (x :: params) ~f:(mk_ident_const ctx) in
-  (* The inverse, given the modulus of an instance, and how to read it back from
-     a model. *)
-  let f_inv_of_instance, read_candidate =
+  (* The inverse, given the modulus of an instance, constraints on its unknowns,
+     and how to read it back from a model. *)
+  let f_inv_of_instance, constraints, read_candidate =
     match x.tau.var_type |> get_basic_type |> Option.value_exn with
     | TPair _ -> failwith "Pair types in invertible matches not supported"
     | (TReal | TBoolean) as tau_x ->
@@ -190,7 +224,7 @@ let search_inverse (ctx : Z3.context) ~(params : annotated_identifier list)
                   (y.tau.var_type |> get_basic_type |> Option.value_exn)))
             sort_x
         in
-        (Fn.const (Z3.FuncDecl.apply f_inv), Fn.const None)
+        (Fn.const (Z3.FuncDecl.apply f_inv), [], Fn.const None)
     | TIntegerBounded _ | TInteger ->
         let params_bool, params_int =
           List.partition_tf (x :: params) ~f:is_bool_typed
@@ -221,13 +255,23 @@ let search_inverse (ctx : Z3.context) ~(params : annotated_identifier list)
                  ~f:(Z3.Arithmetic.Integer.mk_numeral_i ctx))
             coeffs
         in
+        (* Without a mod (a TInteger x) there is no range a coefficient can be
+           reduced to, so bounding it could rule out the inverse. *)
+        let constraints =
+          match List.map instances ~f:(fun i -> i.modulus) |> Option.all with
+          | None | Some [] -> []
+          | Some moduli ->
+              coefficient_bounds ctx ~n_bools:(List.length params_bool) ~moduli
+                (b_decl :: a_decls)
+        in
         let read_candidate model =
           let read = coefficient_of_model ctx model bool_consts in
           Some { b = read b_decl; a = List.map a_decls ~f:read }
         in
-        (f_inv_of_instance, read_candidate)
+        (f_inv_of_instance, constraints, read_candidate)
   in
   let solver = mk_timed_solver ctx in
+  Z3.Solver.add solver constraints;
   List.iter instances ~f:(fun instance ->
       let impl =
         Z3.Boolean.mk_implies ctx instance.dom
