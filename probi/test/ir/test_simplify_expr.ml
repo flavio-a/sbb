@@ -83,3 +83,20 @@ let%expect_test "modular arithmetic rewrite exposes a trivial equality" =
   binop Equal (binop Plus (x1 % 5) x2 % 5) (binop Plus x1 x2 % 5)
   |> simplify_expr |> Show.expr;
   [%expect {| true |}]
+
+(* Modulo a size n the result is bounded by n, though n itself is a plain Int;
+   modulo any other Int variable it stays unbounded. *)
+let%expect_test "modulo a size is bounded by the size" =
+  let n = id_e (size_ident "n") in
+  let k = var_e "k" (TIntegerBounded (BVar "n")) in
+  let show e = (recompute_types e).tau |> Show.basic_var_type in
+  show (binop Mod (binop Plus k x1) n);
+  show (binop Mod (binop Plus k x1) x2);
+  show (binop Plus k k);
+  show (ternary TInteger (var_e "c" TBoolean) k k);
+  [%expect {|
+    Int[n]
+    Int
+    Int
+    Int[n]
+    |}]

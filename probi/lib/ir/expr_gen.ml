@@ -265,7 +265,8 @@ let rec normalize_equalities (ops : 'd d_ops) (b : 'd typed_expr) :
 
 (** Recompute types of compound expressions.
 
-    - updates bounds on integers when they are known (eg. modulo a constant) *)
+    - updates bounds on integers when they are known (eg. modulo a constant, or
+      modulo a size [n], which gives [Int[n]]) *)
 let rec recompute_types (e : 'd typed_expr) : 'd typed_expr =
   match e.expr with
   | Id x ->
@@ -309,9 +310,13 @@ let rec recompute_types (e : 'd typed_expr) : 'd typed_expr =
                 TInteger
             | TInteger, _ | _, TInteger -> TInteger
             | _, _ -> failwith "typecheck failure")
-        | Mod ->
-            (* By cases, you can observe that the bound is the same as the bound on e2 *)
-            e2.tau
+        | Mod -> (
+            match e2.expr with
+            (* A size n is typed Int, but [e % n] lies in [0, n) *)
+            | Id n when is_size_variable n -> TIntegerBounded (BVar n.id)
+            | _ ->
+                (* By cases, you can observe that the bound is the same as the bound on e2 *)
+                e2.tau)
         | And | Or | Xor | Equal | NotEqual | LessOrEqual | LessThan
         | GreaterOrEqual | GreaterThan ->
             TBoolean
