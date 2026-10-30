@@ -4,6 +4,7 @@
 %token ENTAILS "|-"
 %token VAR_UNIVERSAL "@universal"
 %token VAR_PROBABILITY "@prob"
+%token VAR_SIZE "@size"
 
 %type <Ast.Types.variables_types> variables_types
 %type <Ast.Types.distribution_definitions> distribution_definitions
@@ -39,6 +40,7 @@ var_annotation:
   | { VarProgram }
   | "@universal" { VarUniversal }
   | "@prob" { VarProbability }
+  | "@size" { VarSize }
 
 variables_types:
   | separator

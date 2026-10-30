@@ -74,7 +74,7 @@ let convert_distribution ?(_disallowed_qualifiers : var_qualifier list = [])
         errorf "Variable %s in %s should be a real variable" i.id
           (ASyntax.show_distribution mu)
   | Uniform b ->
-      let%map b' = Types.convert_int_bound b in
+      let%map b' = Types.convert_int_bound var_types b in
       Uniform b'
   | Id i -> (
       match List.Assoc.find ~equal:equal_identifier var_types i with

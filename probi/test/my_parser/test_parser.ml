@@ -156,3 +156,25 @@ let%expect_test _ =
     ok
     parse error
     |}]
+
+(* Symbolic sizes parse to [BVar]. *)
+let%expect_test _ =
+  let src =
+    "// t\nn : Int @size\nx : Int[n]\n%\n%\n\n%\n\n(x ~ U(n))\n|-\n[true]\n"
+  in
+  let lexbuf = Lexing.from_string src in
+  let _, (pf : My_parser.Parsed_file_t.parsed_file_ast) =
+    My_parser.File_parser.main My_parser.Lexer.next_token lexbuf
+  in
+  List.iter pf.ast_variables_types ~f:(fun (x, tau) ->
+      Show.line (x ^ " : " ^ Ast.Types.show_annotated_var_type tau));
+  Show.line
+    (if equal_assertion pf.ast_p (Dist ((Id "x", 1), Uniform (BVar "n"))) then
+       "ok"
+     else "mismatch");
+  [%expect
+    {|
+    n : { Types.var_type = Int; qualifier = Types.VarSize }
+    x : { Types.var_type = Int[n]; qualifier = Types.VarProgram }
+    ok
+    |}]

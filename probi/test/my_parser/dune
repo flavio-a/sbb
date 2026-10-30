@@ -1,6 +1,6 @@
 (library
  (name test_my_parser)
- (libraries ir ast ir_of_ast my_parser test_common)
+ (libraries ir ast ir_of_ast my_parser solver test_common)
  (inline_tests)
  (preprocess
   (pps ppx_expect)))

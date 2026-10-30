@@ -35,6 +35,7 @@ rule next_token = parse
   (* | "%"                                   { SECTIONEND } *)
   | "@universal"                          { VAR_UNIVERSAL }
   | "@prob"                               { VAR_PROBABILITY }
+  | "@size"                               { VAR_SIZE }
 
   | '='                                   { EQUAL }
   | "!="                                  { NOTEQUAL }

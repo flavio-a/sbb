@@ -40,7 +40,7 @@ let check_single_assertion_definitions (var_types : variables_environment)
         let%map ps' = List.map ~f:(go var_types) ps |> Or_error.all in
         Star ps' |> aoat
     | Exist (x, t, p) ->
-        let%bind t' = Types.convert_var_type t in
+        let%bind t' = Types.convert_var_type var_types t in
         let%map p' =
           go
             (List.Assoc.add ~equal:equal_identifier var_types x
