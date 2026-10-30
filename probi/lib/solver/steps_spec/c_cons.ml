@@ -30,7 +30,7 @@ let expr_common = some_intersection ~equal:equal_typed_expr
     [Λ, C v <- eta, ∀ w ▹ Γ, [w = r]; P' ⊢ Q'], ie. [P' ⊢ Q'[w := r]], which the
     normalizing [As_rewrite] performs on the next round. The distributions are
     not compared: [etaq] is [eta] when [r] is invertible in [v] on a uniform
-    [eta] (UNIF-TRANS, applied on the goal's side), and [r_# eta] when [r] is
+    [eta] (UNIF-TRANS, applied on the goal's side), and [eta >>= r] when [r] is
     injective (a push-forward, which then shows up as a [Bind]). That is what
     makes skipping the check sound, and it is the caller's to guarantee -- the
     rule trusts the match, it does not re-check.
@@ -48,8 +48,9 @@ let c_cons_inner ?(binder : typed_expr option) ~(only_invertible : bool)
   (* If "only_invertible" looks for an expression in the intersection *)
   let%bind () =
     Option.some_if
-      ((not only_invertible)
-      || expr_common (partition_exprs p_cond) (partition_exprs q_cond))
+      (if only_invertible then
+         expr_common (partition_exprs p_cond) (partition_exprs q_cond)
+       else true)
       ()
   in
   let tau_v : annotated_var_type =

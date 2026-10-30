@@ -82,7 +82,7 @@ let conditioning_helper_p prog_vars lambda gamma' q' (v : string) p_match ps' :
         (c_unit_r e mu v', None)
     | DMConditioning (cond, r) -> (cond, Some r)
   in
-  (* C-FRAME-L *)
+  (* C-FRAME *)
   let p' = c_frame p_cond ps' in
   (* C-CONS. It can refuse on the C-UNIT-R side -- the match established that
      P justifies Q's expression, not that the two conditionings line up -- so
@@ -92,7 +92,7 @@ let conditioning_helper_p prog_vars lambda gamma' q' (v : string) p_match ps' :
   |> of_option ~error:QNotStep
 
 (* Applies unifiers, C-UNIT-R in Q, C-FRAME in Q (if possible), C-UNIT-R in P
-   and C-FRAME-L in P and finally C-CONS. *)
+   and C-FRAME in P and finally C-CONS. *)
 let conditioning_helper_inner_q prog_vars lambda gamma qs q'_cond idx p p_match
     ps' unifiers : step_inner_output step_stmonad =
   let rest_precise = List.for_alli qs ~f:(fun i q -> i = idx || q.precise) in
@@ -104,7 +104,7 @@ let conditioning_helper_inner_q prog_vars lambda gamma qs q'_cond idx p p_match
     let qs_others = List.filteri qs' ~f:(fun i _ -> i <> idx) in
     let q'_framed = c_frame q'_cond qs_others in
     (* This state will match the conditioning case of make_step_q *)
-    (* C-UNIT-R and C-FRAME-L in P, then C-CONS *)
+    (* C-UNIT-R and C-FRAME in P, then C-CONS *)
     conditioning_helper_p prog_vars lambda gamma' q'_framed q'_cond.v p_match
       ps'
     >>| fun goal -> SIStop goal
@@ -320,7 +320,6 @@ let make_step_q ~(push_forward : bool) (ctx : Z3.context) (state : goal) :
               ctx lambda gamma p e eta)
       with
       | Some found -> apply_top_conditioning_match state v found
-      (* Fallback to SMT *)
       | None -> fail QNotStep)
   | Star qs ->
       make_all_steps_q_inner ~push_forward ctx

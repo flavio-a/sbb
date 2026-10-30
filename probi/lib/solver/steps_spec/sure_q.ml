@@ -52,17 +52,17 @@ let inspect_current (gamma : typed_expr list) (p : assertion)
       if is_existential_variable x then return (ExistsDefEq { p'; gamma'; q' })
       else return (DefEq { p'; gamma'; q'; expr = e })
 
-(** Implements [P ⊢ |E<i>| * Q] iff [P ⊢ |E<i>|] and [P * |E<i>| ⊢ Q], but only
-    when this doesn't introduce existential variables in [P].
+(** Implements [P ⊢ |E| * Q] iff [P ⊢ |E|] and [P * |E| ⊢ Q], but only when this
+    doesn't introduce existential variables in [P].
 
-    Specifically, this means we only proceed if [|E<i>|] has no evars or if it's
-    a definition equality.
-    - if [|E<i>|] has no evars, we produce the two output goals [P ⊢ |E<i>|] and
-      [P * |E<i>| ⊢ Q]
-    - if [|E<i>|] is a definition equality [|(x = R)<i>|], we check if
-      [P[x <- R]] contains evars. If not, we produce the two output goals
-      [P ⊢ |E<i>|] and [P[x <- R] ⊢ Q[x <- R]] (this is equivalent to applying
-      AS-REWRITE in the second goal). *)
+    Specifically, this means we only proceed if [|E|] has no evars or if it's a
+    definition equality.
+    - if [|E|] has no evars, we produce the two output goals [P ⊢ |E|] and
+      [P * |E| ⊢ Q]
+    - if [|E|] is a definition equality [|x = R|], we check if [P[x <- R]]
+      contains evars. If not, we produce the two output goals [P ⊢ |E|] and
+      [P[x <- R] ⊢ Q[x <- R]] (this is equivalent to applying AS-REWRITE in the
+      second goal). *)
 let sure_q (state : goal) : step_output =
   let { prog_vars; lambda; gamma; p; q } = state in
   (* Goes through Q looking for sure/pure assertions *)
