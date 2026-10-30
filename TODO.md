@@ -56,11 +56,20 @@
       - a premise conditioning `C eta -> v . |E = v| * B` is a leaf `E ~ eta` too, consumed whole (no injectivity needed, unlike through C-CONS); several partition expressions of one conditioning share a component, the `Bind` body reads them as the same projection. Not exercised by the corpus
       - [ ] offer it for `*`-conjuncts / as a pass of `find_matching_distr`. Consumes several leaves, so as backtrackable alternatives like `Push_forward_step`
 - [ ] `ot-unif` intermittently answers `SMTFailure` after ~32s instead of solving in ~6s
+  - not seen since the inverse's coefficients are bounded and `ot-unif` declares its integers `Int[4]`: it solves in ~0.15s, without the 3s `unknown` it used to pay
 - [ ] `ot-indep-inspired` takes either ~0.3s or ~3.3s depending on the build, not on the code path
+  - with the inverse's coefficients bounded it takes ~0.24s; whether the coin flip is gone has not been measured
   - one UNIF-TRANS query (is `m0 + (vq ? x : r0) % 32` invertible in `x`: no) is answered `unsat` by Z3 in 0.08s in some binaries and hits the 3s `invert_functions_timeout` (`unknown`) in others; the 17 queries asked are the same. Adding an unrelated print to the binary flips it. Z3's quantified mod-arithmetic is fragile, not the solver
   - roughly 1 run in 10, in every `--push-forward` mode (1/15 with `off`, 2/15 with `backtracking`), so it is not the push-forward step
   - a Z3 coin flip on a query that runs out the whole `--invert-functions-timeout`: raising the budget to 8s does not help, it only makes every run proportionally slower. The 3s of `invert_functions_timeout` reduces the rate rather than removing it
   - `check-no-regression.sh` reports it as a regression when it happens
+- [x] invertibility: split the inverse search (`Invert_functions.search_inverse`) from checking a candidate (`check_candidate`)
+  - the search shares one affine inverse between several concrete moduli, with coefficients bounded by the smallest; the check is quantifier-free and takes the modulus as a Z3 term, so it can be symbolic
+  - `is_invertible` runs only the search, at the modulus of `x`'s type: at a concrete modulus SAT is already a proof
+  - first half of symbolic sizes (`U(n)`, `Int[n]`); the check is only reached from tests until `n` exists
+- [ ] infer `Int[N]` for `x` from `x ~ µ` with `µ : Distr(Int[N])`, or from `x ~ U(N)`
+  - today the inputs declare it (`ot-unif`, `otp-unary-scale-up`); an `Int` param leaves the invertibility query unbounded, which is slower and less stable at a concrete modulus and makes the check against a symbolic one fail
+  - independent of the rest of the symbolic-sizes work
 - [x] frame inference
   - [x] le with randomized universal variables
   - [x] search for irrelevant *-disjuncts in P
