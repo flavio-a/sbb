@@ -539,7 +539,7 @@ let simplify_expr (ops : 'd d_ops) (e : 'd typed_expr) : 'd typed_expr =
 let rec fv_expr (ops : 'd d_ops) (a : 'd typed_expr) : var_set =
   let go = fv_expr ops in
   match a.expr with
-  | Id x -> singleton (module String) x.id
+  | Id x -> Freevars.fv_identifier x
   | ValI _ | ValB _ | ValR _ -> empty (module String)
   | Unop (_, a1) -> go a1
   | Binop (_, a1, a2) -> union (go a1) (go a2)

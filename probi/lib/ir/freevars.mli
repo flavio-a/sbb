@@ -18,3 +18,10 @@ val fresh_name : ?prefix:string -> var_set -> string
     Returns [prefix] itself when it is already fresh, and only otherwise draws
     from a global counter. Callers that need a name distinct from [prefix] must
     put [prefix] in the set. *)
+
+val fv_identifier : Types.annotated_identifier -> var_set
+(** Free variables of an identifier occurrence: the identifier itself plus the
+    size variables its type mentions (so [x : Int[n]] has fv [{x, n}]). *)
+
+val fv_int_bound : Types.int_bound -> var_set
+(** The size variable named by a bound, if any. *)

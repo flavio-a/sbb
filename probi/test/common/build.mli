@@ -31,6 +31,9 @@ val ident :
 (** A variable of basic type. Defaults to a program variable with no world
     index. *)
 
+val size_ident : string -> annotated_identifier
+(** A size variable: an [Int] qualified [VarSize]. *)
+
 val dist_ident :
   ?qualifier:var_qualifier -> string -> basic_var_type -> annotated_identifier
 (** A variable of distribution type, over the given output type. Defaults to

@@ -23,6 +23,7 @@ let goal_of_parsed_file (parsed_file : parsed_file_ir) : goal =
               id
               (show_var_qualifier x.qualifier)
             |> failwith
+        | VarSize -> failwith "VarSize: not yet supported in Λ"
         | VarProgram -> Second (id, x.var_type)
         | VarUniversal -> First (QIUniversal (id, x.var_type)))
   in

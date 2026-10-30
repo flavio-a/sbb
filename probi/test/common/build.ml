@@ -9,6 +9,9 @@ let ident ?idx ?(qualifier = VarProgram) (id : string) (tau : basic_var_type) :
     annotated_identifier =
   { id; idx; tau = { var_type = TBasic tau; qualifier } }
 
+let size_ident (id : string) : annotated_identifier =
+  ident ~qualifier:VarSize id TInteger
+
 let dist_ident ?(qualifier = VarUniversal) (id : string) (tau : basic_var_type)
     : annotated_identifier =
   { id; idx = None; tau = { var_type = TDistribution tau; qualifier } }

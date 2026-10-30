@@ -53,9 +53,15 @@ type var_type =
    instantiation), so an equality between a conditioning variable and any
    other must define the other in terms of it. `Steps_spec.C_cons` relies on
    this when it relates a goal's binder `w` (universal) to P's `v` through
-   `[w = v]`. *)
+   `[w = v]`.
+
+   `VarSize` comes right after `VarBind`, also at the least-definable end: a
+   size variable `n` (a universally quantified Int, always >= 1) is mentioned
+   inside types (`Int[n]`, `U(n)`), so the solver must never rename,
+   substitute, or define it through an equality. *)
 type var_qualifier =
   | VarBind
+  | VarSize
   | VarConditioning
   | VarUniversal
   | VarProgram
@@ -109,6 +115,22 @@ let is_universal_vartype (tau : annotated_var_type) : bool =
 
 let is_universal_variable (x : annotated_identifier) : bool =
   is_universal_vartype x.tau
+
+let is_size_variable (x : annotated_identifier) : bool =
+  equal_var_qualifier VarSize x.tau.qualifier
+
+let size_vars_of_int_bound (b : int_bound) : identifier list =
+  match b with BConst _ -> [] | BVar n -> [ n ]
+
+let rec size_vars_of_basic_type (tau : basic_var_type) : identifier list =
+  match tau with
+  | TBoolean | TInteger | TReal -> []
+  | TIntegerBounded b -> size_vars_of_int_bound b
+  | TPair (tau1, tau2) ->
+      size_vars_of_basic_type tau1 @ size_vars_of_basic_type tau2
+
+let size_vars_of_var_type (tau : var_type) : identifier list =
+  match tau with TBasic t | TDistribution t -> size_vars_of_basic_type t
 
 let is_existential_vartype (tau : annotated_var_type) : bool =
   equal_var_qualifier VarExistential tau.qualifier

@@ -76,6 +76,9 @@ let randomize_universal_vars (ctx : Z3.context) (vars : variables_environment) :
   let assignments : Z3.Expr.expr list option list =
     List.filter_map vars ~f:(fun (x, tau) ->
         match tau with
+        | { qualifier = VarSize; _ } ->
+            (* Types depend on a size, so it can't be sampled independently. *)
+            Some None
         | { var_type = TBasic var_type; qualifier = VarUniversal } ->
             Some
               (Option.map (get_random_value ctx var_type) ~f:(fun v ->

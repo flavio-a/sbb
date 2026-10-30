@@ -43,3 +43,11 @@ let fresh_name ?(prefix : string = "fresh") (varset : var_set) : identifier =
       if Set.mem varset fresh then get_new () else fresh
     in
     get_new ()
+
+(** Free variables of an identifier occurrence: the identifier itself plus the
+    size variables its type mentions. *)
+let fv_identifier (x : annotated_identifier) : var_set =
+  union (singleton x.id) (of_list (size_vars_of_var_type x.tau.var_type))
+
+(** Free variables of an [int_bound]: the size variable it names, if any. *)
+let fv_int_bound (b : int_bound) : var_set = of_list (size_vars_of_int_bound b)

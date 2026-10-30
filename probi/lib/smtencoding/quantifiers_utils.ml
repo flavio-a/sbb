@@ -57,11 +57,20 @@ let wrap_in_universal_vars (ctx : context) (vars : variables_environment)
   let u_vars, u_constrs =
     List.filter_map vars ~f:(fun (v, tau) ->
         Option.some_if
-          (equal_var_qualifier VarUniversal tau.qualifier)
+          (equal_var_qualifier VarUniversal tau.qualifier
+          || equal_var_qualifier VarSize tau.qualifier)
           (match tau.var_type with
           | TBasic var_type ->
               (* TODO: to understand if I should include constraints for, eg. bounded integers *)
-              (leaves (mk_basic_const ctx var_type v), Boolean.mk_true ctx)
+              let constr =
+                (* A size variable is an Int that is always >= 1. *)
+                if equal_var_qualifier VarSize tau.qualifier then
+                  Z3.Arithmetic.mk_ge ctx
+                    (as_scalar (mk_basic_const ctx var_type v))
+                    (Z3.Arithmetic.Integer.mk_numeral_i ctx 1)
+                else Boolean.mk_true ctx
+              in
+              (leaves (mk_basic_const ctx var_type v), constr)
           | TDistribution var_type ->
               universal_distribution_to_vars ctx v var_type))
     |> List.unzip

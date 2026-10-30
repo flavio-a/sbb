@@ -389,13 +389,14 @@ let support_of_distribution (mu : distribution) : distribution_support =
 let rec fv_distribution (mu : distribution) : var_set =
   match mu with
   | BernoulliF _ -> empty
-  | BernoulliI x -> singleton x.id
-  | DeltaI x -> singleton x.id
-  | Uniform _ | DeltaV _ -> empty
+  | BernoulliI x -> fv_identifier x
+  | DeltaI x -> fv_identifier x
+  | Uniform b -> fv_int_bound b
+  | DeltaV _ -> empty
   | IndepProd (mu1, mu2) -> union (fv_distribution mu1) (fv_distribution mu2)
   | Marginal (mu, _) -> fv_distribution mu
   | Bind (x, mu, e) -> union (fv_distribution mu) (remove (fv_pure_expr e) x)
-  | Id x -> singleton x.id
+  | Id x -> fv_identifier x
 
 let rec fv_annotated_distribution (mu : distribution) :
     annotated_identifier list =

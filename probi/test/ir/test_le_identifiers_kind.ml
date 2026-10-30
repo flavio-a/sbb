@@ -25,3 +25,23 @@ let%expect_test _ =
     (ident ~qualifier:VarUniversal "x" TBoolean)
     (ident ~qualifier:VarUniversal "y" TBoolean);
   [%expect {| true |}]
+
+(* A size is never the definiendum of an equality: [le size other] is false and
+   [le other size] is true for a universal, program, existential or conditioning
+   variable, so the other variable always goes on the left. *)
+let%expect_test _ =
+  let n = size_ident "n" in
+  Base.List.iter [ VarUniversal; VarProgram; VarExistential; VarConditioning ]
+    ~f:(fun q ->
+      let x = ident ~qualifier:q "x" TInteger in
+      Show.line
+        (Stdlib.string_of_bool (le_identifiers_kind n x)
+        ^ " "
+        ^ Stdlib.string_of_bool (le_identifiers_kind x n)));
+  [%expect
+    {|
+    false true
+    false true
+    false true
+    false true
+    |}]

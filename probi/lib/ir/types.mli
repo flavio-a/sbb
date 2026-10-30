@@ -23,9 +23,15 @@ type var_type = TBasic of basic_var_type | TDistribution of basic_var_type
     the definiendum, later constructors being defined in terms of earlier ones.
     [VarBind] qualifies the variable bound by a [Distribution.Bind] -- local to
     that distribution's body, and never the left-hand side of a definitional
-    equality -- so it sits at the least-definable end. *)
+    equality -- so it sits at the least-definable end.
+
+    [VarSize] qualifies a size variable: a universally quantified [Int], always
+    [>= 1], that appears inside types ([Int[n]], [U(n)]) through [BVar]. The
+    solver must never rename, substitute or define it, so it sits right after
+    [VarBind], also at the least-definable end. *)
 type var_qualifier =
   | VarBind
+  | VarSize
   | VarConditioning
   | VarUniversal
   | VarProgram
@@ -59,7 +65,24 @@ val get_distribution_output_type : var_type -> basic_var_type option
 
 val get_identifier_idx : int option -> int
 val is_program_vartype : annotated_var_type -> bool
+
 val is_universal_variable : annotated_identifier -> bool
+(** Whether this is a [VarUniversal] variable. [false] for [VarSize], even
+    though a size is semantically a universal [Int]: callers that treat
+    universals as free to sample, substitute or define must not touch sizes. *)
+
+val is_size_variable : annotated_identifier -> bool
+(** Whether this is a [VarSize] variable. *)
+
+val size_vars_of_int_bound : int_bound -> identifier list
+(** The size variable named by a bound, if any. *)
+
+val size_vars_of_basic_type : basic_var_type -> identifier list
+(** Size variables mentioned in a type (through [TPair] too), with repeats. *)
+
+val size_vars_of_var_type : var_type -> identifier list
+(** As {!size_vars_of_basic_type}, through [TDistribution]. *)
+
 val is_existential_variable : annotated_identifier -> bool
 val is_condition_variable : annotated_identifier -> bool
 
