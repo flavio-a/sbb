@@ -238,6 +238,79 @@ let%expect_test "noinv_x_first_b % 16: (.. + (vq ? x : r1)) % 16, solving for x"
   [%expect {| false |}]
 
 (* ========================================================================== *)
+(* Candidate search and check *)
+
+(* is_invertible only runs search_inverse. These test the search together with
+   check_candidate, which verifies a candidate inverse without quantifiers, so
+   that part 2 of the symbolic-sizes work can check it against a symbolic
+   modulus. Here every modulus is concrete. *)
+
+let show_status (status : Z3.Solver.status) : unit =
+  (match status with
+    | Z3.Solver.SATISFIABLE -> "SATISFIABLE"
+    | Z3.Solver.UNSATISFIABLE -> "UNSATISFIABLE"
+    | Z3.Solver.UNKNOWN -> "UNKNOWN")
+  |> Show.line
+
+let int_numeral (n : int) : Z3.Expr.expr =
+  Z3.Arithmetic.Integer.mk_numeral_i ctx n
+
+(* The candidate found for inv_b % 4 passes the check at the same modulus:
+   check_candidate agrees with the search it complements. *)
+let%expect_test "the candidate found for inv_b % 4 checks at modulus 4" =
+  let c = ident "c" TBoolean in
+  let m0 = ident "m0" (TIntegerBounded 4) in
+  let m1 = ident "m1" (TIntegerBounded 4) in
+  let r1d = ident "r1d" (TIntegerBounded 4) in
+  let e =
+    binop Mod
+      (binop Plus
+         (ternary (TIntegerBounded 4) (id_e c) (id_e m1) (id_e m0))
+         (id_e r1d))
+      (int_e 4)
+  in
+  let params = [ c; m0; m1 ] in
+  let instance =
+    Smtencoding.Invert_functions.instance_of_expr ctx e params r1d
+  in
+  let status, candidate =
+    Smtencoding.Invert_functions.search_inverse ctx ~params ~x:r1d [ instance ]
+  in
+  show_status status;
+  Smtencoding.Invert_functions.check_candidate ctx ~f:instance.f
+    ~dom:instance.dom ~x:r1d ~params
+    ~modulus:(Some (int_numeral 4))
+    ~assumptions:[]
+    (Option.value_exn candidate)
+  |> show_status;
+  [%expect {|
+    SATISFIABLE
+    UNSATISFIABLE
+    |}]
+
+(* otp: (x + vq) % 4. The inverse is (v - vq) % 4; the check rejects (v + vq)
+   % 4, which only agrees with it when vq is 0 or 2. *)
+let%expect_test "check_candidate on the right and a wrong inverse of otp % 4" =
+  let x = ident "x" (TIntegerBounded 4) in
+  let vq = ident "vq" (TIntegerBounded 4) in
+  let e = binop Mod (binop Plus (id_e x) (id_e vq)) (int_e 4) in
+  let instance = Smtencoding.Invert_functions.instance_of_expr ctx e [ vq ] x in
+  let check (a_vq : int) =
+    Smtencoding.Invert_functions.check_candidate ctx ~f:instance.f
+      ~dom:instance.dom ~x ~params:[ vq ]
+      ~modulus:(Some (int_numeral 4))
+      ~assumptions:[]
+      { b = int_numeral 0; a = [ int_numeral 1; int_numeral a_vq ] }
+    |> show_status
+  in
+  check (-1);
+  check 1;
+  [%expect {|
+    UNSATISFIABLE
+    SATISFIABLE
+    |}]
+
+(* ========================================================================== *)
 (* is_injective *)
 
 (* von-neumann-extractor-obiwan: P owns `C mu -> l . |len = l|` and Q wants

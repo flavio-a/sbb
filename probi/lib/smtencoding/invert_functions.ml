@@ -42,119 +42,236 @@ let mk_constraint_of_type (ctx : Z3.context) (x : annotated_identifier) :
   | TReal -> (Z3.Arithmetic.Real.mk_sort ctx, Z3.Boolean.mk_true ctx)
   | TPair _ -> failwith "Pair types in invertible matches not supported"
 
-(** Declares a function f that is equal to a linear function for each assignment
-    of boolean parameters. Coefficients are created once from [params] and
-    captured in the returned closure, so repeated calls to the closure share the
-    same coefficients. *)
-let define_f_linear ?(p : int option = None) (ctx : Z3.context)
-    (params : annotated_identifier list) (x : annotated_identifier) :
-    Z3.Expr.expr list -> Z3.Expr.expr =
-  (* Split params by type to determine the shape of the coefficient functions. *)
-  let params_bool, params_int =
-    List.partition_tf (x :: params) ~f:(fun y ->
-        get_basic_type y.tau.var_type
-        |> Option.value_exn
-        |> equal_basic_var_type TBoolean)
-  in
-  let bool_sort = Z3.Boolean.mk_sort ctx in
-  let params_bool_sorts = List.map params_bool ~f:(Fn.const bool_sort) in
-  let int_sort = Z3.Arithmetic.Integer.mk_sort ctx in
-  (* Coefficients are created once here, at declaration time. *)
-  let mk_coefficient prefix =
-    Z3.FuncDecl.mk_fresh_func_decl ctx prefix params_bool_sorts int_sort
-  in
-  let b_decl = mk_coefficient "b" in
-  let a_decls = List.map params_int ~f:(fun _ -> mk_coefficient "a") in
-  (* The closure captures the fixed coefficient declarations and applies them
-     to the actual Z3 expressions supplied at call time. *)
-  fun (actual_params : Z3.Expr.expr list) ->
-    let actual_params_bool, actual_params_int =
-      List.partition_tf actual_params ~f:(fun e ->
-          Z3enums.int_of_sort_kind (Z3.Sort.get_sort_kind (Z3.Expr.get_sort e))
-          = Z3enums.int_of_sort_kind Z3enums.BOOL_SORT)
-    in
-    let apply_to_bool f = Z3.FuncDecl.apply f actual_params_bool in
-    let b = apply_to_bool b_decl in
-    let a_time_x_s =
-      List.map2_exn a_decls actual_params_int ~f:(fun a_decl x ->
-          let a = apply_to_bool a_decl in
-          Z3.Arithmetic.mk_mul ctx [ a; x ])
-    in
-    let f_linear = Z3.Arithmetic.mk_add ctx (b :: a_time_x_s) in
-    match p with
-    | None -> f_linear
-    | Some n ->
-        Z3.Arithmetic.Integer.mk_mod ctx f_linear
-          (Z3.Arithmetic.Integer.mk_numeral_i ctx n)
+(** The Z3 constant standing for an identifier, of the sort of its type. *)
+let mk_ident_const (ctx : Z3.context) (y : annotated_identifier) : Z3.Expr.expr
+    =
+  Z3.Expr.mk_const_s ctx y.id
+    (mk_basic_sort ctx (y.tau.var_type |> get_basic_type |> Option.value_exn))
 
-let declare_f_inv (ctx : Z3.context) (params : annotated_identifier list)
-    (x : annotated_identifier) : Z3.Expr.expr list -> Z3.Expr.expr =
-  match x.tau.var_type |> get_basic_type |> Option.value_exn with
-  | TPair _ -> failwith "Pair types in invertible matches not supported"
-  | (TReal | TBoolean) as tau_x ->
-      (* The SMT solver is smart enough to figure out a boolan inverse *)
-      let sort_x = mk_basic_sort ctx tau_x in
-      let f_inv =
-        Z3.FuncDecl.mk_fresh_func_decl ctx "f-inv"
-          (sort_x
-          :: List.map params ~f:(fun y ->
-              mk_basic_sort ctx
-                (y.tau.var_type |> get_basic_type |> Option.value_exn)))
-          sort_x
-      in
-      Z3.FuncDecl.apply f_inv
-  | TIntegerBounded n -> define_f_linear ~p:(Some n) ctx params x
-  | TInteger -> define_f_linear ~p:None ctx params x
+let is_bool_typed (y : annotated_identifier) : bool =
+  get_basic_type y.tau.var_type
+  |> Option.value_exn
+  |> equal_basic_var_type TBoolean
 
-(** Given [(vq@2 + r1{1}) % 32] and [r1 : Bool], declares a function [f-inv] and
-    gives a constraint such that [f-inv] is the inverse in x of [f].*)
-let mk_f_inv_constr (ctx : Z3.context) (e : typed_expr)
-    (params : annotated_identifier list) (x : annotated_identifier) :
-    (Z3.Expr.expr list -> Z3.Expr.expr) * Z3.Expr.expr =
-  (* f must return the same sort as x *)
-  let f = mk_func_of_expr ctx e in
-  let sort_x =
-    mk_basic_sort ctx (x.tau.var_type |> get_basic_type |> Option.value_exn)
-  in
-  let f_inv = declare_f_inv ctx params x in
-  let expr_x = Z3.Expr.mk_const_s ctx x.id sort_x in
-  let all_vars_constrs =
-    x :: params
-    |> List.map ~f:(fun y ->
-        let sort, constr = mk_constraint_of_type ctx y in
-        (Z3.Expr.mk_const_s ctx y.id sort, constr))
-  in
+(** The property asked of a candidate inverse [f_inv] of [f] in [x]:
+    [x = f(f_inv(x)) /\ x = f_inv(f(x))].
+
+    [f_inv] takes the value to invert followed by the actual [params]. Shared by
+    {!search_inverse} and {!check_candidate}, which ask it with and without a
+    quantifier respectively. *)
+let inverse_property (ctx : Z3.context) ~(f : Z3.Expr.expr)
+    ~(x : annotated_identifier) ~(params : annotated_identifier list)
+    ~(f_inv : Z3.Expr.expr list -> Z3.Expr.expr) : Z3.Expr.expr =
+  let expr_x = mk_ident_const ctx x in
   let f_x (v : Z3.Expr.expr) = Z3.Expr.substitute_one f expr_x v in
   let f_inv_x (v : Z3.Expr.expr) =
-    f_inv (v :: (List.tl_exn all_vars_constrs |> List.map ~f:fst))
+    f_inv (v :: List.map params ~f:(mk_ident_const ctx))
   in
   let f_f_inv = Z3.Boolean.mk_eq ctx expr_x (f_x (f_inv_x expr_x)) in
   let f_inv_f = Z3.Boolean.mk_eq ctx expr_x (f_inv_x (f_x expr_x)) in
-  let impl =
-    Z3.Boolean.mk_implies ctx
-      (Z3.Boolean.mk_and ctx (List.map all_vars_constrs ~f:snd))
-      (Z3.Boolean.mk_and ctx [ f_f_inv; f_inv_f ])
-    |> z3_simplify_finv_expr ctx
-  in
-  (f_inv, mk_forall_expr ctx (List.map all_vars_constrs ~f:fst) impl)
+  Z3.Boolean.mk_and ctx [ f_f_inv; f_inv_f ]
 
-(** Asks the solver whether [e] is invertible in [x], at the current
-    [invert_functions_timeout]. The raw {!Z3.Solver.status}: [UNKNOWN] is the
-    solver running out of time, which is a different thing from [UNSATISFIABLE]
-    even though {!is_invertible} answers [false] to both. *)
-let ask_invertible (ctx : Z3.context) (e : typed_expr)
+type affine_coefficients = { b : Z3.Expr.expr; a : Z3.Expr.expr list }
+(** The coefficients of an affine inverse for an integer [x]:
+    [f_inv(v, ys) = (b + a_x * v + Σ a_y * y) mod M], with one [a] for each
+    integer among [x :: params], in that order.
+
+    Each coefficient is a term over the constants of the boolean params, so that
+    the inverse can pick different coefficients for each boolean assignment
+    (that is how [(c ? m1 : m0) + x] is inverted). In {!search_inverse} the
+    terms are unknown functions applied to those constants, in a candidate read
+    back from a model they are [ite]s over them. *)
+
+(** Applies affine coefficients to the actual arguments of [f_inv]. Only the
+    integer arguments are multiplied: the boolean ones are already inside the
+    coefficients. *)
+let apply_affine (ctx : Z3.context) ~(modulus : Z3.Expr.expr option)
+    (coeffs : affine_coefficients) (actual_params : Z3.Expr.expr list) :
+    Z3.Expr.expr =
+  let actual_params_int =
+    List.filter actual_params ~f:(fun e ->
+        Z3enums.int_of_sort_kind (Z3.Sort.get_sort_kind (Z3.Expr.get_sort e))
+        <> Z3enums.int_of_sort_kind Z3enums.BOOL_SORT)
+  in
+  let a_time_x_s =
+    List.map2_exn coeffs.a actual_params_int ~f:(fun a x ->
+        Z3.Arithmetic.mk_mul ctx [ a; x ])
+  in
+  let f_linear = Z3.Arithmetic.mk_add ctx (coeffs.b :: a_time_x_s) in
+  match modulus with
+  | None -> f_linear
+  | Some n -> Z3.Arithmetic.Integer.mk_mod ctx f_linear n
+
+type search_instance = {
+  f : Z3.Expr.expr;
+  dom : Z3.Expr.expr;
+  modulus : int option;
+}
+(** One quantified copy of the inverse search: [f] with the domain [dom] of its
+    variables, inverted through an affine template taken [mod modulus] (no [mod]
+    when [None]).
+
+    The modulus is concrete on purpose: the search only ever runs at concrete
+    moduli, and only {!check_candidate} sees a symbolic one. *)
+
+(** The single instance asking whether [e] is invertible in [x], the modulus
+    being the bound of [x]'s type. *)
+let instance_of_expr (ctx : Z3.context) (e : typed_expr)
     (y_vec : annotated_identifier list) (x : annotated_identifier) :
-    Z3.Solver.status =
+    search_instance =
+  let dom =
+    Z3.Boolean.mk_and ctx
+      (List.map (x :: y_vec) ~f:(fun y -> snd (mk_constraint_of_type ctx y)))
+  in
+  let modulus =
+    match x.tau.var_type |> get_basic_type |> Option.value_exn with
+    | TIntegerBounded n -> Some n
+    | TInteger | TBoolean | TReal | TPair _ -> None
+  in
+  { f = mk_func_of_expr ctx e; dom; modulus }
+
+(** A solver bounded by [invert_functions_timeout]. *)
+let mk_timed_solver (ctx : Z3.context) : Z3.Solver.solver =
   let solver = Z3.Solver.mk_solver ctx None in
   let solver_params = Z3.Params.mk_params ctx in
   Z3.Params.add_int solver_params
     (Z3.Symbol.mk_string ctx "timeout")
     (Local_config.get ()).invert_functions_timeout;
   Z3.Solver.set_parameters solver solver_params;
-  let _f_inv, is_inv = mk_f_inv_constr ctx e y_vec x in
-  Z3.Solver.add solver [ is_inv ];
+  solver
+
+(** Reads a coefficient function back from [model], as a nested [ite] over the
+    boolean params.
+
+    Each boolean assignment is evaluated separately, by applying [decl] to
+    literals. Evaluating [decl] applied to the free boolean constants instead
+    would let model completion pick a value for those constants, and silently
+    return the coefficient for that one assignment only. *)
+let coefficient_of_model (ctx : Z3.context) (model : Z3.Model.model)
+    (bool_consts : Z3.Expr.expr list) (decl : Z3.FuncDecl.func_decl) :
+    Z3.Expr.expr =
+  let rec go (assigned : Z3.Expr.expr list) (rest : Z3.Expr.expr list) =
+    match rest with
+    | [] ->
+        Z3.Model.eval model (Z3.FuncDecl.apply decl (List.rev assigned)) true
+        |> Option.value_exn
+    | c :: rest ->
+        Z3.Boolean.mk_ite ctx c
+          (go (Z3.Boolean.mk_true ctx :: assigned) rest)
+          (go (Z3.Boolean.mk_false ctx :: assigned) rest)
+  in
+  go [] bool_consts
+
+(** Searches for an inverse of [f] in [x], one inverse shared by all
+    [instances]:
+    [exists f_inv. /\_i forall x, params. dom_i -> inverse_property].
+
+    For an integer [x] the inverse is affine (see {!affine_coefficients}) and,
+    on [SATISFIABLE], the coefficients found are returned as a candidate. A
+    [SATISFIABLE] answer is a proof by itself at the moduli of the instances.
+    For a boolean or real [x] the inverse is an uninterpreted function, the
+    solver is smart enough to find it, and there is no candidate. *)
+let search_inverse (ctx : Z3.context) ~(params : annotated_identifier list)
+    ~(x : annotated_identifier) (instances : search_instance list) :
+    Z3.Solver.status * affine_coefficients option =
+  let vars = List.map (x :: params) ~f:(mk_ident_const ctx) in
+  (* The inverse, given the modulus of an instance, and how to read it back from
+     a model. *)
+  let f_inv_of_instance, read_candidate =
+    match x.tau.var_type |> get_basic_type |> Option.value_exn with
+    | TPair _ -> failwith "Pair types in invertible matches not supported"
+    | (TReal | TBoolean) as tau_x ->
+        let sort_x = mk_basic_sort ctx tau_x in
+        let f_inv =
+          Z3.FuncDecl.mk_fresh_func_decl ctx "f-inv"
+            (sort_x
+            :: List.map params ~f:(fun y ->
+                mk_basic_sort ctx
+                  (y.tau.var_type |> get_basic_type |> Option.value_exn)))
+            sort_x
+        in
+        (Fn.const (Z3.FuncDecl.apply f_inv), Fn.const None)
+    | TIntegerBounded _ | TInteger ->
+        let params_bool, params_int =
+          List.partition_tf (x :: params) ~f:is_bool_typed
+        in
+        let bool_consts = List.map params_bool ~f:(mk_ident_const ctx) in
+        let bool_sorts =
+          List.map params_bool ~f:(Fn.const (Z3.Boolean.mk_sort ctx))
+        in
+        (* Created once, so all instances share the same coefficients. *)
+        let mk_coefficient prefix =
+          Z3.FuncDecl.mk_fresh_func_decl ctx prefix bool_sorts
+            (Z3.Arithmetic.Integer.mk_sort ctx)
+        in
+        let b_decl = mk_coefficient "b" in
+        let a_decls = List.map params_int ~f:(fun _ -> mk_coefficient "a") in
+        let coeffs =
+          {
+            b = Z3.FuncDecl.apply b_decl bool_consts;
+            a =
+              List.map a_decls ~f:(fun a_decl ->
+                  Z3.FuncDecl.apply a_decl bool_consts);
+          }
+        in
+        let f_inv_of_instance (instance : search_instance) =
+          apply_affine ctx
+            ~modulus:
+              (Option.map instance.modulus
+                 ~f:(Z3.Arithmetic.Integer.mk_numeral_i ctx))
+            coeffs
+        in
+        let read_candidate model =
+          let read = coefficient_of_model ctx model bool_consts in
+          Some { b = read b_decl; a = List.map a_decls ~f:read }
+        in
+        (f_inv_of_instance, read_candidate)
+  in
+  let solver = mk_timed_solver ctx in
+  List.iter instances ~f:(fun instance ->
+      let impl =
+        Z3.Boolean.mk_implies ctx instance.dom
+          (inverse_property ctx ~f:instance.f ~x ~params
+             ~f_inv:(f_inv_of_instance instance))
+        |> z3_simplify_finv_expr ctx
+      in
+      Z3.Solver.add solver [ mk_forall_expr ctx vars impl ]);
   (* Stdlib.print_endline (Z3.Solver.to_string solver); *)
+  match Z3.Solver.check solver [] with
+  | Z3.Solver.SATISFIABLE ->
+      let model = Z3.Solver.get_model solver |> Option.value_exn in
+      (Z3.Solver.SATISFIABLE, read_candidate model)
+  | (Z3.Solver.UNSATISFIABLE | Z3.Solver.UNKNOWN) as status -> (status, None)
+
+(** Checks that [candidate], taken [mod modulus], is an inverse of [f] in [x] on
+    [dom], under [assumptions]: asks for a counterexample to
+    {!inverse_property}, without quantifiers.
+
+    [UNSATISFIABLE] means the candidate is verified. The modulus is a Z3 term,
+    so it can be symbolic, which the search cannot handle. *)
+let check_candidate (ctx : Z3.context) ~(f : Z3.Expr.expr) ~(dom : Z3.Expr.expr)
+    ~(x : annotated_identifier) ~(params : annotated_identifier list)
+    ~(modulus : Z3.Expr.expr option) ~(assumptions : Z3.Expr.expr list)
+    (candidate : affine_coefficients) : Z3.Solver.status =
+  let solver = mk_timed_solver ctx in
+  let property =
+    inverse_property ctx ~f ~x ~params
+      ~f_inv:(apply_affine ctx ~modulus candidate)
+  in
+  Z3.Solver.add solver (assumptions @ [ dom; Z3.Boolean.mk_not ctx property ]);
   Z3.Solver.check solver []
+
+(** Asks the solver whether [e] is invertible in [x], at the current
+    [invert_functions_timeout]. The raw {!Z3.Solver.status}: [UNKNOWN] is the
+    solver running out of time, which is a different thing from [UNSATISFIABLE]
+    even though {!is_invertible} answers [false] to both.
+
+    The modulus is concrete, so the search alone decides: there is no candidate
+    to check. *)
+let ask_invertible (ctx : Z3.context) (e : typed_expr)
+    (y_vec : annotated_identifier list) (x : annotated_identifier) :
+    Z3.Solver.status =
+  search_inverse ctx ~params:y_vec ~x [ instance_of_expr ctx e y_vec x ] |> fst
 
 (** What {!ask_invertible} has already answered, and at which timeout.
 
