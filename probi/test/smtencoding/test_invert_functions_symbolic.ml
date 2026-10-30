@@ -1,7 +1,9 @@
-(** Invertibility at a symbolic size [n]: the inverse is searched at the
-    concrete [invert_functions_symbolic_moduli] and the candidate checked
-    against [n] itself (see
-    [Smtencoding.Invert_functions.ask_invertible_symbolic]).
+(** Invertibility at a symbolic size [n]: for an integer [x] the inverse is
+    searched at the concrete [invert_functions_symbolic_moduli] and the
+    candidate checked against [n] itself (see
+    [Smtencoding.Invert_functions.ask_invertible_affine]); a boolean [x] is
+    searched directly, [n] quantified
+    ([Smtencoding.Invert_functions.ask_invertible_uninterpreted]).
 
     The cases are the invertibility queries of [ot-unif] and
     [otp-unary-scale-up], with every integer param bounded by [n] (the [_b]
@@ -108,3 +110,29 @@ let%expect_test "2 * x % n searched at 5 only: the check refuses" =
   print_status (mod_n (binop Times (int_e 2) (id_e x))) [ n ] x;
   Local_config.init saved;
   [%expect {| unknown |}]
+
+(* A boolean x has no affine template, so it is searched directly, with the
+   size quantified: x ^ (vq = 0) is its own inverse for every n. *)
+let%expect_test "boolean x: x ^ (vq = 0), solving for x" =
+  let x = ident "x" TBoolean in
+  let vq = ident "vq" int_n in
+  let vq_is_0 = binop_at Equal TBoolean (id_e vq) (int_e 0) in
+  print_status (binop_at Xor TBoolean (id_e x) vq_is_0) [ vq ] x;
+  [%expect {| satisfiable |}]
+
+(* Not invertible: when vq <> 0, x disappears. *)
+let%expect_test "boolean x: x && (vq = 0), solving for x" =
+  let x = ident "x" TBoolean in
+  let vq = ident "vq" int_n in
+  let vq_is_0 = binop_at Equal TBoolean (id_e vq) (int_e 0) in
+  print_status (binop_at And TBoolean (id_e x) vq_is_0) [ vq ] x;
+  [%expect {| unsatisfiable |}]
+
+(* Invertible only when n = 1. Were n a free constant of the query rather than
+   universally quantified, the solver could pick n = 1 and answer
+   satisfiable. *)
+let%expect_test "boolean x: (n = 1) ? x : false is not invertible for every n" =
+  let x = ident "x" TBoolean in
+  let n_is_1 = binop_at Equal TBoolean (id_e n) (int_e 1) in
+  print_status (ternary TBoolean n_is_1 (id_e x) (bool_e false)) [ n ] x;
+  [%expect {| unsatisfiable |}]

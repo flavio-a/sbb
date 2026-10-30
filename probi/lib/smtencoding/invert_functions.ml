@@ -147,7 +147,7 @@ let instance_of_expr (ctx : Z3.context) (e : typed_expr)
     | Some (BConst n) -> Some n
     | Some (BVar _) ->
         invalid_arg
-          "instance_of_expr: symbolic bound, see ask_invertible_symbolic"
+          "instance_of_expr: symbolic bound, see ask_invertible_affine"
     | None -> None
   in
   { f = mk_func_of_expr ctx e; dom = mk_domain ctx ~x ~params:y_vec; modulus }
@@ -334,7 +334,7 @@ let check_candidate (ctx : Z3.context) ~(f : Z3.Expr.expr) ~(dom : Z3.Expr.expr)
   Z3.Solver.add solver (assumptions @ [ dom; Z3.Boolean.mk_not ctx property ]);
   Z3.Solver.check solver []
 
-(** Whether [e] is invertible in [x] when [sizes] are symbolic.
+(** Whether [e] is invertible in an integer [x] when [sizes] are symbolic.
 
     The search can't handle a symbolic modulus: with one, it is nonlinear
     integer arithmetic under a quantifier, and Z3 answered [unknown] on every
@@ -354,9 +354,9 @@ let check_candidate (ctx : Z3.context) ~(f : Z3.Expr.expr) ~(dom : Z3.Expr.expr)
     and in the check free constants. A [b + a_n * n] in the inverse is therefore
     just a constant [b] at each [M].
 
-    For a boolean or real [x] the search finds no candidate to check (its
-    inverse is an uninterpreted function), so the answer is [UNKNOWN]. *)
-let ask_invertible_symbolic (ctx : Z3.context) (e : typed_expr)
+    A boolean or real [x] has neither the affine template nor its [mod], so none
+    of this is needed: it goes to {!ask_invertible_uninterpreted}. *)
+let ask_invertible_affine (ctx : Z3.context) (e : typed_expr)
     ~(sizes : identifier list) ~(params : annotated_identifier list)
     (x : annotated_identifier) : Z3.Solver.status =
   let f = mk_func_of_expr ctx e in
@@ -383,8 +383,41 @@ let ask_invertible_symbolic (ctx : Z3.context) (e : typed_expr)
       with
       | Z3.Solver.UNSATISFIABLE -> Z3.Solver.SATISFIABLE
       | Z3.Solver.SATISFIABLE | Z3.Solver.UNKNOWN -> Z3.Solver.UNKNOWN)
-  | Z3.Solver.SATISFIABLE, None -> Z3.Solver.UNKNOWN
+  | Z3.Solver.SATISFIABLE, None ->
+      invalid_arg
+        "ask_invertible_affine: the search for an integer x always reads back \
+         a candidate"
   | ((Z3.Solver.UNSATISFIABLE | Z3.Solver.UNKNOWN) as status), _ -> status
+
+(** The symbolic search for a boolean or real [x], whose inverse is an
+    uninterpreted function: the sizes only occur in the domains of the params
+    ([0 <= y < n]), never under a [mod], so the quantified search copes with
+    them as they are, and its [SATISFIABLE] is a proof for every size.
+
+    The sizes are params here, unlike in {!ask_invertible_affine}: they must be
+    quantified universally, with [n >= 1] in the domain, and be arguments of the
+    inverse, which may depend on them. Left as free constants they would be read
+    existentially, proving invertibility only for some [n]. *)
+let ask_invertible_uninterpreted (ctx : Z3.context) (e : typed_expr)
+    ~(sizes : identifier list) ~(params : annotated_identifier list)
+    (x : annotated_identifier) : Z3.Solver.status =
+  let size_params =
+    List.map sizes ~f:(fun n ->
+        {
+          id = n;
+          idx = None;
+          tau = { var_type = TBasic TInteger; qualifier = VarSize };
+        })
+  in
+  let params = size_params @ params in
+  let dom =
+    Z3.Boolean.mk_and ctx
+      (List.map sizes ~f:(fun n -> mk_size_constraint ctx (mk_size_const ctx n))
+      @ [ mk_domain ctx ~x ~params ])
+  in
+  search_inverse ctx ~params ~x
+    [ { f = mk_func_of_expr ctx e; dom; modulus = None } ]
+  |> fst
 
 (** Asks the solver whether [e] is invertible in [x], at the current
     [invert_functions_timeout]. The raw {!Z3.Solver.status}: [UNKNOWN] is the
@@ -393,7 +426,8 @@ let ask_invertible_symbolic (ctx : Z3.context) (e : typed_expr)
 
     With concrete sizes only, the search alone decides: there is no candidate to
     check. A symbolic size, in the type of [x] or of a param or as a param
-    itself (the [n] of a [% n]), goes to {!ask_invertible_symbolic}. *)
+    itself (the [n] of a [% n]), goes to {!ask_invertible_affine} for an integer
+    [x] and to {!ask_invertible_uninterpreted} for a boolean or real one. *)
 let ask_invertible (ctx : Z3.context) (e : typed_expr)
     (y_vec : annotated_identifier list) (x : annotated_identifier) :
     Z3.Solver.status =
@@ -405,12 +439,17 @@ let ask_invertible (ctx : Z3.context) (e : typed_expr)
               size_vars_of_var_type y.tau.var_type))
     |> List.dedup_and_sort ~compare:compare_identifier
   in
-  if List.is_empty sizes then
-    search_inverse ctx ~params:y_vec ~x [ instance_of_expr ctx e y_vec x ]
-    |> fst
-  else
-    let params = List.filter y_vec ~f:(Fn.non is_size_variable) in
-    ask_invertible_symbolic ctx e ~sizes ~params x
+  let params = List.filter y_vec ~f:(Fn.non is_size_variable) in
+  match
+    (List.is_empty sizes, x.tau.var_type |> get_basic_type |> Option.value_exn)
+  with
+  | true, _ ->
+      search_inverse ctx ~params:y_vec ~x [ instance_of_expr ctx e y_vec x ]
+      |> fst
+  | false, (TBoolean | TReal) ->
+      ask_invertible_uninterpreted ctx e ~sizes ~params x
+  | false, (TIntegerBounded _ | TInteger | TPair _) ->
+      ask_invertible_affine ctx e ~sizes ~params x
 
 (** What {!ask_invertible} has already answered, and at which timeout.
 
