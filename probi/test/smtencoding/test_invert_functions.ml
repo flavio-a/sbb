@@ -135,6 +135,109 @@ let%expect_test "ot-unif: ((c ? m1 : m0) + r1d) % 4, solving for r1d" =
   [%expect {| true |}]
 
 (* ========================================================================== *)
+(* Bounded integer parameters *)
+
+(* These are the queries test-inputs/ot-unif sends during UNIF-TRANS, but with
+   every integer parameter declared [Int[N]] instead of [Int]. With unbounded
+   parameters Z3's answer on the quantified mod-arithmetic query is unstable
+   (the ot-unif test above needs a 30s timeout); bounding the parameters is
+   what makes it stable. They pin the behaviour before the inverse search is
+   refactored into a separate candidate search and check. All use the default
+   timeout. *)
+
+(* ot-unif, N = 4: |(f1c = ((c ? m1 : m0) + r1d) % 4){1}|, solving for r1d with
+   c, m0, m1 fixed. Mathematically invertible. *)
+let%expect_test "inv_b % 4: ((c ? m1 : m0) + r1d) % 4, solving for r1d" =
+  let c = ident "c" TBoolean in
+  let m0 = ident "m0" (TIntegerBounded 4) in
+  let m1 = ident "m1" (TIntegerBounded 4) in
+  let r1d = ident "r1d" (TIntegerBounded 4) in
+  let e =
+    binop Mod
+      (binop Plus
+         (ternary (TIntegerBounded 4) (id_e c) (id_e m1) (id_e m0))
+         (id_e r1d))
+      (int_e 4)
+  in
+  print_invertible e [ c; m0; m1 ] r1d;
+  [%expect {| true |}]
+
+(* Variant of the above where the inverted variable x sits in the first branch
+   of a second ternary: ((c ? m1 : m0) + (vq ? x : r1)) % 4. Not invertible:
+   when vq is false, x disappears from the expression. *)
+let%expect_test "noinv_x_first_b % 4: (.. + (vq ? x : r1)) % 4, solving for x" =
+  let c = ident "c" TBoolean in
+  let vq = ident "vq" TBoolean in
+  let m0 = ident "m0" (TIntegerBounded 4) in
+  let m1 = ident "m1" (TIntegerBounded 4) in
+  let r1 = ident "r1" (TIntegerBounded 4) in
+  let x = ident "x" (TIntegerBounded 4) in
+  let e =
+    binop Mod
+      (binop Plus
+         (ternary (TIntegerBounded 4) (id_e c) (id_e m1) (id_e m0))
+         (ternary (TIntegerBounded 4) (id_e vq) (id_e x) (id_e r1)))
+      (int_e 4)
+  in
+  print_invertible e [ c; m0; m1; vq; r1 ] x;
+  [%expect {| false |}]
+
+(* As above, with x in the second branch: ((c ? m1 : m0) + (vq ? r0 : x)) % 4.
+   Not invertible: when vq is true, x disappears. *)
+let%expect_test "noinv_x_second_b % 4: (.. + (vq ? r0 : x)) % 4, solving for x"
+    =
+  let c = ident "c" TBoolean in
+  let vq = ident "vq" TBoolean in
+  let m0 = ident "m0" (TIntegerBounded 4) in
+  let m1 = ident "m1" (TIntegerBounded 4) in
+  let r0 = ident "r0" (TIntegerBounded 4) in
+  let x = ident "x" (TIntegerBounded 4) in
+  let e =
+    binop Mod
+      (binop Plus
+         (ternary (TIntegerBounded 4) (id_e c) (id_e m1) (id_e m0))
+         (ternary (TIntegerBounded 4) (id_e vq) (id_e r0) (id_e x)))
+      (int_e 4)
+  in
+  print_invertible e [ c; m0; m1; vq; r0 ] x;
+  [%expect {| false |}]
+
+(* Same as the first case, with N = 16. Mathematically invertible. *)
+let%expect_test "inv_b % 16: ((c ? m1 : m0) + r1d) % 16, solving for r1d" =
+  let c = ident "c" TBoolean in
+  let m0 = ident "m0" (TIntegerBounded 16) in
+  let m1 = ident "m1" (TIntegerBounded 16) in
+  let r1d = ident "r1d" (TIntegerBounded 16) in
+  let e =
+    binop Mod
+      (binop Plus
+         (ternary (TIntegerBounded 16) (id_e c) (id_e m1) (id_e m0))
+         (id_e r1d))
+      (int_e 16)
+  in
+  print_invertible e [ c; m0; m1 ] r1d;
+  [%expect {| true |}]
+
+(* Same as the second case, with N = 16. Not invertible. *)
+let%expect_test "noinv_x_first_b % 16: (.. + (vq ? x : r1)) % 16, solving for x"
+    =
+  let c = ident "c" TBoolean in
+  let vq = ident "vq" TBoolean in
+  let m0 = ident "m0" (TIntegerBounded 16) in
+  let m1 = ident "m1" (TIntegerBounded 16) in
+  let r1 = ident "r1" (TIntegerBounded 16) in
+  let x = ident "x" (TIntegerBounded 16) in
+  let e =
+    binop Mod
+      (binop Plus
+         (ternary (TIntegerBounded 16) (id_e c) (id_e m1) (id_e m0))
+         (ternary (TIntegerBounded 16) (id_e vq) (id_e x) (id_e r1)))
+      (int_e 16)
+  in
+  print_invertible e [ c; m0; m1; vq; r1 ] x;
+  [%expect {| false |}]
+
+(* ========================================================================== *)
 (* is_injective *)
 
 (* von-neumann-extractor-obiwan: P owns `C mu -> l . |len = l|` and Q wants
