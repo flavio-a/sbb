@@ -20,6 +20,18 @@ let mk_func_of_expr (ctx : Z3.context) (e : typed_expr) : Z3.Expr.expr =
     e
   |> as_scalar
 
+(** The Z3 constant standing for the size variable [n]. It has the name and sort
+    {!mk_func_of_expr} gives an occurrence of [n] (an [Int]), so that the [n] of
+    a bound [Int[n]] and the [n] of a [% n] are the same constant. *)
+let mk_size_const (ctx : Z3.context) (n : identifier) : Z3.Expr.expr =
+  Z3.Arithmetic.Integer.mk_const_s ctx n
+
+(** The Z3 term of a bound: a numeral, or the constant of a size. *)
+let mk_bound_expr (ctx : Z3.context) (b : int_bound) : Z3.Expr.expr =
+  match b with
+  | BConst n -> Z3.Arithmetic.Integer.mk_numeral_i ctx n
+  | BVar n -> mk_size_const ctx n
+
 (** Given an annotated identifier, returns the Z3 sort of the variable as well
     as some constraint to force the value in the domain. *)
 let mk_constraint_of_type (ctx : Z3.context) (x : annotated_identifier) :
@@ -27,12 +39,11 @@ let mk_constraint_of_type (ctx : Z3.context) (x : annotated_identifier) :
   let tau_x = x.tau.var_type |> get_basic_type |> Option.value_exn in
   match tau_x with
   | TBoolean -> (Z3.Boolean.mk_sort ctx, Z3.Boolean.mk_true ctx)
-  | TIntegerBounded (BVar _) -> failwith "symbolic size: not supported yet"
-  | TIntegerBounded (BConst n) ->
+  | TIntegerBounded b ->
       let int_sort = Z3.Arithmetic.Integer.mk_sort ctx in
       let expr_x = Z3.Expr.mk_const_s ctx x.id int_sort in
       let expr_0 = Z3.Arithmetic.Integer.mk_numeral_i ctx 0 in
-      let expr_n = Z3.Arithmetic.Integer.mk_numeral_i ctx n in
+      let expr_n = mk_bound_expr ctx b in
       ( int_sort,
         Z3.Boolean.mk_and ctx
           [
@@ -113,22 +124,33 @@ type search_instance = {
     The modulus is concrete on purpose: the search only ever runs at concrete
     moduli, and only {!check_candidate} sees a symbolic one. *)
 
+(** The domain of [x :: params]: the conjunction of the constraints of their
+    types. Symbolic bounds stay symbolic. *)
+let mk_domain (ctx : Z3.context) ~(x : annotated_identifier)
+    ~(params : annotated_identifier list) : Z3.Expr.expr =
+  Z3.Boolean.mk_and ctx
+    (List.map (x :: params) ~f:(fun y -> snd (mk_constraint_of_type ctx y)))
+
+(** The bound of [x]'s type, which the affine inverse is taken modulo. *)
+let bound_of_target (x : annotated_identifier) : int_bound option =
+  match x.tau.var_type |> get_basic_type |> Option.value_exn with
+  | TIntegerBounded b -> Some b
+  | TInteger | TBoolean | TReal | TPair _ -> None
+
 (** The single instance asking whether [e] is invertible in [x], the modulus
-    being the bound of [x]'s type. *)
+    being the bound of [x]'s type, which must be concrete. *)
 let instance_of_expr (ctx : Z3.context) (e : typed_expr)
     (y_vec : annotated_identifier list) (x : annotated_identifier) :
     search_instance =
-  let dom =
-    Z3.Boolean.mk_and ctx
-      (List.map (x :: y_vec) ~f:(fun y -> snd (mk_constraint_of_type ctx y)))
-  in
   let modulus =
-    match x.tau.var_type |> get_basic_type |> Option.value_exn with
-    | TIntegerBounded (BConst n) -> Some n
-    | TIntegerBounded (BVar _) -> failwith "symbolic size: not supported yet"
-    | TInteger | TBoolean | TReal | TPair _ -> None
+    match bound_of_target x with
+    | Some (BConst n) -> Some n
+    | Some (BVar _) ->
+        invalid_arg
+          "instance_of_expr: symbolic bound, see ask_invertible_symbolic"
+    | None -> None
   in
-  { f = mk_func_of_expr ctx e; dom; modulus }
+  { f = mk_func_of_expr ctx e; dom = mk_domain ctx ~x ~params:y_vec; modulus }
 
 (** A solver bounded by [invert_functions_timeout]. *)
 let mk_timed_solver (ctx : Z3.context) : Z3.Solver.solver =
@@ -312,17 +334,81 @@ let check_candidate (ctx : Z3.context) ~(f : Z3.Expr.expr) ~(dom : Z3.Expr.expr)
   Z3.Solver.add solver (assumptions @ [ dom; Z3.Boolean.mk_not ctx property ]);
   Z3.Solver.check solver []
 
+(** Whether [e] is invertible in [x] when [sizes] are symbolic ("option 3" of
+    [.claude/docs/symbolic-integer-sizes.md]).
+
+    The search can't handle a symbolic modulus (nonlinear integer arithmetic),
+    so it runs at the concrete [invert_functions_symbolic_moduli] instead, every
+    size set to the same [M] in each instance. The candidate it finds is then
+    checked against the sizes themselves, assuming only [n >= 1]. Only the check
+    is a proof: the search is a heuristic, so [SATISFIABLE] is answered only
+    when the check verifies the candidate, and a candidate it rejects is
+    [UNKNOWN].
+
+    The sizes are not params: in the search they are the [M] of each instance,
+    and in the check free constants. A [b + a_n * n] in the inverse is therefore
+    just a constant [b] at each [M].
+
+    For a boolean or real [x] the search finds no candidate to check (its
+    inverse is an uninterpreted function), so the answer is [UNKNOWN]. *)
+let ask_invertible_symbolic (ctx : Z3.context) (e : typed_expr)
+    ~(sizes : identifier list) ~(params : annotated_identifier list)
+    (x : annotated_identifier) : Z3.Solver.status =
+  let f = mk_func_of_expr ctx e in
+  let dom = mk_domain ctx ~x ~params in
+  let size_consts = List.map sizes ~f:(mk_size_const ctx) in
+  let instance_at (m : int) : search_instance =
+    let at_m expr =
+      Z3.Expr.substitute expr size_consts
+        (List.map size_consts
+           ~f:(Fn.const (Z3.Arithmetic.Integer.mk_numeral_i ctx m)))
+    in
+    let modulus =
+      Option.map (bound_of_target x) ~f:(function BConst n -> n | BVar _ -> m)
+    in
+    { f = at_m f; dom = at_m dom; modulus }
+  in
+  let moduli = (Local_config.get ()).invert_functions_symbolic_moduli in
+  match search_inverse ctx ~params ~x (List.map moduli ~f:instance_at) with
+  | Z3.Solver.SATISFIABLE, Some candidate -> (
+      let assumptions =
+        List.map size_consts ~f:(fun n ->
+            Z3.Arithmetic.mk_ge ctx n (Z3.Arithmetic.Integer.mk_numeral_i ctx 1))
+      in
+      let modulus = Option.map (bound_of_target x) ~f:(mk_bound_expr ctx) in
+      match
+        check_candidate ctx ~f ~dom ~x ~params ~modulus ~assumptions candidate
+      with
+      | Z3.Solver.UNSATISFIABLE -> Z3.Solver.SATISFIABLE
+      | Z3.Solver.SATISFIABLE | Z3.Solver.UNKNOWN -> Z3.Solver.UNKNOWN)
+  | Z3.Solver.SATISFIABLE, None -> Z3.Solver.UNKNOWN
+  | ((Z3.Solver.UNSATISFIABLE | Z3.Solver.UNKNOWN) as status), _ -> status
+
 (** Asks the solver whether [e] is invertible in [x], at the current
     [invert_functions_timeout]. The raw {!Z3.Solver.status}: [UNKNOWN] is the
     solver running out of time, which is a different thing from [UNSATISFIABLE]
     even though {!is_invertible} answers [false] to both.
 
-    The modulus is concrete, so the search alone decides: there is no candidate
-    to check. *)
+    With concrete sizes only, the search alone decides: there is no candidate to
+    check. A symbolic size, in the type of [x] or of a param or as a param
+    itself (the [n] of a [% n]), goes to {!ask_invertible_symbolic}. *)
 let ask_invertible (ctx : Z3.context) (e : typed_expr)
     (y_vec : annotated_identifier list) (x : annotated_identifier) :
     Z3.Solver.status =
-  search_inverse ctx ~params:y_vec ~x [ instance_of_expr ctx e y_vec x ] |> fst
+  let sizes =
+    List.filter y_vec ~f:is_size_variable
+    |> List.map ~f:(fun n -> n.id)
+    |> List.append
+         (List.concat_map (x :: y_vec) ~f:(fun y ->
+              size_vars_of_var_type y.tau.var_type))
+    |> List.dedup_and_sort ~compare:compare_identifier
+  in
+  if List.is_empty sizes then
+    search_inverse ctx ~params:y_vec ~x [ instance_of_expr ctx e y_vec x ]
+    |> fst
+  else
+    let params = List.filter y_vec ~f:(Fn.non is_size_variable) in
+    ask_invertible_symbolic ctx e ~sizes ~params x
 
 (** What {!ask_invertible} has already answered, and at which timeout.
 

@@ -42,6 +42,13 @@ type t = {
           is not only a performance knob: too small a value silently turns a
           provable goal into an unprovable one. [test-inputs/ot-unif] is the
           case that pins it -- its query needs appreciably more than 1s. *)
+  invert_functions_symbolic_moduli : int list;
+      (** Concrete moduli at which the inverse is searched when a size [n] is
+          symbolic, before checking the candidate against [n] itself.
+
+          Only a heuristic for finding candidates: soundness rests on the check.
+          [{5, 7, 8}] did better than [{3, 4, 5}] in the experiments of
+          [.claude/docs/symbolic-integer-sizes.md] (§5.2). *)
   print_steps : bool;  (** Log solver steps to console. *)
   print_var_idx : bool;
       (** Print the world index of program variables ([x{1}]) in expressions. *)
@@ -65,6 +72,7 @@ let defaults =
     precise_solver_timeout = 10000;
     frame_inference_timeout = 0;
     invert_functions_timeout = 3000;
+    invert_functions_symbolic_moduli = [ 5; 7; 8 ];
     print_steps = true;
     print_var_idx = false;
     time_solver = true;
@@ -122,6 +130,16 @@ let term =
       value
       & opt int defaults.invert_functions_timeout
       & info [ "invert-functions-timeout" ] ~docv:"MS" ~doc)
+  in
+  let invert_functions_symbolic_moduli =
+    let doc =
+      "Concrete moduli at which the inverse of a function is searched when a \
+       size is symbolic (comma-separated)."
+    in
+    Arg.(
+      value
+      & opt (list int) defaults.invert_functions_symbolic_moduli
+      & info [ "invert-functions-symbolic-moduli" ] ~docv:"M,..." ~doc)
   in
   let print_steps =
     let doc = "Enable logging solver steps to console." in
@@ -185,6 +203,7 @@ let term =
         precise_solver_timeout
         frame_inference_timeout
         invert_functions_timeout
+        invert_functions_symbolic_moduli
         print_steps
         print_var_idx
         time_solver
@@ -197,6 +216,7 @@ let term =
             precise_solver_timeout;
             frame_inference_timeout;
             invert_functions_timeout;
+            invert_functions_symbolic_moduli;
             print_steps;
             print_var_idx;
             time_solver;
@@ -205,8 +225,9 @@ let term =
             z3_threads;
           } ))
     $ input_file $ precise_solver_timeout $ frame_inference_timeout
-    $ invert_functions_timeout $ print_steps $ print_var_idx $ time_solver
-    $ instantiation_max_size $ push_forward $ z3_threads)
+    $ invert_functions_timeout $ invert_functions_symbolic_moduli $ print_steps
+    $ print_var_idx $ time_solver $ instantiation_max_size $ push_forward
+    $ z3_threads)
 
 (* ------------------------------------------------------------------ *)
 (* Pretty-printer                                                       *)

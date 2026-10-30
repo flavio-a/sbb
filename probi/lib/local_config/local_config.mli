@@ -6,6 +6,8 @@ type t = {
   precise_solver_timeout : int;
   frame_inference_timeout : int;
   invert_functions_timeout : int;
+  invert_functions_symbolic_moduli : int list;
+      (** Concrete moduli the inverse is searched at when a size is symbolic. *)
   print_steps : bool;
   print_var_idx : bool;
       (** Print the world index of program variables ([x{1}]) in expressions. *)
