@@ -311,6 +311,168 @@ let%expect_test "check_candidate on the right and a wrong inverse of otp % 4" =
     |}]
 
 (* ========================================================================== *)
+(* Checking against a symbolic modulus *)
+
+(* This is the machinery part 2 of the symbolic-sizes work will use: search for
+   a candidate at several concrete moduli, then check it with the modulus a
+   symbolic Z3 constant [n] (with [n >= 1]). The search alone cannot handle a
+   symbolic modulus. The params are bounded by [n] in [dom]: without those
+   bounds Z3 answers [unknown] on the check whatever the tactic (see the
+   symbolic-sizes findings, section 5.3). *)
+
+(* The symbolic pieces, built by hand. The constants are named like the IR
+   identifiers, so they are the same Z3 constants. *)
+let sym_n : Z3.Expr.expr = Z3.Arithmetic.Integer.mk_const_s ctx "n"
+
+let sym_assumptions : Z3.Expr.expr list =
+  [ Z3.Arithmetic.mk_ge ctx sym_n (int_numeral 1) ]
+
+(* [0 <= y /\ y < n] for an integer constant [y]. *)
+let bounded_by_n (y : Z3.Expr.expr) : Z3.Expr.expr =
+  Z3.Boolean.mk_and ctx
+    [
+      Z3.Arithmetic.mk_le ctx (int_numeral 0) y; Z3.Arithmetic.mk_lt ctx y sym_n;
+    ]
+
+let sym_int (name : string) : Z3.Expr.expr =
+  Z3.Arithmetic.Integer.mk_const_s ctx name
+
+(* otp: (x + vq) % M. [params] and [x] are only used for their names and sorts,
+   so the idents of any one of the M variants work for all of them. *)
+let otp_instances_and_idents () =
+  let build m =
+    let x = ident "x" (TIntegerBounded m) in
+    let vq = ident "vq" (TIntegerBounded m) in
+    let e = binop Mod (binop Plus (id_e x) (id_e vq)) (int_e m) in
+    (Smtencoding.Invert_functions.instance_of_expr ctx e [ vq ] x, x, vq)
+  in
+  let instances = List.map [ 5; 7; 8 ] ~f:build in
+  let _, x, vq = List.hd_exn instances in
+  (List.map instances ~f:(fun (i, _, _) -> i), x, vq)
+
+let otp_symbolic_f () =
+  Z3.Arithmetic.Integer.mk_mod ctx
+    (Z3.Arithmetic.mk_add ctx [ sym_int "x"; sym_int "vq" ])
+    sym_n
+
+let otp_symbolic_dom () =
+  Z3.Boolean.mk_and ctx
+    [ bounded_by_n (sym_int "x"); bounded_by_n (sym_int "vq") ]
+
+let%expect_test
+    "otp: a candidate found at {5,7,8} checks against a symbolic modulus" =
+  let instances, x, vq = otp_instances_and_idents () in
+  let status, candidate =
+    Smtencoding.Invert_functions.search_inverse ctx ~params:[ vq ] ~x instances
+  in
+  show_status status;
+  (match candidate with
+  | None -> Show.line "no candidate"
+  | Some candidate ->
+      Smtencoding.Invert_functions.check_candidate ctx ~f:(otp_symbolic_f ())
+        ~dom:(otp_symbolic_dom ()) ~x ~params:[ vq ] ~modulus:(Some sym_n)
+        ~assumptions:sym_assumptions candidate
+      |> show_status);
+  [%expect {|
+    SATISFIABLE
+    UNSATISFIABLE
+    |}]
+
+let%expect_test "otp: a wrong candidate fails against a symbolic modulus" =
+  let _, x, vq = otp_instances_and_idents () in
+  Smtencoding.Invert_functions.check_candidate ctx ~f:(otp_symbolic_f ())
+    ~dom:(otp_symbolic_dom ()) ~x ~params:[ vq ] ~modulus:(Some sym_n)
+    ~assumptions:sym_assumptions
+    { b = int_numeral 0; a = [ int_numeral 1; int_numeral 1 ] }
+  |> show_status;
+  [%expect {| SATISFIABLE |}]
+
+(* inv_b: ((c ? m1 : m0) + r1d) % M, solving for r1d. *)
+let inv_b_search () =
+  let build m =
+    let c = ident "c" TBoolean in
+    let m0 = ident "m0" (TIntegerBounded m) in
+    let m1 = ident "m1" (TIntegerBounded m) in
+    let r1d = ident "r1d" (TIntegerBounded m) in
+    let e =
+      binop Mod
+        (binop Plus
+           (ternary (TIntegerBounded m) (id_e c) (id_e m1) (id_e m0))
+           (id_e r1d))
+        (int_e m)
+    in
+    ( Smtencoding.Invert_functions.instance_of_expr ctx e [ c; m0; m1 ] r1d,
+      [ c; m0; m1 ],
+      r1d )
+  in
+  let built = List.map [ 5; 7; 8 ] ~f:build in
+  let _, params, r1d = List.hd_exn built in
+  let status, candidate =
+    Smtencoding.Invert_functions.search_inverse ctx ~params ~x:r1d
+      (List.map built ~f:(fun (i, _, _) -> i))
+  in
+  (status, candidate, params, r1d)
+
+let inv_b_symbolic_f () =
+  Z3.Arithmetic.Integer.mk_mod ctx
+    (Z3.Arithmetic.mk_add ctx
+       [
+         Z3.Boolean.mk_ite ctx
+           (Z3.Expr.mk_const_s ctx "c" (Z3.Boolean.mk_sort ctx))
+           (sym_int "m1") (sym_int "m0");
+         sym_int "r1d";
+       ])
+    sym_n
+
+let%expect_test
+    "inv_b: a candidate found at {5,7,8} checks against a symbolic modulus" =
+  let status, candidate, params, r1d = inv_b_search () in
+  show_status status;
+  (match candidate with
+  | None -> Show.line "no candidate"
+  | Some candidate ->
+      Smtencoding.Invert_functions.check_candidate ctx ~f:(inv_b_symbolic_f ())
+        ~dom:
+          (Z3.Boolean.mk_and ctx
+             (List.map [ "r1d"; "m0"; "m1" ] ~f:(fun n ->
+                  bounded_by_n (sym_int n))))
+        ~x:r1d ~params ~modulus:(Some sym_n) ~assumptions:sym_assumptions
+        candidate
+      |> show_status);
+  [%expect {|
+    SATISFIABLE
+    UNSATISFIABLE
+    |}]
+
+(* Same check without the bounds on m0, m1. The candidate is still a right
+   inverse for any value of (c ? m1 : m0), but Z3 cannot prove it: the
+   findings saw UNKNOWN at the full timeout, so a short one keeps this cheap. *)
+let%expect_test "inv_b: dropping the bounds on m0, m1 loses the check" =
+  let status, candidate, params, r1d = inv_b_search () in
+  show_status status;
+  (match candidate with
+  | None -> Show.line "no candidate"
+  | Some candidate ->
+      let saved = Local_config.get () in
+      Local_config.init { saved with invert_functions_timeout = 500 };
+      let result =
+        Smtencoding.Invert_functions.check_candidate ctx
+          ~f:(inv_b_symbolic_f ())
+          ~dom:(bounded_by_n (sym_int "r1d"))
+          ~x:r1d ~params ~modulus:(Some sym_n) ~assumptions:sym_assumptions
+          candidate
+      in
+      Local_config.init saved;
+      Show.line
+        (match result with
+        | Z3.Solver.UNSATISFIABLE -> "verified"
+        | Z3.Solver.SATISFIABLE | Z3.Solver.UNKNOWN -> "not verified"));
+  [%expect {|
+    SATISFIABLE
+    not verified
+    |}]
+
+(* ========================================================================== *)
 (* is_injective *)
 
 (* von-neumann-extractor-obiwan: P owns `C mu -> l . |len = l|` and Q wants
