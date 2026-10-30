@@ -1,17 +1,17 @@
 // oblivious transfer   uniformity
-m0 : Int
-m1 : Int
+m0 : Int[4]
+m1 : Int[4]
 c : Bool
-r0 : Int
-r1 : Int
+r0 : Int[4]
+r1 : Int[4]
 d : Bool
-rd : Int
-r1d : Int
+rd : Int[4]
+r1d : Int[4]
 e : Bool
-f0 : Int
-f1 : Int
-mc : Int
-f1c : Int
+f0 : Int[4]
+f1 : Int[4]
+mc : Int[4]
+f1c : Int[4]
 mu0 : Distr(Int[4]) @universal
 mu1 : Distr(Int[4]) @universal
 muc : Distr(Bool) @universal
