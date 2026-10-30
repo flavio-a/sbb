@@ -14,9 +14,14 @@ let exists_premise_once ({ prog_vars; lambda; gamma; p; q } : goal) :
   match is_existential p with
   | None -> ({ prog_vars; lambda; gamma; p; q }, false)
   | Some (x, tau_x, p') ->
-      (* α-conversion if x appears in q. x is bound in p, so it is not in fv p:
-         the name only changes when q takes it. *)
-      let new_x = fresh_name ~prefix:x (Set.union (fv p) (fv q)) in
+      (* α-conversion if x appears in q or is already bound in Λ. x is bound in
+         p, so it is not in fv p: the name only changes when q or Λ takes it.
+         Λ can bind a name P and Q no longer mention (a size only some pruned
+         type referred to, say), and the new entry must not shadow it. *)
+      let taken =
+        union_list [ fv p; fv q; of_list (List.map lambda ~f:to_identifier) ]
+      in
+      let new_x = fresh_name ~prefix:x taken in
       (* Now x is universally quantified in p (and doesn't appear in q) *)
       let annotated_new_x =
         {
