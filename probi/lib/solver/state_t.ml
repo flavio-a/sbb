@@ -19,6 +19,10 @@ type quantified_identifier =
   | QIConditioning of identifier * distribution
       [@printer
         fun fmt (id, eta) -> fprintf fmt "C %s <- %s" id (show_distribution eta)]
+  | QISize of identifier [@printer fun fmt id -> fprintf fmt "∀ %s : size" id]
+      (** A size variable: a universal Int [>= 1] that types refer to via
+          [BVar]. The solver never renames, substitutes, instantiates or
+          eliminates it, or types would refer to a stale name. *)
 [@@deriving eq, show { with_path = false }]
 
 let is_existential_qi (qi : quantified_identifier) : bool =
@@ -26,12 +30,17 @@ let is_existential_qi (qi : quantified_identifier) : bool =
 
 let to_identifier (qi : quantified_identifier) : identifier =
   match qi with
-  | QIUniversal (id, _) | QIExistential (id, _) | QIConditioning (id, _) -> id
+  | QIUniversal (id, _)
+  | QIExistential (id, _)
+  | QIConditioning (id, _)
+  | QISize id ->
+      id
 
 let fv_qi (qi : quantified_identifier) : var_set =
   match qi with
   | QIUniversal (id, _) -> singleton id
   | QIExistential (id, _) -> singleton id
+  | QISize id -> singleton id
   | QIConditioning (id, mu) -> add (fv_distribution mu) id
 
 type goal = {

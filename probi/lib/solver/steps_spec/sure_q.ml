@@ -36,6 +36,8 @@ let inspect_current (gamma : typed_expr list) (p : assertion)
   else
     (* e contains an evar, so we check if it's a definitional eq *)
     let%bind x, r_x = is_def_eq e in
+    (* Size variables are never substituted: types refer to them by name *)
+    let%bind () = Option.some_if (not (is_size_variable x)) () in
     (* We want to check if `P[x <- R]` contains evars: this happens iff
        1. `r_x` contains evars and
        2. `P` contains free occurences of `x` *)

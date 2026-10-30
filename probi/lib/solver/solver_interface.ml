@@ -23,7 +23,15 @@ let goal_of_parsed_file (parsed_file : parsed_file_ir) : goal =
               id
               (show_var_qualifier x.qualifier)
             |> failwith
-        | VarSize -> failwith "VarSize: not yet supported in Λ"
+        | VarSize -> (
+            match x.var_type with
+            | TBasic TInteger -> First (QISize id)
+            | _ ->
+                Printf.sprintf
+                  "Size variable %s in parsed file has type %s, but should be \
+                   an integer"
+                  id (show_var_type x.var_type)
+                |> failwith)
         | VarProgram -> Second (id, x.var_type)
         | VarUniversal -> First (QIUniversal (id, x.var_type)))
   in

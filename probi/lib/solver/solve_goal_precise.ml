@@ -65,6 +65,13 @@ let assertion_of_goal ({ prog_vars; lambda; gamma; p; q } : goal) :
                 progress_if_true (isnt_mentioned id) ~error:PreciseNotEncodable
               in
               return (vars, constrs)
+        | QISize id ->
+            (* A universal Int, but with qualifier [VarSize] so that it gets
+               the [n >= 1] constraint. *)
+            return
+              ( vars
+                @ [ (id, { var_type = TBasic TInteger; qualifier = VarSize }) ],
+                constrs )
         | QIExistential _ -> fail EVar
         | QIConditioning (id, eta) ->
             return

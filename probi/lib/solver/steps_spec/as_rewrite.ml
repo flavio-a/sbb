@@ -17,13 +17,18 @@ type local_goal = { gamma : typed_expr list; p : assertion; q : assertion }
     We don't rewrite condition variable because
     - they are rewritten directly at instantiation
     - they are only introduced as definition equalities by the solver (so they
-      only appear in "controlled" ways) *)
+      only appear in "controlled" ways)
+
+    We don't rewrite size variables because types refer to them by name
+    ([Int[n]]), so substituting them would leave stale references. *)
 let rewrite_first_def_eq ({ gamma; p; q } : local_goal) : local_goal option =
   let gamma = List.map gamma ~f:normalize_equalities in
   let%bind e_x, x, r_x =
     List.find_map gamma ~f:(fun e ->
         let%bind x, r_x = is_def_eq e in
-        Option.some_if (not (is_condition_variable x)) (e, x, r_x))
+        Option.some_if
+          (not (is_condition_variable x || is_size_variable x))
+          (e, x, r_x))
   in
   (* Gets the list of the other gammas *)
   let gamma' = gamma |> List.filter ~f:(Fn.non (equal_typed_expr e_x)) in
