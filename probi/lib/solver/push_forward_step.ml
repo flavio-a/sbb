@@ -9,7 +9,7 @@ open Ir.Expr
 open Ir.Distribution
 open Ir.Transformations
 open State_t
-open Match_distributions
+open Distr_matching
 open Solve_steps
 open Step_output_monad
 open Step_output_monad.S.Let_syntax
@@ -60,9 +60,9 @@ let make_step_q_alternatives (ctx : Z3.context) (state : goal) :
         | Some _ -> None
         | None ->
             search ~push_forward:true
-            |> Option.map ~f:(fun (p_match, rest_j, unifiers) ->
+            |> Option.map ~f:(fun (found : distr_match_result) ->
                 let others = List.filteri p_conjuncts ~f:(fun i _ -> i <> j) in
-                (p_match, rest_j @ others, unifiers)))
+                { found with frame = found.frame @ others }))
   in
   (* A conditioning is justified by any of the expressions partitioning it, so
      those multiply the alternatives too. *)

@@ -24,9 +24,9 @@ let expr_common = some_intersection ~equal:equal_typed_expr
 
     With [~binder:r], the caller has *matched* Q's expression through P's
     conditioning and found it equal to [r], an expression over [v], inside [P']
-    (see {!Solver.Match_distributions.distr_match}). The binders are then
-    related by [vq = r], not by renaming: [vq] is kept as a fresh universal [w],
-    quantified after [v], and [[w = r]] is added to Γ -- read
+    (see {!Solver.Distr_matching.distr_match}). The binders are then related by
+    [vq = r], not by renaming: [vq] is kept as a fresh universal [w], quantified
+    after [v], and [[w = r]] is added to Γ -- read
     [Λ, C v <- eta, ∀ w ▹ Γ, [w = r]; P' ⊢ Q'], ie. [P' ⊢ Q'[w := r]], which the
     normalizing [As_rewrite] performs on the next round. The distributions are
     not compared: [etaq] is [eta] when [r] is invertible in [v] on a uniform

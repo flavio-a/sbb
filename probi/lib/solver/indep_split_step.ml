@@ -11,7 +11,7 @@ open Ir.Distribution
 open Ir.Assertions
 open Ir.Transformations
 open State_t
-open Match_distributions
+open Distr_matching
 open Unifiers
 open Step_output_monad
 open Step_output_monad.S.Let_syntax

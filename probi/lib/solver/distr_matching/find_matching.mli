@@ -23,6 +23,17 @@ type distr_match =
           expression, [v ⊕ c] when the body has [|e = v ⊕ c|]. C-CONS needs it
           to relate the goal's binder to [v]. *)
 
+type distr_match_result = {
+  matched : distr_match;  (** The piece of [P] that justifies the goal. *)
+  frame : assertion list;
+      (** The leftover *-conjuncts of [P], ie. everything not used in the match.
+      *)
+  unifiers : unifier list;
+      (** The unifiers needed to instantiate existential variables so that the
+          match holds. *)
+}
+(** What {!find_matching_distr} answers. *)
+
 val find_matching_distr :
   ?restrict_to:assertion ->
   push_forward:bool ->
@@ -33,7 +44,7 @@ val find_matching_distr :
   assertion ->
   typed_expr ->
   distribution ->
-  (distr_match * assertion list * unifier list) option
+  distr_match_result option
 (** Looks for something that can play the role of [e ~ µ] from the goal. Tries,
     in order (from cheapest to most expensive):
     + [e] is a constant expression: no search in [p] is needed, and nothing is
@@ -43,9 +54,9 @@ val find_matching_distr :
       [e] is an invertible function of [e1].
     + the push-forward rule, when [push_forward] is set: [e] matches [e1 ~ µ1]
       in [p] when [e] is *any* deterministic function [f] of [e1], and then [e]
-      follows [Bind (x, µ1, f x)]. See {!Match_push_forward}. Last because it is
-      the most permissive: it subsumes many premises that are not on the way to
-      a proof, and it consumes the leaf it matches whole.
+      follows [Bind (x, µ1, f x)]. See {!Push_forward}. Last because it is the
+      most permissive: it subsumes many premises that are not on the way to a
+      proof, and it consumes the leaf it matches whole.
 
     Against a conditioning [C eta -> v . body] of [p], the premise expression is
     [v] itself and the target is what [body] says [e] is: each [r] with
@@ -64,7 +75,7 @@ val find_matching_distr :
       the invertible function through OWN-VAR-CHANGE (a change of variable in P)
       when they are owned in [p], rather than requiring them quantified. Only
       sound when the goal being matched is precise. See
-      {!Match_uniform_transfer.match_uniform_transform}.
+      {!Uniform_transfer.match_uniform_transform}.
     - [ctx] is the Z3 context, needed by UNIF-TRANS to check invertibility.
     - [lambda] is Λ, the goal's list of quantified identifiers (order matters);
       used both to recognize constant expressions and to reject unifiers that
@@ -82,11 +93,13 @@ val find_matching_distr :
     - [e] and [mu] are the expression and distribution from the goal [e ~ mu].
 
     Returns [None] if no match is found, or if every candidate's unifiers fail
-    the [lambda]-dependency check. Otherwise, returns:
-    - the matching piece of [p], either a [Dist] leaf or a [Conditioning] whose
-      list of expressions contains a match for [e] (wrapped as a [distr_match])
-      -- in the constant-expression case, a [DMDist (e, µ_e)] is implicitly
-      created in [p] as a sure-assertion and then via SURE-UNIT;
-    - the rest of [p]'s *-conjuncts, ie. everything not used in the match;
-    - the [unifier list] needed to instantiate existential variables so that the
-      match holds. *)
+    the [lambda]-dependency check. Otherwise, returns a {!distr_match_result}:
+    - [matched] is the matching piece of [p], either a [Dist] leaf or a
+      [Conditioning] whose list of expressions contains a match for [e] (wrapped
+      as a [distr_match]) -- in the constant-expression case, a
+      [DMDist (e, µ_e)] is implicitly created in [p] as a sure-assertion and
+      then via SURE-UNIT;
+    - [frame] is the rest of [p]'s *-conjuncts, ie. everything not used in the
+      match;
+    - [unifiers] is the [unifier list] needed to instantiate existential
+      variables so that the match holds. *)

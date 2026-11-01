@@ -44,7 +44,7 @@ val guard_either : guard
     with.
 
     Properly, the search would learn to match a pair target whole, which is a
-    change to {!Match_distributions.find_matching_distr} rather than to a guard.
+    change to {!Distr_matching.find_matching_distr} rather than to a guard.
     Until then this is the cheaper way to stop that case being refused outright.
 
     Not the default, on the measurements below. It changes no verdict on the

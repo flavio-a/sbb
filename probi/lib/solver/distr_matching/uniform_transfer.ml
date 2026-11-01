@@ -36,8 +36,8 @@ let rec check_mu_uniform (mu : distribution) : basic_var_type option =
 (** Checks if [E] is owned in [P]. Simplified search.
 
     Internally, this implements a simplified search for a matching distribution
-    for [E ~ _]. See {!match_distribution.find_matching_distr_equality} for the
-    full thing. This is a simplified version, because
+    for [E ~ _]. See {!Find_matching.find_matching_distr_equality} for the full
+    thing. This is a simplified version, because
     - (1) it doesn't compute a match, only the existence; and
     - (2) it doesn't pull all the tricks, but only attempts basic matching.
 
@@ -72,15 +72,15 @@ let find_ownership (p0 : assertion) (e : typed_expr) : unit option =
     a change of variable in P. It is up to the caller to say whether the rule is
     applicable: it is sound when the thing to match is precise, and not when the
     match is carried into C-CONS (see
-    {!Match_distributions.find_matching_distr_equality}).
+    {!Find_matching.find_matching_distr_equality}).
 
     Note this check is NON-CONSUMING: a change of variable rewrites P, it does
     not spend any of its resources. So [p] here may (and should) be the whole
     premise, even when the caller is midway through a search that has already
     earmarked some *-conjuncts of it for something else -- finding [y] owned in
     a conjunct another part of the match will consume is not double-spending.
-    See [Match_distributions.find_matching_distr_pair_split], which relies on
-    this when matching the two halves of a pair.
+    This is what lets the two halves of a pair be matched separately, each
+    against the whole premise (see the guards of {!Indep_split_step}).
 
     Corner cut: currently the check if [y] is owned in P is very light, it
     doesn't use the full matching facility. This is to keep recursion at bay. *)

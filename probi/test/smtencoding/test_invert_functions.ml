@@ -4,8 +4,8 @@
     proving the goals in [test-inputs/].
 
     The values are built directly, without the parser, so that they mirror the
-    shapes [is_invertible] sees when [Solver.Match_distributions] calls it on a
-    real proof goal. *)
+    shapes [is_invertible] sees when [Solver.Distr_matching] calls it on a real
+    proof goal. *)
 
 open Ir.Types
 open Ir.Expr

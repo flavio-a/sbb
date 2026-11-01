@@ -75,11 +75,6 @@ let checks_unifier_deps (lambda : quantified_identifier list) (u : unifier) :
   (* None them is in the dependencies of u *)
   |> List.for_all ~f:(Fn.non (mem u_deps))
 
-let checks_all_unifiers_deps (lambda : quantified_identifier list)
-    (v : 'a * 'b * unifier list) : ('a * 'b * unifier list) option =
-  let _, _, unifiers = v in
-  Option.some_if (List.for_all unifiers ~f:(checks_unifier_deps lambda)) v
-
 (* ======================== Distribution unification ======================== *)
 
 (** Unify mu2 into mu1 under the assumption that mu1 has no evars.
@@ -186,7 +181,7 @@ let unify_distrs (mu1 : distribution) (mu2 : distribution) : unifier list option
              The bodies are compared up to α only -- expressions in them are
              not themselves unified, so an evar occurring inside a body is not
              solved here. That is the same approximation the cases above make,
-             and matching expressions is Match_distributions' job, not this
+             and matching expressions is Distr_matching's job, not this
              function's. *)
           | Bind (x1, mu1', e1) ->
               let%bind () = Option.some_if (equal_bind_bodies x1 e1 x2 e2) () in

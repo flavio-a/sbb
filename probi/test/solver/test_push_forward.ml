@@ -1,7 +1,7 @@
 open Ir.Types
 open Ir.Expr
 open Ir.Distribution
-open Solver.Match_push_forward
+open Solver.Distr_matching.Test_hooks
 open Base
 open Test_common.Build
 open Solver_fixtures

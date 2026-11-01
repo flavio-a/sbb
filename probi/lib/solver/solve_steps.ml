@@ -8,7 +8,7 @@ open Ir.Freevars
 open Ir.Transformations
 open Unifiers
 open State_t
-open Match_distributions
+open Distr_matching
 open Step_output_monad
 open Step_output_monad.S.Let_syntax
 open Base
@@ -112,11 +112,6 @@ let conditioning_helper_inner_q prog_vars lambda gamma qs q'_cond idx p p_match
     return
       (SIContinue (true, { prog_vars; lambda; gamma = gamma'; p; qs = qs'; idx }))
 
-type distr_match_result = distr_match * assertion list * unifier list
-(** What {!Match_distributions.find_matching_distr} answers: the piece of P that
-    justifies the goal, the leftover *-conjuncts of P, and the unifiers the
-    match needs. *)
-
 (** Applies a match found for the [Dist (e, mu)] *-conjunct at [params.idx].
 
     Separated from the search below so that a caller who found the match some
@@ -124,9 +119,12 @@ type distr_match_result = distr_match * assertion list * unifier list
     {!Push_forward_step}, which enumerates one match per premise conjunct
     instead of taking the first. *)
 let apply_dist_match (params : step_inner_param) (e : typed_expr)
-    (mu : distribution) ((p_match, ps', unifiers) : distr_match_result) :
+    (mu : distribution) (found : distr_match_result) :
     step_inner_output step_stmonad =
   let { prog_vars; lambda; gamma; p; qs; idx } = params in
+  let { matched = p_match; frame = ps'; unifiers } : distr_match_result =
+    found
+  in
   (* Store unifiers in state and unify. *)
   let%bind () = modify_unifiers (fun us -> unifiers @ us) in
   let mu' = apply_unifiers_distr unifiers mu in
@@ -150,9 +148,11 @@ let apply_dist_match (params : step_inner_param) (e : typed_expr)
 (** Applies a match found for the [Conditioning] *-conjunct at [params.idx]. See
     {!apply_dist_match} for why this is not inlined in the search. *)
 let apply_conditioning_match (params : step_inner_param)
-    ((p_match, ps', unifiers) : distr_match_result) :
-    step_inner_output step_stmonad =
+    (found : distr_match_result) : step_inner_output step_stmonad =
   let { prog_vars; lambda; gamma; p; qs; idx } = params in
+  let { matched = p_match; frame = ps'; unifiers } : distr_match_result =
+    found
+  in
   let q' = List.nth_exn qs idx in
   let%bind () = modify_unifiers (fun us -> unifiers @ us) in
   let q'' = apply_unifiers unifiers q' in
@@ -162,16 +162,19 @@ let apply_conditioning_match (params : step_inner_param)
 
 (** Applies a match found for a whole goal that is a [Dist]: it discharges the
     goal outright, and only the unifiers survive. *)
-let apply_top_dist_match (state : goal) ((_, _, unifiers) : distr_match_result)
-    : goal step_stmonad =
-  let%bind () = modify_unifiers (fun us -> unifiers @ us) in
+let apply_top_dist_match (state : goal) (found : distr_match_result) :
+    goal step_stmonad =
+  let%bind () = modify_unifiers (fun us -> found.unifiers @ us) in
   return { state with q = pure_true }
 
 (** Applies a match found for a whole goal that is a [Conditioning]: C-UNIT-R
     and C-FRAME-L in P, then C-CONS. *)
 let apply_top_conditioning_match (state : goal) (v : identifier)
-    ((p_match, ps', unifiers) : distr_match_result) : goal step_stmonad =
+    (found : distr_match_result) : goal step_stmonad =
   let { prog_vars; lambda; gamma; p = _; q } = state in
+  let { matched = p_match; frame = ps'; unifiers } : distr_match_result =
+    found
+  in
   let%bind () = modify_unifiers (fun us -> unifiers @ us) in
   let q' = apply_unifiers unifiers q in
   let gamma' = List.map gamma ~f:(apply_unifiers_expr unifiers) in
@@ -180,7 +183,7 @@ let apply_top_conditioning_match (state : goal) (v : identifier)
 (** Makes a step on the selected element of a *-conjunct.
 
     [push_forward] says whether the distribution search may match through a
-    function (see {!Match_distributions.find_matching_distr}). It is a parameter
+    function (see {!Distr_matching.find_matching_distr}). It is a parameter
     rather than a read of [Local_config] so that the backtracking wiring can
     reuse this code with the rule forced on. *)
 let make_step_q_inner ~(push_forward : bool) (ctx : Z3.context)
@@ -252,25 +255,6 @@ let make_all_steps_q_inner ~(push_forward : bool) (ctx : Z3.context)
   let%bind progress, new_state = go false params in
   if progress then return new_state else fail QNotStep
 
-(** The joint push-forward as a match for a whole goal [e ~ mu], in the shape
-    {!Match_distributions.find_matching_distr} answers: a [DMDist] at the
-    distribution the target follows, the frame, and the unifiers -- checked
-    against Λ as every match is.
-
-    Only for a goal that is exactly one [Dist]. The rule is the most permissive
-    of all -- it justifies nearly any target whose variables are owned -- and
-    consumes several leaves at once; on a *-conjunct it would have to be offered
-    as backtrackable alternatives like {!Push_forward_step}. For a single [Dist]
-    there is no rest of the proof to take resources from, so committing to it is
-    fine. *)
-let joint_push_forward_match (ctx : Z3.context)
-    (lambda : quantified_identifier list) (p : assertion) (e : typed_expr)
-    (mu : distribution) : distr_match_result option =
-  let open Option.Let_syntax in
-  let%bind mu_e, rest = Match_joint_push_forward.joint_push_forward ctx p e in
-  let%bind unifiers = unify_distrs mu_e mu in
-  checks_all_unifiers_deps lambda (DMDist (e, mu_e), rest, unifiers)
-
 (** Expects state to be normalized.
 
     Output is either a new goal (some progress was made) or a reason for the
@@ -286,12 +270,12 @@ let make_step_q ~(push_forward : bool) (ctx : Z3.context) (state : goal) :
   | Dist (e, mu) -> (
       (* Tries to find a matching distribution: if found, the goal is solved.
          The joint push-forward last, once the ordinary search has nothing: see
-         [joint_push_forward_match]. *)
+         [find_joint_push_forward_match]. *)
       match
         Option_utils.first_some_thunk
           (find_matching_distr ~push_forward ~allow_own_var_change:true ctx
              lambda gamma p e mu) (fun () ->
-            joint_push_forward_match ctx lambda p e mu)
+            find_joint_push_forward_match ctx lambda p e mu)
       with
       | Some found -> apply_top_dist_match state found
       | None -> fail QNotStep)

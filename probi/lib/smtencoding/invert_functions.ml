@@ -525,11 +525,12 @@ let is_invertible (ctx : Z3.context) (e : typed_expr)
 
     It is a separate name because its two callers want genuinely different
     properties, and this one can be refined without disturbing the other:
-    - UNIF-TRANS ({!Solver.Match_uniform_transfer}) performs a change of
-      variable in P, so it really does need the inverse to exist;
-    - the push-forward of a conditioning ({!Solver.Match_push_forward}) only
-      needs the fibres of [e] to be singletons, so the conditional of the
-      pushed-forward distribution is not a mixture.
+    - UNIF-TRANS (in [solver/distr_matching/uniform_transfer.ml]) performs a
+      change of variable in P, so it really does need the inverse to exist;
+    - the push-forward of a conditioning (in
+      [solver/distr_matching/push_forward.ml]) only needs the fibres of [e] to
+      be singletons, so the conditional of the pushed-forward distribution is
+      not a mixture.
 
     The natural refinement is the direct query [e[x1] = e[x2] ==> x1 = x2],
     restricted to the support of the distribution rather than to [x]'s type. *)

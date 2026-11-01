@@ -20,8 +20,8 @@
 type push_forward_mode =
   | PFOff  (** Not tried at all: the behaviour before the rule existed. *)
   | PFInline
-      (** Tried inside [Match_distributions.find_matching_distr], as the last
-          rule after syntactic equality and UNIF-TRANS. The first match found is
+      (** Tried inside [Distr_matching.find_matching_distr], as the last rule
+          after syntactic equality and UNIF-TRANS. The first match found is
           committed to, like every other match. *)
   | PFBacktracking
       (** The default. Kept out of the normal match, and tried by a separate

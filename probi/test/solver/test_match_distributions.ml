@@ -2,8 +2,7 @@ open Ir.Types
 open Ir.Expr
 open Ir.Distribution
 open Ir.Assertions
-open Solver.Match_distributions
-open Solver.Unifiers
+open Solver.Distr_matching
 open Base
 open Test_common.Build
 open Solver_fixtures
@@ -34,12 +33,12 @@ let string_of_distr_match (dm : distr_match) : string =
 
 (* A push-forward's binder is the constant "#x_pf" (renamed only to avoid
    capture), so these expectations can print it verbatim. *)
-let print_result (result : (distr_match * assertion list * unifier list) option)
-    : unit =
+let print_result (result : distr_match_result option) : unit =
   Show.option
-    (fun (dm, rest, unifiers) ->
-      Printf.sprintf "%s\nrest: %s\nunifiers: [%s]" (string_of_distr_match dm)
-        (Ir.Printer.string_of_assertion (Star rest |> aoat))
+    (fun ({ matched; frame; unifiers } : distr_match_result) ->
+      Printf.sprintf "%s\nrest: %s\nunifiers: [%s]"
+        (string_of_distr_match matched)
+        (Ir.Printer.string_of_assertion (Star frame |> aoat))
         (List.map unifiers ~f:string_of_unifier |> String.concat ~sep:"; "))
     result
 
@@ -133,7 +132,7 @@ let%expect_test "UNIF-TRANS not precise, universal variable" =
 (* ========================================================================== *)
 (* find_matching_distr: push-forward
 
-   Match_push_forward has the unit tests for the rule itself; these check how
+   test_push_forward.ml has the unit tests for the rule itself; these check how
    it reaches the search -- that it is tried last, that a Conditioning leaf
    only accepts an injective function, and what it does with the goal's evar. *)
 

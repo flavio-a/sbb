@@ -32,7 +32,7 @@ let is_pair (e : typed_expr) : bool =
 
     A literal pair is preferred as the representative, so that a component
     mention in the target ([x1] for an alias [(x1, x2)]) still reads as a
-    projection of the binder through {!Match_push_forward}'s rewrite map.
+    projection of the binder through {!Push_forward}'s rewrite map.
 
     [None] when no partition expression meets the target: the conditioning is
     frame. *)
@@ -95,7 +95,7 @@ let joint_push_forward (ctx : Z3.context) (p : assertion) (target : typed_expr)
      of the leaves -- is left to the push-forward: a variable no leaf owns
      survives in the body as a program variable, which mk_bind refuses. *)
   let%bind mu =
-    Match_push_forward.push_forward ~require_injective:false ctx e_tuple
-      mu_tuple target
+    Push_forward.push_forward ~require_injective:false ctx e_tuple mu_tuple
+      target
   in
   return (mu, rest)

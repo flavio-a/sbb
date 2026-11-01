@@ -131,8 +131,15 @@ Libraries under `probi/lib/`, in dependency order:
     `elim_persistent`).
   - `solve_steps.ml` — non-invertible, goal-directed steps applied based on the shape of `Q`
     (`make_step_q`).
-  - `match_distributions.ml` / `unifiers.ml` — existential-variable matching/unification against
-    distributions (e.g. matching `z ~ U(n)` patterns, as tracked in `TODO.md`).
+  - `distr_matching/` — justifying a goal `e ~ µ` from the premise (syntactic equality, constant
+    expressions, UNIF-TRANS, push-forward, joint push-forward), one file per rule. Its directory
+    module `distr_matching.ml` (no `.mli`: its top level is the interface) is the only part visible as `Solver.Distr_matching`: it exports
+    `distr_match`, `distr_match_result` (`{ matched; frame; unifiers }`), `find_matching_distr`,
+    `find_joint_push_forward_match`, and `Test_hooks`, which exposes individual rules
+    (`push_forward`, `joint_push_forward`) to unit tests only; solver code must not use it.
+  - `unifiers.ml` — the `unifier` type (part of the proof state, recorded in `step_info`),
+    applying unifiers, and `unify_distrs` (existential-variable unification against
+    distributions, e.g. `z ~ U(n)` patterns, as tracked in `TODO.md`).
   - `solve_goal_precise.ml` — last resort: if the current goal is "precise" (see
     `precise_assertions`), hand off to Z3 via `smtencoding`.
   - `solver_search.ml` — top-level fixpoint loop: normalize → try `make_step_q` (recurse on

@@ -6,7 +6,7 @@ open Ir.Assertions
 open Ir.Transformations
 open State_t
 open Unifiers
-open Match_uniform_transfer
+open Uniform_transfer
 open Option_utils
 open Base
 open Base.Option.Let_syntax
@@ -26,6 +26,17 @@ type distr_match =
           expression is equal to inside [body] -- [Id v] when it is a partition
           expression, [v ⊕ c] when the body has [|e = v ⊕ c|]. C-CONS needs it
           to relate the goal's binder to [v]. *)
+
+type distr_match_result = {
+  matched : distr_match;  (** The piece of [P] that justifies the goal. *)
+  frame : assertion list;
+      (** The leftover *-conjuncts of [P], ie. everything not used in the match.
+      *)
+  unifiers : unifier list;
+      (** The unifiers needed to instantiate existential variables so that the
+          match holds. *)
+}
+(** What {!find_matching_distr} answers. *)
 
 type matches_function = typed_expr -> distribution -> distribution option
 (** Parameters are E1 and µ1 respectively. Returns [Some µ1'] when [E1 ~ µ1] in
@@ -53,10 +64,10 @@ type matcher_builder =
       relates E and E1 ignores it.
     - [allow_own_var_change]: whether UNIF-TRANS may determinize the other
       variables of the function through OWN-VAR-CHANGE (see
-      {!Match_uniform_transfer.check_determinism}). Off for a conditioning:
-      C-CONS relates the binders as [w = r], which reads [r] as a function of
-      [v] and constants only, so a merely owned -- still random -- variable in
-      [r] would give [w] a different fibre than [v]. *)
+      {!Uniform_transfer.check_determinism}). Off for a conditioning: C-CONS
+      relates the binders as [w = r], which reads [r] as a function of [v] and
+      constants only, so a merely owned -- still random -- variable in [r] would
+      give [w] a different fibre than [v]. *)
 
 (* ========================================================================== *)
 (* Constant expressions *)
@@ -214,7 +225,7 @@ let readings_in_conditioning (cond : decorated_conditioning) (e : typed_expr) :
     dependency-checks the resulting unifiers. *)
 let find_matching_distr_equality ~(make_matches : matcher_builder)
     ~(allow_own_var_change : bool) (p0 : assertion) (e : typed_expr)
-    (mu : distribution) : (distr_match * assertion list * unifier list) option =
+    (mu : distribution) : distr_match_result option =
   let e = recompute_types e in
   let matches = make_matches e in
   let p0 = simplify_and_star p0 in
@@ -231,7 +242,7 @@ let find_matching_distr_equality ~(make_matches : matcher_builder)
           matches ~require_injective:false ~allow_own_var_change e1 mu1
         in
         let%bind unifiers = unify_distrs mu1' mu in
-        return (DMDist (e, mu1'), [], unifiers)
+        return { matched = DMDist (e, mu1'); frame = []; unifiers }
     | Conditioning ({ eta; _ } as cond) ->
         (* The body tells what E is in terms of v; each such reading r is then
            matched against [v ~ eta] as a target of its own. A conditioning is
@@ -249,12 +260,12 @@ let find_matching_distr_equality ~(make_matches : matcher_builder)
         in
         (* If there is one, checks if mu and eta are unifiable *)
         let%bind unifiers = unify_distrs eta' mu in
-        return (DMConditioning (cond, r), [], unifiers)
+        return { matched = DMConditioning (cond, r); frame = []; unifiers }
     | Star ps ->
         (* Goes through ps and gets a match *)
         let res, ps' = find_map_and_rest ps ~f:go in
-        let%bind p', ps'', unifiers = res in
-        return (p', ps'' @ ps', unifiers)
+        let%bind { matched; frame = ps''; unifiers } = res in
+        return { matched; frame = ps'' @ ps'; unifiers }
   in
   go p0
 
@@ -263,7 +274,7 @@ let find_matching_distr ?(restrict_to : assertion option) ~(push_forward : bool)
     ~(allow_own_var_change : bool) (ctx : Z3.context)
     (lambda : quantified_identifier list) (gamma : typed_expr list)
     (p : assertion) (e : typed_expr) (mu : distribution) :
-    (distr_match * assertion list * unifier list) option =
+    distr_match_result option =
   (* Printf.sprintf "looking for a match for %s ~ %s" (show_typed_expr e)
     (show_distribution mu)
   |> Stdlib.print_endline; *)
@@ -280,41 +291,49 @@ let find_matching_distr ?(restrict_to : assertion option) ~(push_forward : bool)
   let constant_match =
     let%bind mu_e = constant_expr_distribution lambda e in
     let%bind unifiers = unify_distrs mu_e mu in
-    return (DMDist (e, mu_e), [ p ], unifiers)
+    return { matched = DMDist (e, mu_e); frame = [ p ]; unifiers }
   in
-  first_some_thunk constant_match (fun () ->
-      (* Only the *search* is narrowed by [restrict_to]. The matchers keep
-         closing over the whole premise, because what they use it for is
-         UNIF-TRANS's determinism check, and a change of variable rewrites P
-         rather than consuming from it. *)
-      let searched = Option.value restrict_to ~default:p in
-      let search ~(with_push_forward : bool) =
-        find_matching_distr_equality
-          ~make_matches:(fun
-              ~require_injective ~allow_own_var_change target e1 mu1 ->
-            if
-              are_expr_equal e1 target
-              || match_uniform_transform ~allow_own_var_change ctx lambda gamma
-                   p e1 mu1 target
-            then Some mu1
-            else if with_push_forward then
-              Match_push_forward.push_forward ~require_injective ctx e1 mu1
-                target
-            else None)
-          ~allow_own_var_change searched e mu
-      in
-      (* Two passes rather than one matcher that falls through, so that the
-         push-forward is last across the *whole* premise and not just within
-         one leaf. It matters because the search commits to the first leaf that
-         matches: with a single pass, a push-forward against an early conjunct
-         would beat an exact match against a later one, consuming a resource
-         the proof still needs.
+  (* Only the *search* is narrowed by [restrict_to]. The matchers keep
+     closing over the whole premise, because what they use it for is
+     UNIF-TRANS's determinism check, and a change of variable rewrites P
+     rather than consuming from it. *)
+  let search ~(with_push_forward : bool) =
+    find_matching_distr_equality
+      ~make_matches:(fun
+          ~require_injective ~allow_own_var_change target e1 mu1 ->
+        if
+          are_expr_equal e1 target
+          || match_uniform_transform ~allow_own_var_change ctx lambda gamma p e1
+               mu1 target
+        then Some mu1
+        else if with_push_forward then
+          Push_forward.push_forward ~require_injective ctx e1 mu1 target
+        else None)
+      ~allow_own_var_change
+      (Option.value restrict_to ~default:p)
+      e mu
+  in
+  let%bind result =
+    find_first_some_thunk
+      [
+        (fun () -> constant_match);
+        (* Two passes rather than one matcher that falls through, so that the
+           push-forward is last across the *whole* premise and not just within
+           one leaf. It matters because the search commits to the first leaf
+           that matches: with a single pass, a push-forward against an early
+           conjunct would beat an exact match against a later one, consuming a
+           resource the proof still needs.
 
-         The second pass re-runs the cheaper rules rather than only the
-         push-forward, since the two are interleaved in one matcher. It
-         therefore repeats UNIF-TRANS's invertibility queries, which are the
-         expensive part of this search -- hence [first_some_thunk], which
-         doesn't run it once the first pass has answered. *)
-      first_some_thunk (search ~with_push_forward:false) (fun () ->
-          if push_forward then search ~with_push_forward:true else None))
-  >>= checks_all_unifiers_deps lambda
+           The second pass re-runs the cheaper rules rather than only the
+           push-forward, since the two are interleaved in one matcher. It
+           therefore repeats UNIF-TRANS's invertibility queries, which are the
+           expensive part of this search -- hence [find_first_some_thunk], which
+           doesn't run it once the first pass has answered. *)
+        (fun () -> search ~with_push_forward:false);
+        (fun () ->
+          if push_forward then search ~with_push_forward:true else None);
+      ]
+  in
+  Option.some_if
+    (List.for_all result.unifiers ~f:(checks_unifier_deps lambda))
+    result
