@@ -72,7 +72,7 @@ let print_alternatives ?(guard : guard = guard_both) (state : goal) : unit =
               (* Goal, unifiers and introduced evars renumbered together, so a
                  name reads the same in all three. *)
               Printf.sprintf "%s\nunifiers: [%s]\nintroduced: [%s]"
-                (Solver.Printer.string_of_goal state')
+                (string_of_goal state')
                 (List.map info.unifiers ~f:string_of_unifier
                 |> String.concat ~sep:", ")
                 (List.map info.introduced

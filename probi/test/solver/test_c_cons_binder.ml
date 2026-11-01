@@ -57,7 +57,7 @@ let print_step_and_normalized (state : goal) : unit =
   | Unsolvable reason -> show_failure_reason reason |> Show.line
   | Progress (state', _) ->
       Show.line "--- after the step ---";
-      Solver.Printer.string_of_goal state' |> stabilize |> Show.line;
+      string_of_goal state' |> stabilize |> Show.line;
       let normalized =
         Solver.Normalizing_steps.apply_normalizing_steps state'
       in
@@ -66,7 +66,7 @@ let print_step_and_normalized (state : goal) : unit =
       else
         List.iteri normalized ~f:(fun i s ->
             Printf.sprintf "--- normalized %d ---" i |> Show.line;
-            Solver.Printer.string_of_goal s |> stabilize |> Show.line)
+            string_of_goal s |> stabilize |> Show.line)
 
 let%expect_test "a match through |q = v ⊕ c| relates the binders by w = v ⊕ c" =
   (* Star-level goal, so the match goes through C-UNIT-R and C-CONS rather

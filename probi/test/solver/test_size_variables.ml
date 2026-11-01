@@ -29,10 +29,9 @@ let goal ~gamma ~p ~q : goal =
 
 let print_output (out : step_output) : unit =
   match out with
-  | NotFired g -> "NotFired\n" ^ Solver.Printer.string_of_goal g |> Show.line
+  | NotFired g -> "NotFired\n" ^ string_of_goal g |> Show.line
   | Fired gs ->
-      "Fired\n"
-      ^ String.concat "\n--\n" (List.map Solver.Printer.string_of_goal gs)
+      "Fired\n" ^ String.concat "\n--\n" (List.map string_of_goal gs)
       |> Show.line
 
 let%expect_test "as_rewrite does not substitute n = 5" =

@@ -112,7 +112,7 @@ let%expect_test "symbolic size: target" =
       Show.line ("P: " ^ Ir.Assertions.show_assertion pf.p);
       Show.line ("Q: " ^ Ir.Assertions.show_assertion pf.q);
       Show.line
-        (Solver.Printer.string_of_goal
+        (Solver.State_t.string_of_goal
            (Solver.Solver_interface.goal_of_parsed_file pf)));
   [%expect
     {|

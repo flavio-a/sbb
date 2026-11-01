@@ -84,8 +84,7 @@ let print_step (state : goal) : unit =
   match make_step_q ~push_forward:false ctx state default_step_info with
   | Unsolvable reason -> show_failure_reason reason |> Show.line
   | Progress (state', info) ->
-      Printf.sprintf "%s\nunifiers: [%s]"
-        (Solver.Printer.string_of_goal state')
+      Printf.sprintf "%s\nunifiers: [%s]" (string_of_goal state')
         (List.map info.unifiers ~f:string_of_unifier |> String.concat ~sep:", ")
       |> Show.line
 

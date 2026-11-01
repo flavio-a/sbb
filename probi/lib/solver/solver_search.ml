@@ -39,7 +39,7 @@ let solver_search (ctx : Z3.context) (solver : Z3.Solver.solver) (state : goal)
   and go_normalized (state : goal) (info : step_info) : unit step_output =
     (* Step q, commit to it *)
     myprint ">>>>>>>>>";
-    myprint (Printer.string_of_goal state);
+    myprint (string_of_goal state);
     myprint ">>> Trying to solve with make_step_q";
     match make_step_q ~push_forward:(push_forward_inline ()) ctx state info with
     | Progress (new_state, info') ->
