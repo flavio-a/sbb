@@ -36,7 +36,7 @@ let string_of_distr_match (dm : distr_match) : string =
 let print_result (result : distr_match_result option) : unit =
   Show.option
     (fun ({ matched; frame; unifiers } : distr_match_result) ->
-      Printf.sprintf "%s\nrest: %s\nunifiers: [%s]"
+      Printf.sprintf "matched: %s\nframe: %s\nunifiers: [%s]"
         (string_of_distr_match matched)
         (Ir.Printer.string_of_assertion (Star frame |> aoat))
         (List.map unifiers ~f:string_of_unifier |> String.concat ~sep:"; "))
@@ -73,8 +73,8 @@ let%expect_test
   |> print_result;
   [%expect
     {|
-    DMDist ((x1 , x2), Ber(0.50) ⊗ U(10))
-    rest:
+    matched: DMDist ((x1 , x2), Ber(0.50) ⊗ U(10))
+    frame:
     unifiers: [?mu := Ber(0.50) ⊗ U(10)]
     |}]
 
@@ -89,8 +89,8 @@ let%expect_test "a projection of a pair goal is matched through UNIF-TRANS" =
   find_matching p0 (unop Not d) flip |> print_result;
   [%expect
     {|
-    DMDist (¬(d), Ber(0.50))
-    rest: x2 ~ U(10)
+    matched: DMDist (¬(d), Ber(0.50))
+    frame: x2 ~ U(10)
     unifiers: []
     |}]
 
@@ -124,8 +124,8 @@ let%expect_test "UNIF-TRANS not precise, universal variable" =
   |> print_result;
   [%expect
     {|
-    DMDist ((k ⊕ v), Ber(0.50))
-    rest: m ~ Ber(0.25)
+    matched: DMDist ((k ⊕ v), Ber(0.50))
+    frame: m ~ Ber(0.25)
     unifiers: []
     |}]
 
@@ -145,8 +145,8 @@ let%expect_test "the goal's evar is instantiated to the push-forward" =
   |> print_result;
   [%expect
     {|
-    DMDist (x2, marginal(mu123)[1])
-    rest:
+    matched: DMDist (x2, marginal(mu123)[1])
+    frame:
     unifiers: [nu := marginal(mu123)[1]]
     |}]
 
@@ -168,8 +168,8 @@ let%expect_test "the push-forward is tried last, after syntactic equality" =
   |> print_result;
   [%expect
     {|
-    DMDist (x2, U(10))
-    rest: (x1 , x2) ~ mu123
+    matched: DMDist (x2, U(10))
+    frame: (x1 , x2) ~ mu123
     unifiers: [nu := U(10)]
     |}]
 
@@ -203,8 +203,8 @@ let%expect_test "push-forward through a fold of two components" =
   |> print_result;
   [%expect
     {|
-    DMDist ((y1 , ((y2 + y3) % 101)), (#x_pf <- mu123; fst(fst(#x_pf)) , snd(fst(#x_pf)) + snd(#x_pf) % 101))
-    rest:
+    matched: DMDist ((y1 , ((y2 + y3) % 101)), (#x_pf <- mu123; fst(fst(#x_pf)) , snd(fst(#x_pf)) + snd(#x_pf) % 101))
+    frame:
     unifiers: [nu := (#x_pf <- mu123; fst(fst(#x_pf)) , snd(fst(#x_pf)) + snd(#x_pf) % 101)]
     |}]
 
@@ -224,8 +224,8 @@ let%expect_test "a conditioning is pushed forward along an injective function" =
   |> print_result;
   [%expect
     {|
-    DMConditioning (_, (l + 1))
-    rest:
+    matched: DMConditioning (_, (l + 1))
+    frame:
     unifiers: [nu := (#x_pf <- mu; #x_pf + 1)]
     |}]
 
@@ -258,24 +258,26 @@ let%expect_test "an equation |q = v ⊕ c| matches q through UNIF-TRANS" =
   |> print_result;
   [%expect
     {|
-    DMConditioning (_, (v ⊕ c))
-    rest:
+    matched: DMConditioning (_, (v ⊕ c))
+    frame:
     unifiers: [?mu := Ber(0.50)]
     |}]
 
 let%expect_test "an equation |q = ¬v| matches q, with r = ¬v" =
   find_matching (cond_q_eq (unop Not v)) q flip |> print_result;
-  [%expect {|
-    DMConditioning (_, ¬(v))
-    rest:
+  [%expect
+    {|
+    matched: DMConditioning (_, ¬(v))
+    frame:
     unifiers: []
     |}]
 
 let%expect_test "a partition expression still reads as the binder itself" =
   find_matching (cond_q_eq v) q flip |> print_result;
-  [%expect {|
-    DMConditioning (_, v)
-    rest:
+  [%expect
+    {|
+    matched: DMConditioning (_, v)
+    frame:
     unifiers: []
     |}]
 
@@ -319,8 +321,8 @@ let%expect_test "the same owned variable is determinized against a Dist leaf" =
   |> print_result;
   [%expect
     {|
-    DMDist ((k ⊕ c), Ber(0.50))
-    rest: c ~ Ber(0.25)
+    matched: DMDist ((k ⊕ c), Ber(0.50))
+    frame: c ~ Ber(0.25)
     unifiers: []
     |}]
 
@@ -338,7 +340,7 @@ let%expect_test "the target may be a function of the equation's side" =
   find_matching ~lambda:lambda_c p0 (unop Not x1) flip |> print_result;
   [%expect
     {|
-    DMConditioning (_, ¬((v ⊕ c)))
-    rest:
+    matched: DMConditioning (_, ¬((v ⊕ c)))
+    frame:
     unifiers: []
     |}]
