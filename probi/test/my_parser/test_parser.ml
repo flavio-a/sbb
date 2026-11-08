@@ -178,3 +178,22 @@ let%expect_test _ =
     x : { Types.var_type = Int[n]; qualifier = Types.VarProgram }
     ok
     |}]
+
+(* Line comments drop everything up to the end of the line, whatever the
+   characters, but are still only accepted on the first line and right after a
+   `%` separator. *)
+let%expect_test _ =
+  let parses (src : string) : unit =
+    match parse_p src with
+    | Pure (ValB true) -> Show.line "ok"
+    | _ -> Show.line "mismatch"
+    | exception My_parser.File_parser.Error -> Show.line "parse error"
+  in
+  parses "// a-b. 50% |x| : -> ~ [y] {1}\n%\n%\n\n%\n\n[true]\n|-\n[true]\n";
+  parses "// t\n%\n// a-b. 50% |x| : -> ~\n%\n\n%\n\n[true]\n|-\n[true]\n";
+  parses "// t\nx : Int[4] // trailing\n%\n%\n\n%\n\n[true]\n|-\n[true]\n";
+  [%expect {|
+    ok
+    ok
+    parse error
+    |}]

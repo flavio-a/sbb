@@ -10,14 +10,14 @@ let newline = '\n'
 let alpha = ['a'-'z' 'A'-'Z']
 let id = alpha ('_' | alpha | ['0'-'9'])*
 
-let commtext = alpha | whitespace | ['0'-'9'] | '_' | '(' | ')' | "'" | ','
 let digit = ['0'-'9']
 
 rule next_token = parse
   | whitespace                            { next_token lexbuf }
   | newline                               { Lexing.new_line lexbuf; EOL }
-  (* This trims line comments *)
-  | "//" commtext* newline                { Lexing.new_line lexbuf; COMMENT }
+  (* This trims line comments: everything after "//" up to the end of the line is dropped.
+     Where a comment may appear is decided by the grammar (file_parser.mly) *)
+  | "//" [^ '\n']* newline                { Lexing.new_line lexbuf; COMMENT }
 
   | digit+ as i                           { INT (int_of_string i) }
   | "f" (digit? "." digit+ as f)          { FLOAT (float_of_string f) }
