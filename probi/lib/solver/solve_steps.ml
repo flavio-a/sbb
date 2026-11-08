@@ -473,7 +473,8 @@ let instantiate_conditioning_var ~(strategy : goal -> unit step_stmonad)
       introduced = active_introduced @ info0.introduced;
     }
 
-(** Instantiate the first conditioning on a domain of a given max size. *)
+(** Instantiate the first conditioning on a domain of a given max size. Use the
+    output type as a cheap estimate of the size. *)
 let instantiate_conditioning_max_size ~(strategy : goal -> unit step_stmonad)
     (state : goal) : unit step_stmonad =
   let size = (Local_config.get ()).instantiation_max_size in
@@ -481,7 +482,7 @@ let instantiate_conditioning_max_size ~(strategy : goal -> unit step_stmonad)
     List.find_map state.lambda ~f:(fun qi ->
         match qi with
         | QIConditioning (x, mu) ->
-            support_of_finite_distribution mu
+            support_of_finite_distribution_type (output_type_of_distribution mu)
             |> Result.ok
             |> Option.bind ~f:(fun supp ->
                 if size_support supp <= size then Some (x, mu) else None)
