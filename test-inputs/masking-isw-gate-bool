@@ -1,4 +1,4 @@
-// ISW multiplication gate with field Z2 and d 2
+// ISW multiplication gate with field Z2 and d = 2
 mu : Distr(Bool, Bool) @universal
 a : Bool
 b : Bool
@@ -64,9 +64,9 @@ flip := Ber(f0.5)
 
 |(c0 ^ c1 ^ c2) = (a /\ b)|
 /\ (own(a, b) * own(a0, b1))
-/\ (own(a, b) * own(a2, b2))
 /\ (own(a, b) * own(p00, z10))
-/\ (own(a, b) * own(p02, p20))
 /\ (own(a, b) * own(p11, t01))
 /\ (own(a, b) * own(a0, c0))
 /\ (own(a, b) * own(c0, c1))
+/\ (own(a, b) * own(a2, b2))
+/\ (own(a, b) * own(p02, p20))

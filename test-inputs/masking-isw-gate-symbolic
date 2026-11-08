@@ -1,0 +1,74 @@
+// ISW multiplication gate with field Zn and d = 2
+n : Int  @size
+mu : Distr(Int[n], Int[n]) @universal
+a : Int[n]
+b : Int[n]
+a0 : Int[n]
+a1 : Int[n]
+a2 : Int[n]
+b0 : Int[n]
+b1 : Int[n]
+b2 : Int[n]
+z00 : Int[n]
+z01 : Int[n]
+z02 : Int[n]
+z10 : Int[n]
+z11 : Int[n]
+z12 : Int[n]
+z20 : Int[n]
+z21 : Int[n]
+z22 : Int[n]
+p00 : Int[n]
+p01 : Int[n]
+p02 : Int[n]
+p10 : Int[n]
+p11 : Int[n]
+p12 : Int[n]
+p20 : Int[n]
+p21 : Int[n]
+p22 : Int[n]
+t00 : Int[n]
+t01 : Int[n]
+t02 : Int[n]
+t10 : Int[n]
+t11 : Int[n]
+t12 : Int[n]
+t20 : Int[n]
+t21 : Int[n]
+t22 : Int[n]
+c0 : Int[n]
+c1 : Int[n]
+c2 : Int[n]
+%
+flip := U(n)
+%
+
+%
+
+((a, b) ~ mu)
+* (a1 ~ flip) * |a2 = (a - (a0 + a1)) % n|
+* (b1 ~ flip) * |b2 = (b - (b0 + b1)) % n|
+* (a0 ~ flip) * (b0 ~ flip)
+* |true|
+* |(p00 = (a0 * b0) % n){1}| * |(p01 = (a0 * b1) % n){1}| * |(p02 = (a0 * b2) % n){1}|
+* |(p10 = (a1 * b0) % n){1}| * |(p11 = (a1 * b1) % n){1}| * |(p12 = (a1 * b2) % n){1}|
+* |(p20 = (a2 * b0) % n){1}| * |(p21 = (a2 * b1) % n){1}| * |(p22 = (a2 * b2) % n){1}|
+* |true|
+* (z01{1} ~ flip) * (z02{1} ~ flip) * (z12{1} ~ flip)
+* |(t01 = (z01 - p01) % n){1}| * |(t02 = (z02 - p02) % n){1}| * |(t12 = (z12 - p12) % n){1}|
+* |(z10 = (t01 - p10) % n){1}| * |(z20 = (t02 - p20) % n){1}| * |(z21 = (t12 - p21) % n){1}|
+* |true|
+* |(c0 = (p00 + z01 + z02) % n){1}|
+* |(c1 = (p11 + z10 + z12) % n){1}|
+* |(c2 = (p22 + z20 + z21) % n){1}|
+
+|-
+
+   (own(a, b) * own(p00, z12))
+/\ (own(a, b) * own(a0, b1))
+/\ (own(a, b) * own(p00, z10))
+/\ (own(a, b) * own(p11, t01))
+/\ (own(a, b) * own(a0, c0))
+/\ (own(a, b) * own(c0, c1))
+/\ (own(a, b) * own(a2, b2))
+/\ (own(a, b) * own(p02, p20))
