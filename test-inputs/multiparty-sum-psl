@@ -24,7 +24,7 @@ unifp := U(101)
 
 %
 
-  ((x1 ~ mu1) * (x2 ~ mu2) /\ |x3 = x1|)
+  ((x1 ~ mu1) /\ (x2 ~ mu2) /\ (x3 ~ mu3))
 * (r11 ~ unifp) * (r12 ~ unifp) * |r13 = (x1 - r11 - r12) % 101|
 * (r21 ~ unifp) * (r22 ~ unifp) * |r23 = (x2 - r21 - r22) % 101|
 * (r31 ~ unifp) * (r32 ~ unifp) * |r33 = (x3 - r31 - r32) % 101|

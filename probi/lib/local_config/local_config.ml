@@ -78,7 +78,7 @@ let defaults =
     print_steps = true;
     print_var_idx = false;
     time_solver = true;
-    instantiation_max_size = 32;
+    instantiation_max_size = 8;
     push_forward = PFBacktracking;
     z3_threads = 1;
   }

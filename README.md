@@ -44,5 +44,19 @@ dune runtest
 Run the main executable on all test inputs and store results (check diff with git)
 
 ```sh
-probi/test/test-all-inputs.sh &> probi/test/test-all-inputs-output.txt
+scripts/test-all-inputs.sh &> probi/test/test-all-inputs-output.txt
 ```
+
+## Paper correspondence
+
+The syntax of assertions (Fig. 3) is described in directory [ir/](probi/lib/ir), the main file being [assertions.mli](probi/lib/ir/assertions.mli).
+
+The SMT encoding of precise assertions (§ 4) is in [pspace_ordering.ml](probi/lib/precise_assertions/pspace_ordering.ml), with all the supporting files in directory [precise_assertions/](probi/lib/precise_assertions).
+
+The invertible rules (Fig. 4) are applied by [normalizing_steps.ml](probi/lib/solver/normalizing_steps.ml) and are implemented in directory [steps_spec/](probi/lib/solver/steps_spec).
+
+The distribution matching machinery (§ 5) lives in directory [distr_matching/](probi/lib/solver/distr_matching/), with interface in [distr_matching.ml](probi/lib/solver/distr_matching/distr_matching.ml).
+
+The syntax-drive steps performed by the search (§ 5) are implemented by `make_step_q` (top-level assertion) and `make_step_q_inner` (assertion inside a *-cojunct) in [solve_steps.ml](probi/lib/solver/solve_steps.ml).
+
+The instantiation of quantifiers is performed by `instantiate_conditioning_var` in [solve_steps.ml](probi/lib/solver/solve_steps.ml).

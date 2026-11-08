@@ -30,14 +30,14 @@ Run the solver against every file in `test-inputs/` and capture output (diff aga
 regressions/improvements):
 
 ```sh
-probi/test/test-all-inputs.sh &> probi/test/test-all-inputs-output.txt
+scripts/test-all-inputs.sh &> probi/test/test-all-inputs-output.txt
 git diff probi/test/test-all-inputs-output.txt
 ```
 
 One-shot check for result changes (timing changes ignored) on any file in `test-inputs/`:
 
 ```sh
-probi/test/check-no-regression.sh
+scripts/check-no-regression.sh
 ```
 
 Benchmark the corpus (per-input solver/wall time as CSV; see `scripts/README.md`):

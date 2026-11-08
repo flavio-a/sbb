@@ -6,7 +6,7 @@
 # "Time taken by the solver: ..." lines, which vary run to run.
 #
 # Run from the repository root:
-#   probi/test/check-no-regression.sh
+#   scripts/check-no-regression.sh
 #
 # Exits 0 and prints nothing but a success message if there is no regression.
 # Exits 1 and prints a diff (goal text, "Solved"/"Unsolvable: <reason>" lines)
@@ -15,14 +15,14 @@
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-repo_root="$(cd "$script_dir/../.." && pwd)"
+repo_root="$(cd "$script_dir/.." && pwd)"
 cd "$repo_root"
 
 baseline="probi/test/test-all-inputs-output.txt"
 new_output="$(mktemp)"
 trap 'rm -f "$new_output"' EXIT
 
-probi/test/test-all-inputs.sh &> "$new_output"
+scripts/test-all-inputs.sh &> "$new_output"
 
 strip_time() {
     grep -v '^Time taken by the solver:'

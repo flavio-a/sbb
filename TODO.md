@@ -30,19 +30,19 @@
     - [x] make sure the unification doesn't depend on the condition variable
       - the unification can't contain the condition variable because it's been erased
   - NOT DOING: eager conditioning to solve `?` guards
-    - this is probably equivalent to adding (separate) ownership of the conditioned variable, which is very strong
+    - this is equivalent to adding (separate) ownership of the conditioned variable, which is very strong
   - [ ] incorporate frame inference
     - [x] can definitely use it before sending to SMT-solver with no consequence
     - NOT DOING: can I use it during the search when `Q` is a *-disjunct?
       - unlikely because syntactic frame inference is too weak
       - however, if `Q = Q_1 * Q_2` and `Q_2` is not precise, solving first `P ⊢ Q_1` and then using frame inference to get to `Q_2` may work
   - [x] prove pure/sure facts in `Q` independently and add them in `P` for the rest
-    - basically code `P ⊢ |E<i>| * Q` iff `P ⊢ |E<i>|` and `P * |E<i>| ⊢ Q`
+    - basically code `P ⊢ |E| * Q` iff `P ⊢ |E|` and `P * |E| ⊢ Q`
     - how does this interact with existentials? I have to force a unique resolution (which is bad because one side may not have enough information to resolve the existential)
   - [x] match `e ~ µ` with `e' ~ µ'` when there exists a function `f` not necessarily invertible such that `e = f(e')`
     - `Solver.Match_push_forward`, answering `µ = Bind(x, µ', f(x))`, simplified (`Ir.Distribution.simplify_distribution`): the identity answers `µ'`, a projection its factor/marginal, a tuple of projections over a product the product in the tuple's shape. The identity is offered like any function; `find_matching_distr` tries equality first anyway
     - when `e' ~ µ'` appears directly in P, applies `e' ~ µ' |- e ~ Bind(x, µ', f(x))` (sound but loses information), then usual matching facility
-    - when `e' ~ µ'` appears as a conditioning, requires `f` to be injective (invertible on the image)
+    - when `e' ~ µ'` appears as a conditioning, requires `f` to be injective
       - [ ] improve this to use C-FUSE and "marginals", see handwritten notes
     - [x] wired two ways, chosen by `--push-forward`. `inline`: one more rule in `find_matching_distr`, last, and as a second pass so it stays last across the whole premise. `backtracking`: `Solver.Push_forward_step` enumerates one candidate per (Q-conjunct, premise conjunct) pair and `Solver_search` takes the first whose subtree closes
       - `backtracking` only offers matches the ordinary rules cannot make. Offering the others repeats a step the search already took, and does not terminate when that step makes no progress on its own
@@ -231,7 +231,7 @@ dropped from `Λ` by `remove_variables`.
 - [x] [multiparty-sum-psl](test-inputs/multiparty-sum-psl)
 - [ ] [multiparty-sum-bluebell-wrong](test-inputs/multiparty-sum-bluebell-wrong): invalid because it makes mu123 a product of m1 * mu23
 - [ ] [multiparty-sum-bluebell](test-inputs/multiparty-sum-bluebell): doesn't work for now, the two parts are [conditioning-match](test-inputs/temp/multiparty-sum-bluebell-conditioning-match) and [inside](test-inputs/temp/multiparty-sum-bluebell-inside)
-- [x] [ot-indep](test-inputs/ot-indep): invalid
+- [x] [ot-indep-wrong](test-inputs/ot-indep-wrong): invalid
 - [x] [ot-indep-inspired](test-inputs/ot-indep-inspired): match otp + instantiation through existentials
 - [ ] [ot-indep-inspired2](test-inputs/ot-indep-inspired2): delayed change of variable
 - [ ] [ot-indep-fixed](test-inputs/ot-indep-fixed): this is actually the hardest input by far (I'm not even sure how to solve it on paper without full conditioning)

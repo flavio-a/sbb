@@ -26,4 +26,4 @@ flip := Ber(f0.5)
 
 |-
 
-((q00{1} ~ flip) * (q01{1} ~ flip)) /\ ((q10{1} ~ flip) * (q11{1} ~ flip))
+((q00 ~ flip) * (q01 ~ flip)) /\ ((q10 ~ flip) * (q11 ~ flip))
