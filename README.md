@@ -49,6 +49,8 @@ scripts/test-all-inputs.sh &> probi/test/test-all-inputs-output.txt
 
 ## Paper correspondence
 
+### Implementation and paper description
+
 The syntax of assertions (Fig. 3) is described in directory [ir/](probi/lib/ir), the main file being [assertions.mli](probi/lib/ir/assertions.mli).
 
 The SMT encoding of precise assertions (§ 4) is in [pspace_ordering.ml](probi/lib/precise_assertions/pspace_ordering.ml), with all the supporting files in directory [precise_assertions/](probi/lib/precise_assertions).
@@ -60,3 +62,10 @@ The distribution matching machinery (§ 5) lives in directory [distr_matching/](
 The syntax-drive steps performed by the search (§ 5) are implemented by `make_step_q` (top-level assertion) and `make_step_q_inner` (assertion inside a *-cojunct) in [solve_steps.ml](probi/lib/solver/solve_steps.ml).
 
 The instantiation of quantifiers is performed by `instantiate_conditioning_var` in [solve_steps.ml](probi/lib/solver/solve_steps.ml).
+
+### Reproducing the results
+
+The numbers in Table 1 can be reproduced with the script [benchmark.py](scripts/benchmark.py), that runs every input file in [test-inputs](test-inputs/) 5 times.
+
+The numbers for the graph in Figure 6 (SL solver and SMT) can be produced with the script [bench_scale_out.py](scripts/bench_scale_out.py). It runs benchmark.py on temporary files generated on-the-fly containing the `w` copies of the OTP.
+To reproduce the Storm numbers in Figure 6, see the Storm directory outside of this project.

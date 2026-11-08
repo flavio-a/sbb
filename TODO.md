@@ -226,19 +226,19 @@ dropped from `Λ` by `remove_variables`.
 
 # Test inputs
 - [x] [conditional-indep](test-inputs/conditional-indep): conditionals instantiation
-- [x] [conditional-indep-pair-wrong](test-inputs/conditional-indep-pair-wrong): invalid; the pair evar above the conditioning must not be split differently per branch
+- [x] [conditional-indep-wrong](test-inputs/conditional-indep-wrong): invalid; the pair evar above the conditioning must not be split differently per branch
 - [x] [isw-gate-bool](test-inputs/isw-gate-bool): a sample of the pairs of wires whose independence from `(a, b)` makes the gate 2-probing secure, each a pair of functions of separately owned bits: joint push-forward. Every pair tried solves; those through `c2` take 10-20s and are left out
 - [x] [multiparty-sum-psl](test-inputs/multiparty-sum-psl)
-- [ ] [multiparty-sum-bluebell-wrong](test-inputs/multiparty-sum-bluebell-wrong): invalid because it makes mu123 a product of m1 * mu23
+- [x] [multiparty-sum-bluebell-wrong](test-inputs/multiparty-sum-bluebell-wrong): invalid because it makes mu123 a product of m1 * mu23
 - [ ] [multiparty-sum-bluebell](test-inputs/multiparty-sum-bluebell): doesn't work for now, the two parts are [conditioning-match](test-inputs/temp/multiparty-sum-bluebell-conditioning-match) and [inside](test-inputs/temp/multiparty-sum-bluebell-inside)
-- [x] [ot-indep-wrong](test-inputs/ot-indep-wrong): invalid
+- [ ] [ot-indep](test-inputs/ot-indep): this is actually the hardest input by far (I'm not even sure how to solve it on paper without full conditioning)
 - [x] [ot-indep-inspired](test-inputs/ot-indep-inspired): match otp + instantiation through existentials
 - [ ] [ot-indep-inspired2](test-inputs/ot-indep-inspired2): delayed change of variable
-- [ ] [ot-indep-fixed](test-inputs/ot-indep-fixed): this is actually the hardest input by far (I'm not even sure how to solve it on paper without full conditioning)
-- [x] [otp-unary](test-inputs/otp-unary): basic
-- [x] [otp-unary-scale-out](test-inputs/otp-unary-scale-out): basic (performance: conditionals instantiation)
-- [x] [otp-unary-scale-up](test-inputs/otp-unary-scale-up): basic (performance: conditionals instantiation)
-- [x] [otp-unary-symbolic](test-inputs/otp-unary-symbolic): symbolic bounds
+- [x] [ot-indep-wrong](test-inputs/ot-indep-wrong): invalid
+- [x] [otp](test-inputs/otp): basic
+- [x] [otp-scale-out](test-inputs/otp-scale-out): basic (performance: conditionals instantiation)
+- [x] [otp-scale-up](test-inputs/otp-scale-up): basic (performance: conditionals instantiation)
+- [x] [otp-symbolic](test-inputs/otp-symbolic): symbolic bounds
 - [x] [ot-unif](test-inputs/ot-unif): either frame inference or match_uniform_transform
 - [x] [ot-unif-symbolic](test-inputs/ot-unif-symbolic): `ot-unif` plus symbolic bounds
 - [x] [pir-indep](test-inputs/pir-indep): matching existential otp through conditioning
