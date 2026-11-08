@@ -1,0 +1,19 @@
+// polynomial hash   uniformity      u is 16  p is 19   k is 2
+a0 : Int[19]
+a1 : Int[19]
+a2 : Int[19]
+x : Int[16]   @universal
+hx : Int[19]
+%
+unifu := U(16)
+unifp := U(19)
+%
+
+%
+
+  (a0 ~ unifp) * (a1 ~ unifp) * (a2 ~ unifp)
+* |hx = (a0 + (a1 * x) + (a2 * x * x)) % 19|
+
+|-
+
+(hx ~ unifp)

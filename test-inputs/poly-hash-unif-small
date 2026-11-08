@@ -1,0 +1,20 @@
+// polynomial hash   uniformity      u is 2  p is 3   k is 2
+a0 : Int[3]
+a1 : Int[3]
+a2 : Int[3]
+x : Int[2]   @universal
+hx : Int[3]
+%
+unifu := U(2)
+unifp := U(3)
+%
+
+%
+
+  (a0 ~ unifp) * (a1 ~ unifp) * (a2 ~ unifp)
+* |x = 0 \/ x = 1|
+* |hx = (a0 + (a1 * x) + (a2 * x * x)) % 3|
+
+|-
+
+(hx ~ unifp)

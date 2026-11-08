@@ -1,0 +1,23 @@
+// polynomial hash   independency      u is 2  p is 3   k is 2
+a0 : Int[3]
+a1 : Int[3]
+a2 : Int[3]
+x : Int[2]
+y : Int[2]
+hx : Int[3]
+hy : Int[3]
+%
+unifu := U(2)
+unifp := U(3)
+%
+
+%
+
+  (a0{1} ~ unifp) * (a1{1} ~ unifp) * (a2{1} ~ unifp)
+* (x{1} ~ unifu) * (y{1} ~ unifu)
+* |(hx = (a0 + (a1 * x) + (a2 * x * x)) % 3){1}|
+* |(hy = (a0 + (a1 * y) + (a2 * y * y)) % 3){1}|
+
+|-
+
+(hx{1} ~ unifp) * (hy{1} ~ unifp)
