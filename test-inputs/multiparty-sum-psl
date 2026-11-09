@@ -1,36 +1,37 @@
 // 3 parties addition
+n : Int @size
 x1 : Int
 x2 : Int
 x3 : Int
-r11 : Int[101]
-r12 : Int[101]
-r13 : Int[101]
-r21 : Int[101]
-r22 : Int[101]
-r23 : Int[101]
-r31 : Int[101]
-r32 : Int[101]
-r33 : Int[101]
+r11 : Int[n]
+r12 : Int[n]
+r13 : Int[n]
+r21 : Int[n]
+r22 : Int[n]
+r23 : Int[n]
+r31 : Int[n]
+r32 : Int[n]
+r33 : Int[n]
 s1 : Int
 s2 : Int
 s3 : Int
-mu1 : Distr(Int[101]) @universal
-mu2 : Distr(Int[101]) @universal
-mu3 : Distr(Int[101]) @universal
+mu1 : Distr(Int[n]) @universal
+mu2 : Distr(Int[n]) @universal
+mu3 : Distr(Int[n]) @universal
 %
 flip := Ber(f0.5)
-unifp := U(101)
+unifp := U(n)
 %
 
 %
 
   ((x1 ~ mu1) /\ (x2 ~ mu2) /\ (x3 ~ mu3))
-* (r11 ~ unifp) * (r12 ~ unifp) * |r13 = (x1 - r11 - r12) % 101|
-* (r21 ~ unifp) * (r22 ~ unifp) * |r23 = (x2 - r21 - r22) % 101|
-* (r31 ~ unifp) * (r32 ~ unifp) * |r33 = (x3 - r31 - r32) % 101|
-* |s1 = (r11 + r21 + r31) % 101|
-* |s2 = (r12 + r22 + r32) % 101|
-* |s3 = (r13 + r23 + r33) % 101|
+* (r11 ~ unifp) * (r12 ~ unifp) * |r13 = (x1 - r11 - r12) % n|
+* (r21 ~ unifp) * (r22 ~ unifp) * |r23 = (x2 - r21 - r22) % n|
+* (r31 ~ unifp) * (r32 ~ unifp) * |r33 = (x3 - r31 - r32) % n|
+* |s1 = (r11 + r21 + r31) % n|
+* |s2 = (r12 + r22 + r32) % n|
+* |s3 = (r13 + r23 + r33) % n|
 
 |-
 
