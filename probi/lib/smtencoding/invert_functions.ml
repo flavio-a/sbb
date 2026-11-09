@@ -52,7 +52,10 @@ let mk_constraint_of_type (ctx : Z3.context) (x : annotated_identifier) :
           ] )
   | TInteger -> (Z3.Arithmetic.Integer.mk_sort ctx, Z3.Boolean.mk_true ctx)
   | TReal -> (Z3.Arithmetic.Real.mk_sort ctx, Z3.Boolean.mk_true ctx)
-  | TPair _ -> failwith "Pair types in invertible matches not supported"
+  | TPair _ ->
+      invalid_arg
+        "mk_constraint_of_type: pair params are flattened by ask_invertible, \
+         pair targets declined by is_invertible"
 
 (** The Z3 constant standing for an identifier, of the sort of its type. *)
 let mk_ident_const (ctx : Z3.context) (y : annotated_identifier) : Z3.Expr.expr
@@ -245,7 +248,8 @@ let search_inverse (ctx : Z3.context) ~(params : annotated_identifier list)
      and how to read it back from a model. *)
   let f_inv_of_instance, constraints, read_candidate =
     match x.tau.var_type |> get_basic_type |> Option.value_exn with
-    | TPair _ -> failwith "Pair types in invertible matches not supported"
+    | TPair _ ->
+        invalid_arg "search_inverse: pair targets declined by is_invertible"
     | (TReal | TBoolean) as tau_x ->
         let sort_x = mk_basic_sort ctx tau_x in
         let f_inv =
@@ -427,7 +431,15 @@ let ask_invertible_uninterpreted (ctx : Z3.context) (e : typed_expr)
     With concrete sizes only, the search alone decides: there is no candidate to
     check. A symbolic size, in the type of [x] or of a param or as a param
     itself (the [n] of a [% n]), goes to {!ask_invertible_affine} for an integer
-    [x] and to {!ask_invertible_uninterpreted} for a boolean or real one. *)
+    [x] and to {!ask_invertible_uninterpreted} for a boolean or real one.
+
+    A pair-typed param is split into its scalar leaves
+    ({!Encode_program_states.scalar_leaves_of_identifier}): being invertible for
+    every value of a pair is being invertible for every value of each of its
+    components, and the leaves are the very constants the encoding of [e]
+    resolves [fst y] / [snd y] to. Everything downstream (domain, quantified
+    variables, arguments of the inverse) then only sees scalars. [x] must be a
+    scalar, see {!is_invertible}. *)
 let ask_invertible (ctx : Z3.context) (e : typed_expr)
     (y_vec : annotated_identifier list) (x : annotated_identifier) :
     Z3.Solver.status =
@@ -439,13 +451,16 @@ let ask_invertible (ctx : Z3.context) (e : typed_expr)
               size_vars_of_var_type y.tau.var_type))
     |> List.dedup_and_sort ~compare:compare_identifier
   in
-  let params = List.filter y_vec ~f:(Fn.non is_size_variable) in
+  let params =
+    List.filter y_vec ~f:(Fn.non is_size_variable)
+    |> List.concat_map ~f:scalar_leaves_of_identifier
+  in
   match
     (List.is_empty sizes, x.tau.var_type |> get_basic_type |> Option.value_exn)
   with
   | true, _ ->
-      search_inverse ctx ~params:y_vec ~x [ instance_of_expr ctx e y_vec x ]
-      |> fst
+      (* No size variables here, so [params] is all of [y_vec], flattened. *)
+      search_inverse ctx ~params ~x [ instance_of_expr ctx e params x ] |> fst
   | false, (TBoolean | TReal) ->
       ask_invertible_uninterpreted ctx e ~sizes ~params x
   | false, (TIntegerBounded _ | TInteger | TPair _) ->
@@ -508,7 +523,7 @@ let is_pair_typed (y : annotated_identifier) : bool =
     it's not. *)
 let is_invertible (ctx : Z3.context) (e : typed_expr)
     (y_vec : annotated_identifier list) (x : annotated_identifier) : bool =
-  if List.exists (x :: y_vec) ~f:is_pair_typed then false
+  if is_pair_typed x then false
   else
     match status_of_invertible ctx e y_vec x with
     | Z3.Solver.UNSATISFIABLE | Z3.Solver.UNKNOWN -> false

@@ -53,15 +53,36 @@ let mk_basic_sort (ctx : Z3.context) (tau : basic_var_type) : Z3.Sort.sort =
   | TReal -> Z3.Arithmetic.Real.mk_sort ctx
   | TPair _ -> invalid_arg "mk_basic_sort: not a scalar type"
 
+(** The name of component [i] (0 for [fst], 1 for [snd]) of a pair named [name].
+    The single source of the naming shared by {!mk_basic_const} and
+    {!scalar_leaves_of_identifier}. *)
+let component_name (name : string) (i : int) : string =
+  name ^ "." ^ Int.to_string i
+
 let rec mk_basic_const (ctx : Z3.context) (tau : basic_var_type) (name : string)
     : encoded_value =
   match tau with
   | TPair (tau1, tau2) ->
       Pair
-        ( mk_basic_const ctx tau1 (name ^ ".0"),
-          mk_basic_const ctx tau2 (name ^ ".1") )
+        ( mk_basic_const ctx tau1 (component_name name 0),
+          mk_basic_const ctx tau2 (component_name name 1) )
   | (TBoolean | TInteger | TIntegerBounded _ | TReal) as tau ->
       Scalar (Z3.Expr.mk_const_s ctx name (mk_basic_sort ctx tau))
+
+let rec scalar_leaves_of_identifier (y : annotated_identifier) :
+    annotated_identifier list =
+  match get_basic_type y.tau.var_type with
+  | Some (TPair (tau1, tau2)) ->
+      let component i tau =
+        {
+          y with
+          id = component_name y.id i;
+          tau = { y.tau with var_type = TBasic tau };
+        }
+      in
+      scalar_leaves_of_identifier (component 0 tau1)
+      @ scalar_leaves_of_identifier (component 1 tau2)
+  | Some (TBoolean | TInteger | TIntegerBounded _ | TReal) | None -> [ y ]
 
 let mk_var_const (ctx : Z3.context) (v_type : var_type) (name : string) :
     encoded_value option =

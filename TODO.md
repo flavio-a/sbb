@@ -126,8 +126,9 @@
       `allow_own_var_change` off, since a merely owned (still random) variable
       in `r` would give `w` different fibres than `v`
     - still not before the instantiation: `q10 = v0 ⊕ fst(vq)` with `vq` the
-      pair-typed conditioning variable, and `Invert_functions` declines any
-      pair-typed variable (see below)
+      pair-typed conditioning variable, and `Invert_functions` declined any
+      pair-typed variable. Pair-typed params are now supported (see below);
+      not re-checked whether this path now fires
   - [ ] split a pair-typed *conditioning*, not only a `Dist` leaf
     - the equivalent of `E ~ µ1 ⊗ µ2 ⊣⊢ fst E ~ µ1 * snd E ~ µ2` is
       `C µ1 ⊗ µ2 -> (v1, v2) . P ⊣⊢ C µ1 -> v1 . C µ2 -> v2 . P`, but `*` is
@@ -136,9 +137,10 @@
 - [ ] `solve_goal_precise` can hang (not time out) on a precise goal of modest size.
   - Repro: with `mu0, mu1 : Distr(Int[32])` universal, `P = m0 ~ mu0 * m1 ~ mu1 * d ~ Ber(0.5) * r0 ~ U(32) * r1 ~ U(32) ⊢ ((r1, r0), ¬d) ~ U(32) ⊗ U(32) ⊗ Ber(0.5)` runs for minutes with no output
   - needs either a size guard before encoding, or a wall-clock budget around the whole of `solve_goal_precise`.
-- [ ] `Smtencoding.Invert_functions` raises on pair types instead of declining
-  - `mk_constraint_of_type` and `declare_f_inv` both `failwith` on `TPair`
-  - reachable from UNIF-TRANS: `check_mu_uniform` answers `TPair` for an `IndepProd` of uniforms, and `check_f_inv` then asks about a pair-typed variable. `is_injective` guards against it, `check_f_inv` does not
+- [x] `Smtencoding.Invert_functions` on pair types: params supported, targets declined
+  - a pair-typed param is split into its scalar leaves (`scalar_leaves_of_identifier`), named as the encoding of `fst y`/`snd y` names them
+  - a pair-typed target (UNIF-TRANS on an `IndepProd` of uniforms) answers false: its inverse would be pair-valued, which no template supports
+  - [ ] support pair-typed targets, if a goal ever needs it
 - [ ] nothing rejects a distribution with empty support, e.g. `U(0)`
   - `all_support` of it is `[]`, so the induced `prob_space` has no atoms and
     total mass 0 instead of 1 — silently, since the machinery only guards
@@ -164,7 +166,7 @@
 - [ ] better substitution: currently if `false = ¬d`, `¬d` doesn't get replaced by `false`. Ideally I should observe that `false = ¬d` can be rewritten as `d = true`
 - [ ] add a split in gamma for `e1 /\ e2` to become two separate entries
 - [ ] in [pcol-entrpy-mixer-conditioned](test-inputs/temp/pcol-entrpy-mixer-conditioned), lift almost sure stuff outside the conditioning to enable rewrites
-- [ ] [multiparty-sum-bluebell-inside-3](test-inputs/temp/multiparty-sum-bluebell-inside-3): probi/lib/smtencoding/invert_functions.ml, function `is_invertible`: support pair types in `y_vec` (if they are determinized it doesn't matter that they are a pair, just encode each as a separate variable)
+- [x] [multiparty-sum-bluebell-inside](test-inputs/temp/multiparty-sum-bluebell-inside): `Invert_functions.is_invertible` supports pair types in `y_vec`, each encoded as its scalar leaves
 
 - [x] extend types: bounded integers
   - [x] support in ast and parser
@@ -230,7 +232,8 @@ dropped from `Λ` by `remove_variables`.
 - [x] [isw-gate-bool](test-inputs/isw-gate-bool): a sample of the pairs of wires whose independence from `(a, b)` makes the gate 2-probing secure, each a pair of functions of separately owned bits: joint push-forward. Every pair tried solves; those through `c2` take 10-20s and are left out
 - [x] [multiparty-sum-psl](test-inputs/multiparty-sum-psl)
 - [x] [multiparty-sum-bluebell-wrong](test-inputs/multiparty-sum-bluebell-wrong): invalid because it makes mu123 a product of m1 * mu23
-- [ ] [multiparty-sum-bluebell](test-inputs/multiparty-sum-bluebell): doesn't work for now, the two parts are [conditioning-match](test-inputs/temp/multiparty-sum-bluebell-conditioning-match) and [inside](test-inputs/temp/multiparty-sum-bluebell-inside)
+- [ ] [multiparty-sum-bluebell](test-inputs/multiparty-sum-bluebell): it's [conditioning-match](test-inputs/temp/multiparty-sum-bluebell-conditioning-match) (doesn't for now) and `multiparty-sum-bluebell-directed-symbolic`
+- [x] [multiparty-sum-bluebell-directed-symbolic](test-inputs/multiparty-sum-bluebell-directed-symbolic): a bunch of stuff
 - [ ] [ot-indep](test-inputs/ot-indep): this is actually the hardest input by far (I'm not even sure how to solve it on paper without full conditioning)
 - [x] [ot-indep-inspired](test-inputs/ot-indep-inspired): match otp + instantiation through existentials
 - [x] [ot-indep-wrong](test-inputs/ot-indep-wrong): invalid

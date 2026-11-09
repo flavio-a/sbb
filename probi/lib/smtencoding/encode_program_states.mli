@@ -41,6 +41,16 @@ val mk_basic_const : Z3.context -> basic_var_type -> string -> encoded_value
     [TPair], recursively suffixes leaf names ([name ^ ".0"], [name ^ ".1"], ...)
     so every scalar leaf gets a distinct SMT symbol name. *)
 
+val scalar_leaves_of_identifier :
+  annotated_identifier -> annotated_identifier list
+(** Splits a pair-typed identifier into one scalar identifier per leaf, in
+    First-then-Second order, each with the leaf's type and the same qualifier
+    and index. A scalar (or distribution-typed) identifier is returned as is.
+
+    The leaves are named as {!mk_basic_const} names the leaves of the pair, so
+    the constant of a leaf ([Z3.Expr.mk_const_s] of its name and sort) is the
+    very constant the encoding of [fst y] / [snd y] resolves to. *)
+
 val mk_var_const : Z3.context -> var_type -> string -> encoded_value option
 (** Like {!mk_basic_const}, for a full [var_type]: [None] for [TDistribution _],
     matching the old [get_variable_sort]'s domain. *)

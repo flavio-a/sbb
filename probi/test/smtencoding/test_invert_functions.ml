@@ -487,11 +487,76 @@ let%expect_test "a pair-typed binder answers false rather than raising" =
   print_injective (fst_e (id_e v)) [] v;
   [%expect {| false |}]
 
-let%expect_test "a pair-typed parameter answers false rather than raising" =
+(* ========================================================================== *)
+(* Pair-typed parameters *)
+
+(* A pair-typed parameter is split into its scalar leaves, each quantified over
+   its own domain, so the answer is the one for its components. *)
+let%expect_test "a pair-typed parameter is split into its components" =
   let x = ident ~qualifier:VarBind "x" TInteger in
   let y = ident "y" (TPair (TInteger, TInteger)) in
   print_injective (binop Plus (id_e x) (fst_e (id_e y))) [ y ] x;
+  [%expect {| true |}]
+
+(* multiparty-sum-bluebell-inside, after conditioning on (x2, x3) as the pair vq
+   and on r22 as v2: |r23 = (fst(vq) - r21 - v2) % 101|, solved for r21 ~ U(101)
+   by UNIF-TRANS. *)
+let%expect_test
+    "multiparty-sum-bluebell-inside: (fst(vq) - r21 - v2) % 101, solving for \
+     r21" =
+  let vq =
+    ident ~qualifier:VarConditioning "vq"
+      (TPair (TIntegerBounded (BConst 101), TIntegerBounded (BConst 101)))
+  in
+  let v2 =
+    ident ~qualifier:VarConditioning "v2" (TIntegerBounded (BConst 101))
+  in
+  let r21 = ident "r21" (TIntegerBounded (BConst 101)) in
+  let e =
+    binop Mod
+      (binop Minus (binop Minus (fst_e (id_e vq)) (id_e r21)) (id_e v2))
+      (int_e 101)
+  in
+  print_invertible e [ vq; v2 ] r21;
+  [%expect {| true |}]
+
+(* Not invertible at fst(y) = 0: the leaves of y really are universally
+   quantified over their domains, not fixed to a value that would help. *)
+let%expect_test "a pair-typed parameter can make the function non-invertible" =
+  let y =
+    ident "y" (TPair (TIntegerBounded (BConst 4), TIntegerBounded (BConst 4)))
+  in
+  let x = ident "x" (TIntegerBounded (BConst 4)) in
+  let e =
+    binop Mod
+      (binop Plus (binop Times (fst_e (id_e y)) (id_e x)) (snd_e (id_e y)))
+      (int_e 4)
+  in
+  print_invertible e [ y ] x;
   [%expect {| false |}]
+
+(* A nested pair with a boolean leaf: the boolean must end up among the
+   parameters the affine coefficients are chosen by, as for
+   (c ? m1 : m0) + x. *)
+let%expect_test "a nested pair-typed parameter with a boolean leaf" =
+  let y =
+    ident "y"
+      (TPair
+         ( TPair (TBoolean, TIntegerBounded (BConst 2)),
+           TIntegerBounded (BConst 2) ))
+  in
+  let x = ident "x" (TIntegerBounded (BConst 2)) in
+  let inner = fst_e (id_e y) in
+  let e =
+    binop Mod
+      (binop Plus
+         (ternary (TIntegerBounded (BConst 2)) (fst_e inner) (snd_e inner)
+            (snd_e (id_e y)))
+         (id_e x))
+      (int_e 2)
+  in
+  print_invertible e [ y ] x;
+  [%expect {| true |}]
 
 (* ========================================================================== *)
 (* The cache policy *)
