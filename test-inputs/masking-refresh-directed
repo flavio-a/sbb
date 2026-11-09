@@ -1,0 +1,55 @@
+// Refresh with t=3
+n : Int  @size
+a0 : Int[n]
+a1 : Int[n]
+a2 : Int[n]
+a3 : Int[n]
+r01 : Int[n]
+r02 : Int[n]
+r03 : Int[n]
+r12 : Int[n]
+r13 : Int[n]
+r23 : Int[n]
+c00 : Int[n]
+c01 : Int[n]
+c02 : Int[n]
+c03 : Int[n]
+c10 : Int[n]
+c11 : Int[n]
+c12 : Int[n]
+c13 : Int[n]
+c20 : Int[n]
+c21 : Int[n]
+c22 : Int[n]
+c23 : Int[n]
+c30 : Int[n]
+c31 : Int[n]
+c32 : Int[n]
+c33 : Int[n]
+v1 : Int[n] @universal
+v2 : Int[n] @universal
+v3 : Int[n] @universal
+mu0 : Distr(Int[n]) @universal
+%
+unifn := U(n)
+%
+
+%
+// Sample outputs with O = {c01, r23, c13} -> I = {a1, a2, a3}
+
+  |v1 = a1| * |v2 = a2| * |v3 = a3| * (a0 ~ mu0)
+* |c00 = a0| * |c01 = a1| * |c02 = a2| * |c03 = a3|
+* (r01 ~ unifn) * (r02 ~ unifn) * (r03 ~ unifn)
+                * (r12 ~ unifn) * (r13 ~ unifn)
+                                * (r23 ~ unifn)
+* |c10 = (c00 + r01) % n| * |c11 = (c01 - r01) % n|
+* |c20 = (c10 + r02) % n| * |c12 = (c02 - r02) % n|
+* |c30 = (c20 + r03) % n| * |c13 = (c03 - r03) % n|
+* |c21 = (c11 + r12) % n| * |c22 = (c12 - r12) % n|
+* |c31 = (c21 + r13) % n| * |c23 = (c13 - r13) % n|
+* |c32 = (c22 + r23) % n| * |c33 = (c23 - r23) % n|
+
+|-
+
+
+|(v1, v2, v3) = (a1, a2, a3)| * own(a0) * own(c01, r23, c13)

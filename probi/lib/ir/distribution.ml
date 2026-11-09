@@ -607,8 +607,8 @@ let mk_bind (x : identifier) (mu : distribution) (e : pure_expr) :
    projection path of a binder ([snd (fst x)]) and the range of leaves it
    covers. *)
 
-(** [x] projected on component [op], typed off [x]'s own pair type. *)
-let proj (op : expr_un_op) (x : pure_expr) : pure_expr =
+(** See the [.mli] for the contract. *)
+let proj (op : expr_un_op) (x : 'd typed_expr) : 'd typed_expr =
   let tau =
     match op with
     | First -> first_type x.tau
@@ -645,27 +645,29 @@ let rec pack_list_exprs (es : pure_expr list) : pure_expr =
       let rest = pack_list_exprs es in
       { expr = Binop (Comma, e, rest); tau = TPair (e.tau, rest.tau) }
 
-(** A fresh binder over [mu], qualified [VarBind] as {!mk_bind} wants it. *)
-let fresh_binder ~(prefix : string) (mu : distribution) : pure_expr =
+(** See the [.mli] for the contract. *)
+let fresh_binder ~(prefix : string) (mu : distribution) :
+    identifier * 'd typed_expr =
   let tau = output_type_of_distribution mu in
   let x = fresh_name ~prefix (fv_distribution mu) in
-  {
-    expr =
-      Id
-        {
-          id = x;
-          idx = None;
-          tau = { var_type = TBasic tau; qualifier = VarBind };
-        };
-    tau;
-  }
+  ( x,
+    {
+      expr =
+        Id
+          {
+            id = x;
+            idx = None;
+            tau = { var_type = TBasic tau; qualifier = VarBind };
+          };
+      tau;
+    } )
 
 (** See the [.mli] for the contract. *)
 let bind_of_marginal (mu : distribution) (idx_list : int list) :
     identifier * distribution * pure_expr =
-  let x = fresh_binder ~prefix:"#x_mg" mu in
+  let x_name, x = fresh_binder ~prefix:"#x_mg" mu in
   let body = List.map idx_list ~f:(projection_of_index x) |> pack_list_exprs in
-  match x.expr with Id { id; _ } -> (id, mu, body) | _ -> assert false
+  (x_name, mu, body)
 
 (* ========================================================================== *)
 (* Simplification *)
@@ -782,6 +784,40 @@ let rec product_factors (mu : distribution) : distribution list =
   | Bind _ | Id _ ->
       [ mu ]
 
+(** The expression a Dirac is concentrated on; [None] when [mu] is not one. *)
+let dirac_expr (mu : distribution) : pure_expr option =
+  match mu with
+  | DeltaI y -> Some { expr = Id y; tau = output_type_of_distribution mu }
+  | DeltaV v -> Some (typed_expr_of_value v)
+  | BernoulliF _ | BernoulliI _ | Uniform _ | IndepProd _ | Marginal _ | Bind _
+  | Id _ ->
+      None
+
+(** The ⊗-tree of [mu] without its Dirac factors -- [None] when every factor is
+    one -- and how to rebuild a value of [mu] from a value of that pruned tree:
+    each Dirac factor is its expression, every other factor its projection of
+    the pruned value. A node whose sibling is pruned takes its parent's place,
+    as in {!prune_product}. *)
+let rec split_diracs (mu : distribution) :
+    distribution option * (pure_expr -> pure_expr) =
+  match (dirac_expr mu, mu) with
+  | Some d, _ -> (None, Fn.const d)
+  | None, IndepProd (mu1, mu2) -> (
+      let r1, t1 = split_diracs mu1 in
+      let r2, t2 = split_diracs mu2 in
+      let rebuild t1 t2 y = pack_list_exprs [ t1 y; t2 y ] in
+      match (r1, r2) with
+      | Some p1, Some p2 ->
+          ( Some (IndepProd (p1, p2)),
+            rebuild (fun y -> t1 (proj First y)) (fun y -> t2 (proj Second y))
+          )
+      | Some p, None | None, Some p -> (Some p, rebuild t1 t2)
+      | None, None -> (None, rebuild t1 t2))
+  | ( None,
+      ( BernoulliF _ | BernoulliI _ | Uniform _ | DeltaV _ | DeltaI _
+      | Marginal _ | Bind _ | Id _ ) ) ->
+      (Some mu, Fn.id)
+
 (** Whether every factor of [mu] outside [read] (factor positions) has mass one:
     a push-forward reading only [read] is then unchanged by dropping them, as
     they integrate out. *)
@@ -867,21 +903,45 @@ and simplify_bind (x : identifier) (mu : distribution) (e : pure_expr) :
       match e.expr with
       | Id y when equal_identifier y.id x -> mu
       | _ -> (
-          match split_product x mu e with
+          match absorb_diracs x mu e with
           | Some mu' -> mu'
           | None -> (
-              match subtree_of_path x mu e with
-              | Some mu'
-                when unread_have_mass_one mu (factors_read mu (path_ranges x e))
-                ->
-                  mu'
-              | Some _ | None -> (
-                  match marginal_of_body x mu e with
-                  | Some idx_list -> simplify_marginal mu idx_list
-                  | None -> (
-                      match prune_unread x mu e with
-                      | Some mu' -> mu'
-                      | None -> rebuild)))))
+              match split_product x mu e with
+              | Some mu' -> mu'
+              | None -> (
+                  match subtree_of_path x mu e with
+                  | Some mu'
+                    when unread_have_mass_one mu
+                           (factors_read mu (path_ranges x e)) ->
+                      mu'
+                  | Some _ | None -> (
+                      match marginal_of_body x mu e with
+                      | Some idx_list -> simplify_marginal mu idx_list
+                      | None -> (
+                          match prune_unread x mu e with
+                          | Some mu' -> mu'
+                          | None -> rebuild))))))
+
+(** A body over a ⊗-tree with Dirac factors reads those factors as constants:
+    they are substituted into the body, and the Bind ranges over the other
+    factors alone -- over [U(1)], the placeholder source of mass one, when there
+    are none left. Exact, as nothing is integrated out. A body not reading the
+    binder at all is {!prune_unread}'s. *)
+and absorb_diracs (x : identifier) (mu : distribution) (e : pure_expr) :
+    distribution option =
+  let open Option.Let_syntax in
+  let%bind () =
+    Option.some_if
+      (List.exists (product_factors mu)
+         ~f:(Fn.compose Option.is_some dirac_expr))
+      ()
+  in
+  let%bind x_annotated = binder_annotation x e in
+  let pruned, rebuild = split_diracs mu in
+  let source = Option.value pruned ~default:(Uniform (BConst 1)) in
+  let y_name, y = fresh_binder ~prefix:x source in
+  let%bind e' = subst_var_pure_expr x_annotated (rebuild y) e |> Result.ok in
+  mk_bind y_name source e' |> Result.ok >>| simplify_distribution
 
 (** A projection path of the binder into a product selects a subtree of the
     ⊗-tree: that subtree, whatever its nesting. [None] as soon as the path goes
@@ -931,18 +991,22 @@ and split_product (x : identifier) (mu : distribution) (e : pure_expr) :
 (** A body over a product reading only some of its factors is the push-forward
     over those factors alone, when every factor it drops has mass one: an unread
     factor integrates out. A body not mentioning the binder at all, over any
-    source of mass one, binds over [U(1)] instead. *)
+    source of mass one, is a Dirac: [DeltaV]/[DeltaI] when the body is a value
+    or a variable, a Bind over [U(1)] otherwise. *)
 and prune_unread (x : identifier) (mu : distribution) (e : pure_expr) :
     distribution option =
   let open Option.Let_syntax in
   match (mu, binder_annotation x e) with
-  | Uniform (BConst 1), None -> None
-  | _, None ->
+  | _, None -> (
       (* A body constant in the binder is the push-forward of any distribution
-         of mass one; U(1) is the canonical one. With a Dirac on expressions in
-         the IR, this would be that Dirac on [e] instead. *)
+         of mass one. The IR has Diracs on values and on variables only; any
+         other expression binds over U(1), the canonical source of mass one. *)
       let%bind () = Option.some_if (has_mass_one mu) () in
-      mk_bind x (Uniform (BConst 1)) e |> Result.ok
+      match (value_of_typed_expr e, e.expr, mu) with
+      | Some v, _, _ -> return (DeltaV v)
+      | None, Id y, _ -> return (DeltaI y)
+      | None, _, Uniform (BConst 1) -> None
+      | None, _, _ -> mk_bind x (Uniform (BConst 1)) e |> Result.ok)
   | IndepProd _, Some x_annotated ->
       let ranges = path_ranges x e in
       let read = factors_read mu ranges in
@@ -971,15 +1035,13 @@ and rebind_pruned (x_annotated : annotated_identifier) (mu : distribution)
   (* The new binder keeps the old name: every path of the old one in [body] is
      rewritten, so the name is free again -- and it is told apart from the old
      one by its annotation while rewriting. *)
-  let y = fresh_binder ~prefix:x_annotated.id pruned in
+  let y_name, y = fresh_binder ~prefix:x_annotated.id pruned in
   let rewrites = List.map entries ~f:(fun (old, rel) -> (old, rel y)) in
   let body', _ = replace_subexpressions pure_ops rewrites body in
   (* Every occurrence of the old binder is on a path in the map, unless its
      annotation drifted from the one the paths were built with; then mk_bind
      refuses the leftover, and so does the rewrite. *)
-  match y.expr with
-  | Id y -> mk_bind y.id pruned body' |> Result.ok >>| simplify_distribution
-  | _ -> None
+  mk_bind y_name pruned body' |> Result.ok >>| simplify_distribution
 
 (** The leaf indices a body selects, when it is a tuple of projection paths of
     the binder with no leaf twice, packed as [Marginal] packs them. *)

@@ -27,11 +27,9 @@ x3 : Int[n]
 
 |-
 
-(E mu : Distr(Int[n], Int[n], Int[n], Int[n], Int[n], Int[n]) . (C mu -> vr . |true|
-  * |vr = (v0, v2, v3, rho0, rho2, rho3)|
-  * own(v1, rho1) * own(x0, x2, x3)
-))
-/\ (E mu : Distr(Int[n], Int[n], Int[n], Int[n]) . (C mu -> vr . |true|
-  * |vr = (v1, v2, rho1, rho2)|
-  * own(v0, v3, rho0, rho3) * own(x1, x2)
-))
+(E mu : Distr(Int[n], Int[n], Int[n], Int[n], Int[n], Int[n]) . C mu -> vr .
+  |vr = (v0, v2, v3, rho0, rho2, rho3)| * own(v1, rho1) * own(x0, x2, x3)
+)
+/\ (E mu : Distr(Int[n], Int[n], Int[n], Int[n]) . C mu -> vr .
+  |vr = (v1, v2, rho1, rho2)| * own(v0, v3, rho0, rho3) * own(x1, x2)
+)

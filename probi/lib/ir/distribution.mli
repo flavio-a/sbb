@@ -165,6 +165,19 @@ val replace_distr_distribution :
   distribution Or_error.t
 (** Replaces a distribution variable with a distribution in distributions *)
 
+val proj :
+  Expr_gen.expr_un_op -> 'd Expr_gen.typed_expr -> 'd Expr_gen.typed_expr
+(** [proj op x] is [x] projected on component [op] ([First]/[Second]), typed off
+    [x]'s own pair type. Fails when [x] is not pair-typed, or on [Not]. *)
+
+val fresh_binder :
+  prefix:string -> distribution -> identifier * 'd Expr_gen.typed_expr
+(** [fresh_binder ~prefix mu] is [(x, x_expr)]: a name [x] derived from [prefix]
+    and fresh with respect to [mu], and [x_expr], the variable [x] as an
+    expression, qualified [VarBind] and typed with [mu]'s output type. That is
+    the binder of a [Bind] over [mu] as {!mk_bind} wants it: [x] is what to pass
+    to {!mk_bind}, [x_expr] what to build the body from. *)
+
 val bind_of_marginal :
   distribution -> int list -> identifier * distribution * Expr_gen.pure_expr
 (** [bind_of_marginal mu idx_list] is [Marginal (mu, idx_list)] spelled as a
@@ -185,6 +198,10 @@ val simplify_distribution : distribution -> distribution
     - [mu = Bind (y, nu, f)]: flattened to [Bind (y, nu, e[x := f])], the body
       of the inner one substituted into the outer one;
     - [e = x]: [mu];
+    - [mu] a ⊗-tree with [DeltaI]/[DeltaV] factors, [e] reading [x]: the Diracs
+      substituted into [e] as the variable/value they carry, bound over the tree
+      pruned to the other factors, or over [U(1)] when none is left. Exact:
+      nothing is integrated out;
     - [mu = mu1 ⊗ mu2] and [e = (e1, e2)] with [e1/e2] reads from [mu1/mu2]
       only: [Bind (x1, mu1, e1) ⊗ Bind (x2, mu2, e2)], each half over the ⊗-tree
       pruned to the factors it reads -- the source is a product, so the halves
@@ -202,9 +219,10 @@ val simplify_distribution : distribution -> distribution
     - [mu] a product and [e] reads some but not all of its factors, the others
       satisfying {!has_mass_one}: the Bind over the ⊗-tree pruned to the factors
       [e] reads, as the others integrate out;
-    - [e] does not mention [x] and [mu] satisfies {!has_mass_one}: the Bind of
-      [e] over [U(1)], a placeholder source of mass one. Should the IR gain a
-      Dirac on expressions, this is where it would replace the placeholder.
+    - [e] does not mention [x] and [mu] satisfies {!has_mass_one}: the Dirac on
+      [e] -- [DeltaV] when [e] is a value, [DeltaI] when it is a variable, and
+      otherwise the Bind of [e] over [U(1)], a placeholder source of mass one,
+      for lack of a Dirac on expressions in the IR.
 
     On a [Marginal (mu, idx_list)]:
     - every leaf in order, with [mu]'s own type: [mu];

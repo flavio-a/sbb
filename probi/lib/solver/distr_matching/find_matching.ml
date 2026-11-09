@@ -75,26 +75,54 @@ type matcher_builder =
 (** If [e] is a constant expression -- ie. its value is already fully determined
     by the quantifiers in [lambda], with no dependency on any resource in P --
     returns a distribution that [e] necessarily follows: a delta at [e]'s
-    (possibly symbolic) value.
-
-    This is deliberately limited to what the [distribution] type can currently
-    express, so it only recognizes:
+    (possibly symbolic) value. Built by structural recursion on [e]:
     - a variable [x] that appears in [lambda] (ie. is quantified -- universal,
-      existential or conditioning -- as opposed to a program variable), matched
-      by [DeltaI x]
-    - a value [v], matched by [DeltaV v]
-    - a pair of constant expressions, matched by the [IndepProd] of their
-      distributions
-    - a projection ([fst]/[snd]) of a constant expression, matched by the
-      corresponding [Marginal]
+      existential or conditioning -- as opposed to a program variable) is
+      [DeltaI x]
+    - a value [v] is [DeltaV v]
+    - a pair of constant expressions is the [IndepProd] of their distributions
+    - a projection ([fst]/[snd]) of a constant expression is the corresponding
+      [Marginal]
+    - any other operation on constant operands is the push-forward of the
+      product of the operands' distributions along the operation: a [Bind] whose
+      body is the operation applied to the projections of the binder.
 
-    Anything else returns [None], even if it happens to be constant (eg. an
-    arithmetic expression over quantified variables) -- this can be improved
-    later. *)
+    The nested chain is simplified once at the end (see
+    {!Ir.Distribution.simplify_distribution}).
+
+    Only an expression mentioning a program variable, or a distribution, is not
+    constant. *)
 let constant_expr_distribution (lambda : quantified_identifier list)
     (e : typed_expr) : distribution option =
   let lambda_vars = of_list (List.map lambda ~f:to_identifier) in
-  let rec go (e : typed_expr) : distribution option =
+  (* The push-forward of [operands] along [op], which rebuilds the expression
+     from the operands' projections of the binder. Only the operation node keeps
+     [e]'s type: the projections are typed off the binder, which is annotated
+     with the product's own output type, as mk_bind wants it. *)
+  let rec push_op (e : typed_expr) (operands : typed_expr list)
+      (op : typed_expr list -> expr) : distribution option =
+    let%bind mus = List.map operands ~f:go |> Option.all in
+    (* The right-nested product of [mus]. *)
+    let rec product (mus : distribution list) : distribution =
+      match mus with
+      | [ mu ] -> mu
+      | mu :: mus -> IndepProd (mu, product mus)
+      | [] -> invalid_arg "push_op: no operands"
+    in
+    let product = product mus in
+    let x_name, x_expr = fresh_binder ~prefix:"#x_c" product in
+    (* fst x, fst (snd x), ..., snd (... (snd x)): the right-nested leaves, one
+       per operand. *)
+    let rec projections (p : typed_expr) (n : int) : typed_expr list =
+      if n <= 1 then [ p ]
+      else proj First p :: projections (proj Second p) (n - 1)
+    in
+    let%bind body =
+      pure_of_typed_expr
+        { expr = op (projections x_expr (List.length operands)); tau = e.tau }
+    in
+    mk_bind x_name product body |> Result.ok
+  and go (e : typed_expr) : distribution option =
     match e.expr with
     | Id x -> if mem lambda_vars x.id then Some (DeltaI x) else None
     | ValI _ | ValB _ | ValR _ ->
@@ -121,16 +149,25 @@ let constant_expr_distribution (lambda : quantified_identifier list)
             (flatten_pair_types (second_type e'.tau |> Option.value_exn))
         in
         Some (Marginal (mu', List.init k2 ~f:(( + ) k1)))
-    | Unop (Not, _)
+    | Unop (Not, e1) ->
+        push_op e [ e1 ] (function
+          | [ p1 ] -> Unop (Not, p1)
+          | _ -> assert false)
     | Binop
-        ( ( Plus | Minus | Times | And | Or | Xor | Mod | Equal | NotEqual
-          | LessOrEqual | LessThan | GreaterOrEqual | GreaterThan ),
-          _,
-          _ )
-    | TernaryOp _ | DistributionEq _ | ProbOf _ ->
-        None
+        ( (( Plus | Minus | Times | And | Or | Xor | Mod | Equal | NotEqual
+           | LessOrEqual | LessThan | GreaterOrEqual | GreaterThan ) as op),
+          e1,
+          e2 ) ->
+        push_op e [ e1; e2 ] (function
+          | [ p1; p2 ] -> Binop (op, p1, p2)
+          | _ -> assert false)
+    | TernaryOp (eg, e1, e2) ->
+        push_op e [ eg; e1; e2 ] (function
+          | [ pg; p1; p2 ] -> TernaryOp (pg, p1, p2)
+          | _ -> assert false)
+    | DistributionEq _ | ProbOf _ -> None
   in
-  go e
+  go e |> Option.map ~f:simplify_distribution
 
 (* ========================================================================== *)
 (* find_match_distr, parametric on the matching of expressions *)

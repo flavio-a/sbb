@@ -38,6 +38,18 @@ let rec probability_of_outcome (ctx : Z3.context) (mu : distribution)
         Z3.Arithmetic.mk_div ctx (z3_1f ctx)
           (mk_real_of_float ctx (Float.of_int n))
       else z3_0f ctx
+  | DeltaV v', v -> if equal_value v' v then z3_1f ctx else z3_0f ctx
+  | DeltaI y, v ->
+      (* A variable of the context: whether it is v is up to Z3. *)
+      let y_expr : Ir.Expr_gen.pure_expr =
+        { expr = Id y; tau = output_type_of_distribution mu }
+      in
+      let guard =
+        equal_encoded ctx
+          (Encode_expr_gen.encode_pure_expr ctx y_expr)
+          (encode_program_value ctx v)
+      in
+      Z3.Boolean.mk_ite ctx guard (z3_1f ctx) (z3_0f ctx)
   | IndepProd (mu1, mu2), PairV (v1, v2) ->
       Z3.Arithmetic.mk_mul ctx
         [ probability_of_outcome ctx mu1 v1; probability_of_outcome ctx mu2 v2 ]

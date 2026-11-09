@@ -47,7 +47,5 @@ unifn := U(n)
 
 |-
 
-(E mu : Distr(Int[n], Int[n], Int[n]) . (C mu -> alpha . |true|
-  * |alpha = (a1, a2, a3)|
-  * own(a0) * own(c01, r23, c13)
-))
+E mu : Distr(Int[n], Int[n], Int[n]) . C mu -> alpha .
+  |alpha = (a1, a2, a3)| * own(a0) * own(c01, r23, c13)

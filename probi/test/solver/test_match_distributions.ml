@@ -95,6 +95,51 @@ let%expect_test "a projection of a pair goal is matched through UNIF-TRANS" =
     |}]
 
 (* ========================================================================== *)
+(* find_matching_distr: constant expressions *)
+
+let a_univ = var_e ~qualifier:VarUniversal "a" TInteger
+let b_univ = var_e ~qualifier:VarUniversal "b" TInteger
+
+let lambda_ab =
+  [
+    Solver.State_t.QIUniversal ("a", TBasic TInteger);
+    Solver.State_t.QIUniversal ("b", TBasic TInteger);
+  ]
+
+let%expect_test "an operation on quantified variables is the Dirac on it" =
+  let p0 = aoat (Dist (x1, flip)) in
+  find_matching ~lambda:lambda_ab p0
+    (binop Plus a_univ (binop Times b_univ (int_lit 2)))
+    (mk_dist_evar "nu" TInteger)
+  |> print_result;
+  [%expect
+    {|
+    matched: DMDist ((a + (b * 2)), (#x_c@0 <- U(1); a + b * 2))
+    frame: x1 ~ Ber(0.50)
+    unifiers: [nu := (#x_c@0 <- U(1); a + b * 2)]
+    |}]
+
+let%expect_test "a constant operation reducing to a variable is its DeltaI" =
+  let p0 = aoat (Dist (x1, flip)) in
+  find_matching ~lambda:lambda_ab p0
+    (snd_e (pair (binop Plus a_univ (int_lit 1)) b_univ))
+    (mk_dist_evar "nu" TInteger)
+  |> print_result;
+  [%expect
+    {|
+    matched: DMDist (snd(((a + 1) , b)), ẟ(b))
+    frame: x1 ~ Ber(0.50)
+    unifiers: [nu := ẟ(b)]
+    |}]
+
+let%expect_test "an operation mentioning a program variable is not constant" =
+  let p0 = aoat (Dist (x2, unif10)) in
+  find_matching ~push_forward:false ~lambda:lambda_ab p0 (binop Plus a_univ x2)
+    (mk_dist_evar "nu" TInteger)
+  |> print_result;
+  [%expect {| None |}]
+
+(* ========================================================================== *)
 (* find_matching_distr: change of variable but not precise *)
 
 let k = var_e "k" TBoolean

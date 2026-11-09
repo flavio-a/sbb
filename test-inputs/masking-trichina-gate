@@ -24,7 +24,7 @@ flip := Ber(f0.5)
 
 |-
 
-|(a /\ b) = (c1 ^ c2)|
+   |(a /\ b) = (c1 ^ c2)|
 /\ (own(a, b) * own(a1))
 /\ (own(a, b) * own(a2))
 /\ (own(a, b) * own(b1))

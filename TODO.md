@@ -85,8 +85,8 @@
   - [x] add an `EqualDistributions` kind of `expr`
   - [ ] add rewriting for `EqualDistributions`
   - [x] more in general, add a "simplify distribution" step, analogous to simplify_expr: `Ir.Distribution.simplify_distribution`, purely syntactic (no SMT)
-    - `Bind` of identity to `mu`; `Bind` of `Bind` flattened; `Bind` of a tuple over a product whose halves read disjoint factors to a product of `Bind`s; `Bind` of a projection into a product to the subtree; `Bind` of projections to `Marginal` (order-preserving, only when the marginal's packing has the body's type); `Marginal` of `Marginal`, of a product, of every leaf
-    - run only on the answer of `Match_push_forward.push_forward`, ie. where a `Bind` is born
+    - `Bind` of identity to `mu`; `Bind` of `Bind` flattened; `Bind` of a tuple over a product whose halves read disjoint factors to a product of `Bind`s; `Bind` of a projection into a product to the subtree; `Bind` of projections to `Marginal` (order-preserving, only when the marginal's packing has the body's type); `Marginal` of `Marginal`, of a product, of every leaf; Dirac factors of the source substituted into the body; a body constant in the binder to `DeltaV`/`DeltaI`, or `Bind` over `U(1)` (the Dirac on an expression)
+    - run only where a `Bind` is born: the answer of `Match_push_forward.push_forward`, and of `constant_expr_distribution`, which pushes the operands' Diracs forward along any operation on constant operands
     - [ ] run it over P and Q as a normalizing step too, so distributions arriving by substitution (evar bindings) or from the input file get it. Measure the cost first
 - [x] remove variables starting from `Q` and constructing the set of "reachable" variables from there
 - [ ] better existential matching through marginals constraints
@@ -149,13 +149,9 @@
     `FSBoolean (false, false)` / `FSInteger []` rather than failing
   - probably wants rejecting at construction (`U(n)` with `n <= 0`) rather than
     patching each consumer
-- [ ] `Encode_distributions.probability_of_outcome` has no case for `DeltaV`/`DeltaI`
-  - it raises `Failure` instead, so a `PreciseDist` leaf over a delta cannot be
-    given a probability space at all
-  - not currently reachable (`Match_distributions.constant_expr_distribution` is
-    the only producer of `DeltaV`, and `unify_distrs` discharges it
-    syntactically), but it blocks pinning the boolean-delta case in
-    `test_leaf_prob_space.ml`
+- [x] `Encode_distributions.probability_of_outcome` has no case for `DeltaV`/`DeltaI`
+  - `DeltaV` decided in OCaml, `DeltaI y` as `ite(y = v, 1, 0)`
+  - [ ] pin the boolean-delta case in `test_leaf_prob_space.ml`
 - [ ] introduce delayed variable changes in `P` when consuming `own(x)`.
   * when I have `own(x) * P ⊢ own(x) * Q` with `P : precise` but `Q` not precise, I can apply any variable change in `P` that depends on `x` being deterministic _before_ consuming the resource `own(x)`. Of course I want to delay this variable change. To do so, I need:
   - [ ] to remember that I can still use `own(x)` for a variable change (easy)

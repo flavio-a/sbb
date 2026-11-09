@@ -190,15 +190,48 @@ let%expect_test "an unread factor of mass zero is not pruned" =
     (fun x -> binop And (fst_e (fst_e x)) (snd_e x));
   [%expect {| (x <- Ber(0.50) ⊗ U(0) ⊗ Ber(0.25); fst(fst(x)) ∧ snd(x)) |}]
 
-let%expect_test "a body constant in the binder binds over U(1)" =
+let%expect_test "a body constant in the binder is a Dirac" =
   simplify_bind (IndepProd (flip, u4)) (fun _ -> bool_e true);
-  [%expect {| (x <- U(1); true) |}];
+  [%expect {| ẟ((BooleanV true)) |}];
   (* Over a source that is not a product too. *)
   simplify_bind nu (fun _ -> bool_e true);
-  [%expect {| (x <- U(1); true) |}];
+  [%expect {| ẟ((BooleanV true)) |}];
+  (* On a variable. *)
+  simplify_bind nu (fun _ -> var_e ~qualifier:VarUniversal "a" TBoolean);
+  [%expect {| ẟ(a) |}];
+  (* Any other expression binds over U(1). *)
+  simplify_bind nu (fun _ ->
+      unop Not (var_e ~qualifier:VarUniversal "a" TBoolean));
+  [%expect {| (x <- U(1); ¬(a)) |}];
   (* Not over a source of mass zero. *)
   simplify_bind (IndepProd (flip, Uniform (BConst 0))) (fun _ -> bool_e true);
   [%expect {| (x <- Ber(0.50) ⊗ U(0); true) |}]
+
+(* ========================================================================== *)
+(* Bind: absorbing Diracs *)
+
+let a_int = ident ~qualifier:VarUniversal "a" TInteger
+let b_int = ident ~qualifier:VarUniversal "b" TInteger
+
+let%expect_test "a body over Diracs only is the Dirac on the body" =
+  simplify_bind
+    (IndepProd (DeltaI a_int, DeltaI b_int))
+    (fun x -> binop Plus (fst_e x) (snd_e x));
+  [%expect {| (x <- U(1); a + b) |}]
+
+let%expect_test "a Dirac factor is substituted, the others stay bound" =
+  simplify_bind
+    (IndepProd (DeltaI a_int, u4))
+    (fun x -> binop Plus (fst_e x) (snd_e x));
+  [%expect {| (x <- U(4); a + x) |}];
+  simplify_bind
+    (IndepProd (IndepProd (flip, DeltaV (IntegerV 3)), u4))
+    (fun x -> ternary TInteger (fst_e (fst_e x)) (snd_e (fst_e x)) (snd_e x));
+  [%expect {| (x <- Ber(0.50) ⊗ U(4); fst(x) ? 3 : snd(x)) |}]
+
+let%expect_test "a projection on a Dirac factor is that Dirac" =
+  simplify_bind (IndepProd (DeltaV (IntegerV 3), DeltaI a_int)) snd_e;
+  [%expect {| ẟ(a) |}]
 
 (* ========================================================================== *)
 (* Marginal *)

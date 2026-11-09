@@ -62,7 +62,7 @@ flip := Ber(f0.5)
 
 |-
 
-|(c0 ^ c1 ^ c2) = (a /\ b)|
+   |(c0 ^ c1 ^ c2) = (a /\ b)|
 /\ (own(a, b) * own(a0, b1))
 /\ (own(a, b) * own(p00, z10))
 /\ (own(a, b) * own(p11, t01))

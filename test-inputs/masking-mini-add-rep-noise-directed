@@ -1,0 +1,42 @@
+// MiniAddRepNoise with t=3, directed version of masking-mini-add-rep-noise
+n : Int  @size
+v0 : Int[n]
+v1 : Int[n]
+v2 : Int[n]
+v3 : Int[n]
+rho0 : Int[n]
+rho1 : Int[n]
+rho2 : Int[n]
+rho3 : Int[n]
+x0 : Int[n]
+x1 : Int[n]
+x2 : Int[n]
+x3 : Int[n]
+cv0 : Int[n] @universal
+cv2 : Int[n] @universal
+cv3 : Int[n] @universal
+crho0 : Int[n] @universal
+crho2 : Int[n] @universal
+crho3 : Int[n] @universal
+cx0 : Int[n] @universal
+cx2 : Int[n] @universal
+cx3 : Int[n] @universal
+mu1 : Distr(Int[n], Int[n]) @universal
+%
+
+%
+
+%
+// We only direct the sample output with O = {x0, x2, x3}
+
+  |v0 = cv0| * |v2 = cv2| * |v3 = cv3|
+* |rho0 = crho0| * |rho2 = crho2| * |rho3 = crho3|
+* ((v1, rho1) ~ mu1)
+* |x0 = (v0 + rho0) % n|
+* |x1 = (v1 + rho1) % n|
+* |x2 = (v2 + rho2) % n|
+* |x3 = (v3 + rho3) % n|
+
+|-
+
+own(v1, rho1) * own(x0, x2, x3)
