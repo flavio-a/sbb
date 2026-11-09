@@ -194,6 +194,12 @@ index:
   | "{" i = INT "}"
     { i }
 
+(* Newlines are allowed after the dot of a quantifier or a conditioning. *)
+opt_newlines:
+  | { () }
+  | EOL opt_newlines
+    { () }
+
 opt_index:
   | %prec NO_INDEX
     { 1 }
@@ -237,13 +243,13 @@ indexed_bexpr:
     { Syntax.And [p; q] }
   | p = assertion TIMES q = assertion
     { Syntax.Star [p; q] }
-  | EXISTS x = IDENTIFIER ":" t = syntax_type "." p = assertion
+  | EXISTS x = IDENTIFIER ":" t = syntax_type "." opt_newlines p = assertion
     { Syntax.Exist (x, t, p) }
   | "(" ei = indexed_expr TILDE mu = distribution ")"
     { Syntax.Dist (ei, mu) }
   | "|" b = expr i = opt_index "|"
     { Syntax.Sure (b, i) }
-  | "C" mu = distribution "->" v = identifier "." p = assertion
+  | "C" mu = distribution "->" v = identifier "." opt_newlines p = assertion
     { Syntax.Conditioning (mu, v, p) }
   | "|_" bi = indexed_bexpr "_|"
     { Syntax.Relational bi }

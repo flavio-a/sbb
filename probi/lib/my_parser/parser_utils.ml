@@ -42,18 +42,50 @@ let preprocess_parsed_file
     ast_q = process_one_assertion pf.ast_q;
   }
 
+(** The operators that cannot be the last thing on a line: the grammar only
+    accepts a newline after a complete assertion, so the continuation line has
+    to start with the operator. *)
+let operator_needing_continuation : File_parser.token -> string option =
+  function
+  | TIMES -> Some "*"
+  | AND -> Some "/\\"
+  | OR -> Some "\\/"
+  | _ -> None
+
 (** Tries to parse what's inside lexbuf using lexer as a scanner; *)
 let parse_content lexer lexbuf : parsed_file_ir =
+  (* On a parse error [last_token] is the offending token, and [previous_token]
+     is the one just before it. *)
+  let last_token = ref None in
+  let previous_token = ref None in
+  let lexer lexbuf =
+    let tok = lexer lexbuf in
+    previous_token := !last_token;
+    last_token := Some tok;
+    tok
+  in
   (try File_parser.main lexer lexbuf with
     | End_of_file -> Stdlib.exit 1
-    | File_parser.Error ->
+    | File_parser.Error -> (
         let curr = lexbuf.Lexing.lex_curr_p in
         let line = curr.Lexing.pos_lnum in
         let cnum = curr.Lexing.pos_cnum - curr.Lexing.pos_bol in
         let tok = Lexing.lexeme lexbuf in
-        Stdlib.Printf.eprintf "Parse error at line %d, column %d (token '%s')\n"
-          line cnum tok;
-        Stdlib.exit 1)
+        match
+          ( !last_token,
+            Option.bind !previous_token ~f:operator_needing_continuation )
+        with
+        | Some EOL, Some op ->
+            (* the newline itself belongs to the line before [curr] *)
+            Stdlib.Printf.eprintf
+              "Parse error at line %d: unexpected newline after '%s'. Put '%s' \
+               at the start of the next line instead.\n"
+              (line - 1) op op;
+            Stdlib.exit 1
+        | _ ->
+            Stdlib.Printf.eprintf
+              "Parse error at line %d, column %d (token '%s')\n" line cnum tok;
+            Stdlib.exit 1))
   |> preprocess_parsed_file |> typecheck_parsed_file
   |> fun pf ->
   match pf with
