@@ -233,7 +233,6 @@ dropped from `Λ` by `remove_variables`.
 - [ ] [multiparty-sum-bluebell](test-inputs/multiparty-sum-bluebell): doesn't work for now, the two parts are [conditioning-match](test-inputs/temp/multiparty-sum-bluebell-conditioning-match) and [inside](test-inputs/temp/multiparty-sum-bluebell-inside)
 - [ ] [ot-indep](test-inputs/ot-indep): this is actually the hardest input by far (I'm not even sure how to solve it on paper without full conditioning)
 - [x] [ot-indep-inspired](test-inputs/ot-indep-inspired): match otp + instantiation through existentials
-- [ ] [ot-indep-inspired2](test-inputs/ot-indep-inspired2): delayed change of variable
 - [x] [ot-indep-wrong](test-inputs/ot-indep-wrong): invalid
 - [x] [otp](test-inputs/otp): basic
 - [x] [otp-scale-out](test-inputs/otp-scale-out): basic (performance: conditionals instantiation)
