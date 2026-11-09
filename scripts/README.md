@@ -23,6 +23,17 @@ The summary CSV has one row per input:
   max). It is printed to the millisecond.
 - `wall_mean_s`: the whole process, including parsing and Z3 start-up.
 
+## `count-smt-uses.py`
+
+Runs `main` on `test-inputs/` (or on the given inputs) and prints, for each input, how many times
+"Solved with SMT" appears in the step log. Inputs with a count of 0 print nothing; if no input
+prints anything, a single line says the SMT encoding was not used.
+
+```sh
+scripts/count-smt-uses.py                    # whole corpus
+scripts/count-smt-uses.py ot-unif pir-unif   # only some inputs
+```
+
 ## `bench_scale_out.py`
 
 Benchmarks `test-inputs/otp-unary-scale-out` at a chosen width (the corpus file has 5 bits). It

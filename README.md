@@ -69,3 +69,5 @@ The numbers in Table 1 can be reproduced with the script [benchmark.py](scripts/
 
 The numbers for the graph in Figure 6 (SL solver and SMT) can be produced with the script [bench_scale_out.py](scripts/bench_scale_out.py). It runs benchmark.py on temporary files generated on-the-fly containing the `w` copies of the OTP.
 To reproduce the Storm numbers in Figure 6, see the Storm directory outside of this project.
+
+The number of times the SMT encoding was used for each benchmark can be counted with [count-smt-uses.py](scripts/count-smt-uses.py). It runs every benchmark and counts how many times the string "Solved with SMT" appears in the step log. Only shows inputs that used the SMT solver.
