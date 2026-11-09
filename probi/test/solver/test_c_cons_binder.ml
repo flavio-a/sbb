@@ -120,7 +120,7 @@ let%expect_test "the goal's binder is made fresh, also w.r.t. P's" =
     |}]
 
 let%expect_test "a push-forward through a conditioning goes the same way" =
-  (* The shape von-neumann-extractor-obiwan needs: Q's binder is l + 1, and
+  (* The shape von-neumann-obiwan needs: Q's binder is l + 1, and
      its distribution the push-forward of P's. Neither is checked again here;
      the hypothesis carries the relation. *)
   let len = var_e "len" TInteger in

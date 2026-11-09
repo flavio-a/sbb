@@ -46,7 +46,7 @@
       - [ ] improve this to use C-FUSE and "marginals", see handwritten notes
     - [x] wired two ways, chosen by `--push-forward`. `inline`: one more rule in `find_matching_distr`, last, and as a second pass so it stays last across the whole premise. `backtracking`: `Solver.Push_forward_step` enumerates one candidate per (Q-conjunct, premise conjunct) pair and `Solver_search` takes the first whose subtree closes
       - `backtracking` only offers matches the ordinary rules cannot make. Offering the others repeats a step the search already took, and does not terminate when that step makes no progress on its own
-      - on the corpus it solves everything `inline` does, and leaves `multiparty-sum-bluebell` and `otp-binary-simpl` on the path they took before the rule existed -- it only fires where the ordinary rules are stuck. Slower on the goals where it does fire (`ot-indep-inspired` 0.6s -> 2.7s), since a dead end is explored before being abandoned. It is the default
+      - on the corpus it solves everything `inline` does, and leaves `mps-bluebell` and `otp-binary-simpl` on the path they took before the rule existed -- it only fires where the ordinary rules are stuck. Slower on the goals where it does fire (`ot-indep-inspired` 0.6s -> 2.7s), since a dead end is explored before being abandoned. It is the default
       - [ ] think is backtracking is actually useful (if `e = f'(e')` and `e' ~ µ`, is it possible that `e'' ~ µ''` separately in `P` with `e = f''(e'')`? Maybe it's unsat)
     - [x] joint push-forward: `e` a function of variables owned by *several* `*`-leaves, `x1 ~ µ1 * ... * xn ~ µn |- e ~ Bind(x, µ1 ⊗ ... ⊗ µn, e[xi := πi x])`. `Solver.Match_joint_push_forward`, the tuple then goes through the single-leaf push-forward
       - wired only when `Q` is exactly one `e ~ µ` (`Solve_steps.make_step_q`), after the ordinary search; off under `--push-forward off`. Solves `trichina-gate` and `isw-gate-bool`
@@ -106,7 +106,7 @@
       no verdict; it costs `ot-indep-fixed` 0.032s -> 0.050s while offering the
       same candidates, because `&&` stops when the first projection fails while
       `||` must go on and pay the second one's invertibility queries. It admits
-      candidates on `multiparty-sum-bluebell` alone, where `guard_both` admits
+      candidates on `mps-bluebell` alone, where `guard_both` admits
       none.
   - [x] implement `P ⊢ |E<i>| * Q` iff `P ⊢ |E<i>|` and `P * |E<i>| ⊢ Q`, but with constraints on evars
   - [x] match `fst` and `snd` against conditionings, not only plain `E ~ µ`
@@ -223,13 +223,13 @@ dropped from `Λ` by `remove_variables`.
     `goal -> step_output step_stmonad` or similar).
 
 # Test inputs
-- [x] [conditional-indep](test-inputs/conditional-indep): conditionals instantiation
-- [x] [conditional-indep-wrong](test-inputs/conditional-indep-wrong): invalid; the pair evar above the conditioning must not be split differently per branch
+- [x] [cond-indep](test-inputs/cond-indep): conditionals instantiation
+- [x] [cond-indep-wrong](test-inputs/cond-indep-wrong): invalid; the pair evar above the conditioning must not be split differently per branch
 - [x] [isw-gate-bool](test-inputs/isw-gate-bool): a sample of the pairs of wires whose independence from `(a, b)` makes the gate 2-probing secure, each a pair of functions of separately owned bits: joint push-forward. Every pair tried solves; those through `c2` take 10-20s and are left out
-- [x] [multiparty-sum-psl](test-inputs/multiparty-sum-psl)
-- [x] [multiparty-sum-bluebell-wrong](test-inputs/multiparty-sum-bluebell-wrong): invalid because it makes mu123 a product of m1 * mu23
-- [ ] [multiparty-sum-bluebell](test-inputs/multiparty-sum-bluebell): it's [conditioning-match](test-inputs/temp/multiparty-sum-bluebell-conditioning-match) (doesn't for now) and `multiparty-sum-bluebell-directed-symbolic`
-- [x] [multiparty-sum-bluebell-directed-symbolic](test-inputs/multiparty-sum-bluebell-directed-symbolic): a bunch of stuff
+- [x] [mps-psl](test-inputs/mps-psl): multiparty sum, PSL-style security
+- [x] [mps-bluebell-wrong](test-inputs/mps-bluebell-wrong): invalid because it makes mu123 a product of m1 * mu23
+- [ ] [mps-bluebell](test-inputs/mps-bluebell): it's [conditioning-match](test-inputs/temp/multiparty-sum-bluebell-conditioning-match) (doesn't for now) and `multiparty-sum-bluebell-guided`
+- [x] [mps-bluebell-guided](test-inputs/mps-bluebell-guided): a bunch of stuff
 - [ ] [ot-indep](test-inputs/ot-indep): this is actually the hardest input by far (I'm not even sure how to solve it on paper without full conditioning)
 - [x] [ot-indep-inspired](test-inputs/ot-indep-inspired): match otp + instantiation through existentials
 - [x] [ot-indep-wrong](test-inputs/ot-indep-wrong): invalid
@@ -242,5 +242,5 @@ dropped from `Λ` by `remove_variables`.
 - [x] [pir-indep](test-inputs/pir-indep): matching existential otp through conditioning
 - [x] [pir-unif](test-inputs/pir-unif): split ∧ and solve precise
 - [x] [trichina-gate](test-inputs/trichina-gate): `own(a1 ∧ b1)` needs the joint push-forward of `a1 ~ flip * b1 ~ flip`
-- [x] [von-neumann-extractor](test-inputs/von-neumann-extractor): matching existential
-- [x] [von-neumann-extractor-obiwan](test-inputs/von-neumann-extractor-obiwan): distributions push-forward with functions, through a conditioning
+- [x] [von-neumann](test-inputs/von-neumann): matching existential
+- [x] [von-neumann-obiwan](test-inputs/von-neumann-obiwan): distributions push-forward with functions, through a conditioning

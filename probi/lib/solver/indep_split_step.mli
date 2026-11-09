@@ -54,10 +54,10 @@ val guard_either : guard
       as soon as the first projection fails, whereas [||] must then go on and
       probe the second, paying its UNIF-TRANS invertibility queries. So [||] is
       the more expensive test precisely on the candidates both guards refuse.
-    - it admits candidates on one input, [multiparty-sum-bluebell] (two, one of
-      them a dead end), where {!guard_both} admits none. The goal there is
-      [(x2, v1) ~ ?µ] with [v1] a conditioning variable, so the [snd] half is a
-      delta and matches while [fst] does not. Splitting it is soundly valid -- a
+    - it admits candidates on one input, [mps-bluebell] (two, one of them a dead
+      end), where {!guard_both} admits none. The goal there is [(x2, v1) ~ ?µ]
+      with [v1] a conditioning variable, so the [snd] half is a delta and
+      matches while [fst] does not. Splitting it is soundly valid -- a
       deterministic half is independent of everything -- but [x2 ~ ?µ1] is then
       unprovable, and the verdict does not move.
 

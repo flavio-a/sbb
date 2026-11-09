@@ -253,7 +253,7 @@ let%expect_test "push-forward through a fold of two components" =
     unifiers: [nu := (#x_pf <- mu123; fst(fst(#x_pf)) , snd(fst(#x_pf)) + snd(#x_pf) % 101)]
     |}]
 
-(* The shape von-neumann-extractor-obiwan needs, and the positive counterpart
+(* The shape von-neumann-obiwan needs, and the positive counterpart
    of the projection case above: (+1) is injective, so a Conditioning leaf may
    be pushed along it. The DMConditioning carries P's own eta and how the goal
    reads over its binder, [l + 1] -- relating the two binders is C-CONS's job. *)

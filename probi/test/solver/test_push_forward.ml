@@ -33,7 +33,7 @@ let%expect_test
   [%expect
     {| (#x_pf <- mu123; fst(fst(#x_pf)) , snd(fst(#x_pf)) + snd(#x_pf) % 101) |}]
 
-(* von-neumann-extractor-obiwan: P owns len (through a conditioning over mu)
+(* von-neumann-obiwan: P owns len (through a conditioning over mu)
    and Q wants len + 1. Injective, as the conditioning case requires. *)
 let%expect_test "obiwan: len + 1 as a function of len" =
   let len = var_e "len" TInteger in

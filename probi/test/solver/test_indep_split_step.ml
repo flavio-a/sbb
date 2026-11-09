@@ -143,7 +143,7 @@ let%expect_test "the guard refuses when P owns only one half" =
 
 (* The same goal is the one guard_either exists for: a half the search cannot
    justify does not have to sink the whole split. Sound here for the same
-   reason it is in multiparty-sum-bluebell -- the split only asserts that the
+   reason it is in mps-bluebell -- the split only asserts that the
    halves are independent -- but it leaves x2 ~ ?mu_split@1 for the rest of the
    solver, which is why it is not the default. *)
 let%expect_test "guard_either splits on one matched half" =

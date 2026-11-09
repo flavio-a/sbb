@@ -1,4 +1,4 @@
-// MiniAddRepNoise with t=3, directed version of masking-mini-add-rep-noise
+// MiniAddRepNoise with t=3, guided version of marn-gate
 n : Int  @size
 v0 : Int[n]
 v1 : Int[n]

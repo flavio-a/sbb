@@ -75,7 +75,7 @@ let poly_hash a0 a1 a2 x =
        (binop Times (id_e a2) (binop Times (id_e x) (id_e x))))
     (int_e 19)
 
-(* poly-hash-unif: |(hx = (a0 + (a1*x) + (a2*x*x)) % 19){1}|. Solved for a0
+(* polyhash-unif:|(hx = (a0 + (a1*x) + (a2*x*x)) % 19){1}|. Solved for a0
    (~ unifp), with a1, a2, x fixed, to show hx ~ unifp. NOT invertible under
    this search, even though inverting for a0 alone is trivial (v - a1*x -
    a2*x*x): for Integer-typed targets the candidate f_inv is restricted to an
@@ -86,7 +86,7 @@ let poly_hash a0 a1 a2 x =
    coefficient affine formula can reproduce for every a1/a2/x. Confirmed
    genuinely UNSAT (not a timeout) by re-running the check with a 120s
    timeout, well above the 1s default. *)
-let%expect_test "poly-hash-unif: (a0 + a1*x + a2*x*x) % 19, solving for a0" =
+let%expect_test "polyhash-unif: (a0 + a1*x + a2*x*x) % 19, solving for a0" =
   let a0 = ident "a0" (TIntegerBounded (BConst 19)) in
   let a1 = ident "a1" (TIntegerBounded (BConst 19)) in
   let a2 = ident "a2" (TIntegerBounded (BConst 19)) in
@@ -94,12 +94,12 @@ let%expect_test "poly-hash-unif: (a0 + a1*x + a2*x*x) % 19, solving for a0" =
   print_invertible (poly_hash a0 a1 a2 x) [ a1; a2; x ] a0;
   [%expect {| false |}]
 
-(* poly-hash-indep: same equation as above, but solving for x itself (~
+(* polyhash-indep:same equation as above, but solving for x itself (~
    unifu) instead of a0. Not actually exercised by the solver today (this
    input is still open, see TODO.md) but a useful negative case: the a2*x*x
    term is quadratic in x, outside the affine-candidate search used for
    Integer-typed targets, and genuinely not a bijection in general. *)
-let%expect_test "poly-hash-indep: (a0 + a1*x + a2*x*x) % 19, solving for x" =
+let%expect_test "polyhash-indep: (a0 + a1*x + a2*x*x) % 19, solving for x" =
   let a0 = ident "a0" (TIntegerBounded (BConst 19)) in
   let a1 = ident "a1" (TIntegerBounded (BConst 19)) in
   let a2 = ident "a2" (TIntegerBounded (BConst 19)) in
@@ -466,7 +466,7 @@ let%expect_test "inv_b: dropping the bounds on m0, m1 loses the check" =
 (* ========================================================================== *)
 (* is_injective *)
 
-(* von-neumann-extractor-obiwan: P owns `C mu -> l . |len = l|` and Q wants
+(* von-neumann-obiwan: P owns `C mu -> l . |len = l|` and Q wants
    `C ?mu1 -> l1 . |len + 1 = l1|`, so the conditioning is pushed forward
    along (+1). That is only sound when the function is injective, which this
    is. *)
@@ -475,7 +475,7 @@ let%expect_test "obiwan: x + 1 is injective in x" =
   print_injective (binop Plus (id_e x) (int_e 1)) [] x;
   [%expect {| true |}]
 
-(* The push-forward that multiparty-sum needs, (x1, x2, x3) |-> (x1, x2 + x3),
+(* The push-forward that mps-bluebell needs, (x1, x2, x3) |-> (x1, x2 + x3),
    is not injective -- and that is fine there, because it matches a plain
    `e ~ mu` leaf rather than a conditioning. Here we only check that asking
    about a pair-typed binder answers false instead of raising: the Z3 encoding
