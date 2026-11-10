@@ -56,3 +56,11 @@ RUN --mount=type=cache,target=/home/opam/.cache/dune,sharing=shared,uid=1000,gid
     opam-2.5 install --locked .
 
 ENV DUNE_CACHE="disabled"
+
+# The steps above use opam-2.5, which upgrades the format of ~/.opam, so plain `opam` (2.1, the image
+# default) refuses to read it. Make `opam` be 2.5 as well.
+RUN sudo ln -f /usr/bin/opam-2.5 /usr/bin/opam
+
+# Put the switch's binaries (dune, sbb, ...) on PATH for interactive shells, equivalent to `eval $(opam env)`
+ENV OPAM_SWITCH_PREFIX="/home/opam/.opam/5.4"
+ENV PATH="${OPAM_SWITCH_PREFIX}/bin:${PATH}"
