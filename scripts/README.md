@@ -2,7 +2,7 @@
 
 ## `benchmark.py`
 
-Times the solver on `test-inputs/` and writes a CSV. Each run is a fresh process of `main` (or of
+Times the solver on `test-inputs/` and writes a CSV. Each run is a fresh process of `sbb` (or of
 `solve_precise`, with `--exe solve_precise`). Needs only Python 3 (standard library) and `dune`.
 
 ```sh
@@ -25,7 +25,7 @@ The summary CSV has one row per input:
 
 ## `count-smt-uses.py`
 
-Runs `main` on `test-inputs/` (or on the given inputs) and prints, for each input, how many times
+Runs `sbb` on `test-inputs/` (or on the given inputs) and prints, for each input, how many times
 "Solved with SMT" appears in the step log. Inputs with a count of 0 print nothing; if no input
 prints anything, a single line says the SMT encoding was not used.
 
@@ -36,9 +36,9 @@ scripts/count-smt-uses.py ot-unif pir-unif   # only some inputs
 
 ## `bench_scale_out.py`
 
-Benchmarks `test-inputs/otp-unary-scale-out` at a chosen width (the corpus file has 5 bits). It
+Benchmarks `test-inputs/otp-scale-out` at a chosen width (the corpus file has 5 bits). It
 generates the input with w bits in a temporary directory and benchmarks it with the code of
-`benchmark.py`, so the output is the same CSV, one row per width (`otp-unary-scale-out-<w>`). It
+`benchmark.py`, so the output is the same CSV, one row per width (`otp-scale-out-<w>`). It
 takes the same options as `benchmark.py` (including `--exe`).
 
 ```sh

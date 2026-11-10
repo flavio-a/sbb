@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Benchmark the solver on otp-unary-scale-out at a chosen width.
+"""Benchmark the solver on otp-scale-out at a chosen width.
 
-`test-inputs/otp-unary-scale-out` has 5 independent one-time-pad bits. This
+`test-inputs/otp-scale-out` has 5 independent one-time-pad bits. This
 script generates the same goal with w bits and hands it to benchmark.py's
 run_benchmark, which does the timing; the CSV is benchmark.py's, with one row
-per width (inputs are named otp-unary-scale-out-<w>).
+per width (inputs are named otp-scale-out-<w>).
 
   scripts/bench_scale_out.py 8                  # width 8 only
   scripts/bench_scale_out.py --sweep 10         # widths 1..10, one CSV
@@ -23,11 +23,11 @@ from pathlib import Path
 
 import benchmark  # same directory; it is on sys.path when run as a script
 
-BASE_NAME = "otp-unary-scale-out"
+BASE_NAME = "otp-scale-out"
 
 
 def generate(w: int) -> str:
-    """The input of test-inputs/otp-unary-scale-out, with w bits instead of 5."""
+    """The input of test-inputs/otp-scale-out, with w bits instead of 5."""
     decls = "".join(
         f"k{i} : Bool\nm{i} : Bool\nc{i} : Bool\n" for i in range(1, w + 1)
     )
