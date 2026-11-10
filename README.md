@@ -6,12 +6,69 @@ The project was previously named `probi`; that name should survive only in the G
 
 ## Setup
 ### Docker
-Build with the provided `Dockerfile`:
+
+Import the image with
+```sh
+docker load -i SBB-artifact.tar.xz
+```
+or re-build it with the provided `Dockerfile`:
 ```sh
 docker build -t sbb-artifact .
 ```
+On the original machine, it takes ~10 minutes to complete the build.
 
-Then you can enter the container and play around. `sbb` and `precise_solver` are installed as shell commands. `dune` is the build system and can be used to run tests.
+Once the image is available, enter the container with
+```sh
+docker run -it --rm sbb-artifact bash
+```
+
+In the container, `sbb` and `solve_precise` are installed as shell commands. `dune` is the build system and can be used to run tests.
+
+### Smoke test
+
+Inside the docker container, run
+```sh
+dune build
+```
+(this will print some warnings for parser conflicts, that is normal)
+
+Then
+```sh
+dune runtest
+```
+should report no output, and
+```sh
+sbb test-inputs/otp
+```
+should output
+```
+k ~ Ber(0.50) * m ~ Ber(p) * |(c = (k ⊕ m))| * [((p ≤ 1.00) ∧ (0.00 ≤ p))]
+ |-
+m ~ Ber(p) * c ~ Ber(0.50)
+>>>>>>>>>
+Lambda:
+  ∀ p : Real
+Gamma:
+  p ≤ 1.00
+  0.00 ≤ p
+P: k ~ Ber(0.50) * m ~ Ber(p)
+Q: m ~ Ber(p) * (k ⊕ m) ~ Ber(0.50)
+>>> Trying to solve with make_step_q
+>>> make_step_q found something, recursion
+>>>>>>>>>
+Lambda:
+  ∀ p : Real
+  C vq <- Ber(p)
+Gamma:
+  p ≤ 1.00
+  0.00 ≤ p
+P: k ~ Ber(0.50)
+Q: (k ⊕ vq) ~ Ber(0.50)
+>>> Trying to solve with make_step_q
+>>> Solved with make_step_q
+Solved
+Time taken by the solver: 0.007s
+```
 
 ### Local execution
 
@@ -24,18 +81,25 @@ dune build -w
 ```
 
 Run the solver on a test input
-
 ```sh
-dune exec sbb -- test-inputs/otp-unary
+dune exec sbb -- <filename>
+```
+or
+```sh
+sbb <filename>
 ```
 
-Run tests
-
+Run the internal tests
 ```sh
 dune runtest
 ```
 
-Run the main executable on all test inputs and store results (check diff with git)
+Run the SMT encoding of precise and finite entailments
+```sh
+solve_precise <filename>
+```
+
+Run the solver on all test inputs and store results (check diff with git)
 
 ```sh
 scripts/test-all-inputs.sh &> sbb/test/test-all-inputs-output.txt
@@ -55,7 +119,7 @@ This installs the ocaml libraries and it should prompt to install some system-wi
 
 The syntax of assertions (Fig. 3) is described in directory [ir/](sbb/lib/ir), the main file being [assertions.mli](sbb/lib/ir/assertions.mli).
 
-The SMT encoding of precise assertions (§ 4) is in [pspace_ordering.ml](sbb/lib/precise_assertions/pspace_ordering.ml), with all the supporting files in directory [precise_assertions/](sbb/lib/precise_assertions).
+The SMT encoding of precise and finite assertions (§ 4) is in [pspace_ordering.ml](sbb/lib/precise_assertions/pspace_ordering.ml), with all the supporting files in directory [precise_assertions/](sbb/lib/precise_assertions).
 
 The judgment manipulated by SBB (Def. 5.1, § 5) are type `goal` in [state_t.ml](sbb/lib/solver/state_t.ml).
 
