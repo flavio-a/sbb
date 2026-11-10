@@ -48,11 +48,11 @@ class Executable:
 
 EXECUTABLES = {
     "main": Executable(
-        REPO_ROOT / "_build/default/probi/bin/main.exe",
+        REPO_ROOT / "_build/default/sbb/bin/main.exe",
         re.compile(r"^(Solved|Unsolvable: .*)$", re.MULTILINE),
     ),
     "solve_precise": Executable(
-        REPO_ROOT / "_build/default/probi/bin/solve_precise.exe",
+        REPO_ROOT / "_build/default/sbb/bin/solve_precise.exe",
         re.compile(
             r"^(Entailment true|Entailment false|Unknown|Not precise: [PQ])$",
             re.MULTILINE,
@@ -144,7 +144,7 @@ def parse_args() -> tuple[argparse.Namespace, list[str]]:
 def resolve_inputs(names: list[str]) -> list[Path]:
     if not names:
         # Sorted by code point, the same order as the LC_ALL=C glob in
-        # probi/test/test-all-inputs.sh. Subdirectories are not in the corpus.
+        # scripts/test-all-inputs.sh. Subdirectories are not in the corpus.
         return sorted(p for p in INPUTS_DIR.iterdir() if p.is_file())
     inputs = []
     for name in names:

@@ -1,5 +1,5 @@
 (executable
- (public_name main)
+ (public_name sbb)
  (name main)
  (libraries base mtime z3 cmdliner local_config my_parser solver))
 
@@ -15,8 +15,3 @@
   local_config
   my_parser
   precise_assertions))
-
-(executable
- (public_name test)
- (name test)
- (libraries base z3 my_parser solver precise_assertions))

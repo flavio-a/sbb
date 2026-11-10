@@ -22,7 +22,7 @@ RUN sudo rm -f /etc/apt/apt.conf.d/docker-clean && \
 # Use a workdir outside of $HOME, to avoid having .opam as a subdir of the build
 WORKDIR /app
 # Copy dependency definitions first. See https://docs.docker.com/build/cache/optimize/#order-your-layers
-COPY --chown=opam [ "probi.opam", "." ]
+COPY --chown=opam [ "sbb.opam", "." ]
 
 # Install and cache system packages required by the build
 # The cache is locked, so multiple container builds will wait here

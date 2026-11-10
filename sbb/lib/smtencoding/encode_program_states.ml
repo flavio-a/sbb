@@ -5,7 +5,7 @@ open Ir.Types
 open Ir.Program_states
 open Base
 
-(** A probi value encoded for the SMT solver. Mirrors [basic_var_type]'s shape:
+(** An sbb value encoded for the SMT solver. Mirrors [basic_var_type]'s shape:
     either a single SMT term, or a pair of two (recursively) encoded values.
     Z3's OCaml bindings have no polymorphic/generic datatype sort (only the
     monomorphic [Z3.Datatype] API, which needs a name per pair-of-sorts and

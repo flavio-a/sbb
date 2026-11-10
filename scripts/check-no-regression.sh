@@ -18,7 +18,7 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/.." && pwd)"
 cd "$repo_root"
 
-baseline="probi/test/test-all-inputs-output.txt"
+baseline="sbb/test/test-all-inputs-output.txt"
 new_output="$(mktemp)"
 trap 'rm -f "$new_output"' EXIT
 
@@ -28,14 +28,14 @@ strip_time() {
     grep -v '^Time taken by the solver:'
 }
 
-if diff -u <(strip_time <"$baseline") <(strip_time <"$new_output") >/tmp/probi-no-regression.diff; then
+if diff -u <(strip_time <"$baseline") <(strip_time <"$new_output") >/tmp/sbb-no-regression.diff; then
     echo "OK: no change in solved/failure-reason results (timing differences ignored)."
-    rm -f /tmp/probi-no-regression.diff
+    rm -f /tmp/sbb-no-regression.diff
     exit 0
 else
     echo "REGRESSION: solved/failure-reason results changed (timing differences ignored):"
     echo ""
-    cat /tmp/probi-no-regression.diff
-    rm -f /tmp/probi-no-regression.diff
+    cat /tmp/sbb-no-regression.diff
+    rm -f /tmp/sbb-no-regression.diff
     exit 1
 fi

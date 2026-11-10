@@ -7,7 +7,7 @@ open Base
 type encoded_value =
   | Scalar of Z3.Expr.expr
   | Pair of encoded_value * encoded_value
-      (** A probi value encoded for the SMT solver. Mirrors [basic_var_type]'s
+      (** An sbb value encoded for the SMT solver. Mirrors [basic_var_type]'s
           shape: either a single SMT term, or a pair of two (recursively)
           encoded values. Z3's OCaml bindings have no polymorphic/generic
           datatype sort, so a [TPair] isn't a single fused SMT term - it's an

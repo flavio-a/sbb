@@ -4,25 +4,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-`probi` is an OCaml research prototype for **automated entailment checking of probabilistic
+`sbb` (Solver for Bluebell Bunches; formerly named `probi`) is an OCaml research prototype for **automated entailment checking of probabilistic
 separation-logic assertions**. It parses a program-independent input file describing a goal
 `P ⊢ Q`, then tries to
 prove it via a sequence of sound rewriting steps plus a fallback to Z3 for "precise" goals.
 
-The project has no stable name yet.
-
 ## Commands
 
-All commands run from the repository root (not inside `probi/`).
+All commands run from the repository root (not inside `sbb/`).
 
 ```sh
 dune build              # build everything
 dune build -w           # watch mode
-dune exec main -- <path/to/test-input>          # run the solver on one input
-dune exec main -- --print-steps=false <path>     # suppress step-by-step logging
-dune exec main -- --help                         # see all CLI flags (timeouts, instantiation-max-size, etc.)
+dune exec sbb -- <path/to/test-input>           # run the solver on one input
+dune exec sbb -- --print-steps=false <path>      # suppress step-by-step logging
+dune exec sbb -- --help                          # see all CLI flags (timeouts, instantiation-max-size, etc.)
 dune runtest             # run all inline (ppx_expect) tests
-dune runtest probi/test/ir  # run tests in one directory
+dune runtest sbb/test/ir  # run tests in one directory
 dune promote             # accept new .expected output for ppx_expect tests after intentional changes
 ```
 
@@ -30,8 +28,8 @@ Run the solver against every file in `test-inputs/` and capture output (diff aga
 regressions/improvements):
 
 ```sh
-scripts/test-all-inputs.sh &> probi/test/test-all-inputs-output.txt
-git diff probi/test/test-all-inputs-output.txt
+scripts/test-all-inputs.sh &> sbb/test/test-all-inputs-output.txt
+git diff sbb/test/test-all-inputs-output.txt
 ```
 
 One-shot check for result changes (timing changes ignored) on any file in `test-inputs/`:
@@ -60,7 +58,7 @@ manager. A `dune.lock/` directory exists and is `.gitignore`d, but as of this wr
 dormant: nothing points `dune build` at it. Don't assume editing `dune-project`'s `depends` and
 running `dune pkg lock` is enough to change what `dune build` actually sees — install/upgrade the
 package in the opam switch itself (e.g. `opam install . --deps-only`, or `opam install <pkg>`
-directly), against the `probi.opam` file that `generate_opam_files true` keeps in sync with
+directly), against the `sbb.opam` file that `generate_opam_files true` keeps in sync with
 `dune-project`.
 
 ## Architecture
@@ -74,7 +72,7 @@ test-inputs/<name>  --(my_parser)-->  AST (ast/)  --(ir_of_ast)-->  IR (ir/)  --
                                                           precise_assertions + smtencoding (Z3)
 ```
 
-Libraries under `probi/lib/`, in dependency order:
+Libraries under `sbb/lib/`, in dependency order:
 
 - **`ast`** — surface syntax types (`syntax.ml`/`.mli`), produced directly by the parser.
   Untyped/unannotated; close to the textual input format.
@@ -99,7 +97,7 @@ Libraries under `probi/lib/`, in dependency order:
     solver (e.g. `merge_and_dist`, `sure_no_and`, existential lifting).
 - **`ir_of_ast`** — elaborates parsed AST into typed IR (typechecking + annotation happens here).
 - **`my_parser`** — menhir/ocamllex parser (`lexer.mll`, `basic_parser.mly`/`file_parser.mly`) for
-  the `.probi`-style input file format (see below), plus `parser_utils.ml` as the entry point
+  the input file format (see below), plus `parser_utils.ml` as the entry point
   (`parse_file`) that produces a `parsed_file_ir` (AST parsed then lowered via `ir_of_ast`).
 - **`precise_assertions`** — a *precise assertion* is a normal form (`conds`, sorted list of
   conditionings, plus a flat `*`-conjunction of leaves: `PrecisePure`/`PreciseSure`/`PreciseDist`)
@@ -153,11 +151,11 @@ Libraries under `probi/lib/`, in dependency order:
   domain can be before instantiation is refused), and debug-print flags. Don't add ad hoc global
   refs elsewhere — extend this record instead.
 
-### Executables (`probi/bin/`)
+### Executables (`sbb/bin/`)
 
-- `main.ml` (public name `main`) — the primary CLI entry point described above.
-- `solve_precise.ml` / `test.ml` — secondary/experimental executables linking
-  `precise_assertions` directly; smaller in scope than `main`.
+- `main.ml` (public name `sbb`) — the primary CLI entry point described above.
+- `solve_precise.ml` — secondary/experimental executable linking
+  `precise_assertions` directly; smaller in scope than `sbb`.
 
 ### Input file format (`test-inputs/*`)
 
@@ -178,7 +176,7 @@ Variables default to program variables unless annotated `@universal` (universal 
 or `@prob` (probability-typed real used inside a `Ber(p)`-style parametrized distribution).
 `{i}` on an expression (in `|e|`, `(e ~ mu)`, `own(e)` and relational operands) is a world index
 (inherited from Bluebell's binary goals, currently not supported in the solver); it is optional
-and defaults to 1. See `test-inputs/otp-unary` for a minimal example and `test-inputs/` generally for
+and defaults to 1. See `test-inputs/otp` for a minimal example and `test-inputs/` generally for
 the corpus of proof goals this solver is developed against (`TODO.md` tracks which are
 proved/still open and why).
 

@@ -4,13 +4,13 @@ usage() {
     cat <<'EOF'
 Usage: scripts/test-all-inputs.sh [MAIN_ARGS...]
 
-Run the solver (`dune exec main`) on every regular file in test-inputs/
+Run the solver (`dune exec sbb`) on every regular file in test-inputs/
 printing a header before each result. Subdirectories of test-inputs/ are
 skipped. Run from the repository root.
 
 Step-by-step logging is disabled (--print-steps=false). Any arguments are
-passed on to main for every input, e.g. to change timeouts; run
-`dune exec main -- --help` for the list.
+passed on to sbb for every input, e.g. to change timeouts; run
+`dune exec sbb -- --help` for the list.
 
 Options:
   -h, --help   Show this help and exit.
@@ -45,7 +45,7 @@ for file in test-inputs/*; do
         if [[ ! true ]]; then
             echo "skipped"
         else
-            dune exec main -- --print-steps=false "$@" "$file"
+            dune exec sbb -- --print-steps=false "$@" "$file"
         fi
     fi
 done

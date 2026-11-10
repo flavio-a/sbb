@@ -1,6 +1,6 @@
 (lang dune 3.20)
 
-(name probi)
+(name sbb)
 
 (generate_opam_files true)
 
@@ -16,7 +16,7 @@
 ; (documentation https://url/to/documentation)
 
 (package
- (name probi)
+ (name sbb)
  (synopsis "A short synopsis")
  (description "A longer description")
  (depends

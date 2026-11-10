@@ -12,5 +12,5 @@
             ]
         }
     },
-    "runArgs": ["--name", "probi_devcontainer"]
+    "runArgs": ["--name", "sbb_devcontainer"]
 }
