@@ -5,11 +5,11 @@
 (generate_opam_files true)
 
 (source
- (github flavio-a/probi))
+ (github anonymous/probi))
 
-(authors "Flavio Ascari <flavio.ascari@uni-konstanz.de>")
+(authors "anonymous")
 
-(maintainers "Flavio Ascari <flavio.ascari@uni-konstanz.de>")
+(maintainers "anonymous")
 
 (license MIT)
 
