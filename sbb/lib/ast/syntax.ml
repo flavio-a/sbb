@@ -54,18 +54,18 @@ type syntax_expr =
   | Unop of syntax_expr_un_op * syntax_expr
       [@printer
         fun fmt (op, a) ->
-          fprintf fmt "%s(%s)" (show_syntax_expr_un_op op) (show_syntax_expr a)]
+          fprintf fmt "%s(%a)" (show_syntax_expr_un_op op) pp_syntax_expr a]
   | Binop of syntax_expr_bin_op * syntax_expr * syntax_expr
       [@printer
         fun fmt (op, a1, a2) ->
-          fprintf fmt "%s %s %s" (show_syntax_expr a1)
+          fprintf fmt "%a %s %a" pp_syntax_expr a1
             (show_syntax_expr_bin_op op)
-            (show_syntax_expr a2)]
+            pp_syntax_expr a2]
   | TernaryOp of syntax_expr * syntax_expr * syntax_expr
       [@printer
         fun fmt (ag, a1, a2) ->
-          fprintf fmt "%s ? %s : %s" (show_syntax_expr ag) (show_syntax_expr a1)
-            (show_syntax_expr a2)]
+          fprintf fmt "%a ? %a : %a" pp_syntax_expr ag pp_syntax_expr a1
+            pp_syntax_expr a2]
   | MarginalEq of distribution * int list * distribution
       [@printer
         fun fmt (mu, idx_list, mu') ->
@@ -83,9 +83,7 @@ type syntax_basic_type =
   | Pair of syntax_basic_type * syntax_basic_type
       [@printer
         fun fmt (t1, t2) ->
-          fprintf fmt "(%s, %s)"
-            (show_syntax_basic_type t1)
-            (show_syntax_basic_type t2)]
+          fprintf fmt "(%a, %a)" pp_syntax_basic_type t1 pp_syntax_basic_type t2]
 [@@deriving eq, show { with_path = false }]
 
 type syntax_type =

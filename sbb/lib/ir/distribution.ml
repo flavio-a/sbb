@@ -62,11 +62,11 @@ type distribution =
   | IndepProd of distribution * distribution
       [@printer
         fun fmt (mu1, mu2) ->
-          fprintf fmt "%s ⊗ %s" (show_distribution mu1) (show_distribution mu2)]
+          fprintf fmt "%a ⊗ %a" pp_distribution mu1 pp_distribution mu2]
   | Marginal of distribution * int list
       [@printer
         fun fmt (mu, idx_list) ->
-          fprintf fmt "marginal(%s)[%s]" (show_distribution mu)
+          fprintf fmt "marginal(%a)[%s]" pp_distribution mu
             (List.map idx_list ~f:Int.to_string |> String.concat ~sep:", ")]
   (* [Bind (x, mu, e)]: the distribution of [e] when [x] is bound to the output
      of [mu], ie. the push-forward of [mu] along [fun x -> e]. [x] is bound
@@ -75,8 +75,7 @@ type distribution =
   | Bind of identifier * distribution * pure_expr
       [@printer
         fun fmt (x, mu, e) ->
-          fprintf fmt "(%s <- %s; %s)" x (show_distribution mu)
-            (show_bind_body e)]
+          fprintf fmt "(%s <- %a; %s)" x pp_distribution mu (show_bind_body e)]
   | Id of annotated_identifier [@printer fun fmt d -> fprintf fmt "%s" d.id]
 [@@deriving show { with_path = false }]
 

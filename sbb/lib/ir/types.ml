@@ -24,8 +24,7 @@ type basic_var_type =
   | TPair of basic_var_type * basic_var_type
       [@printer
         fun fmt (t1, t2) ->
-          fprintf fmt "(%s, %s)" (show_basic_var_type t1)
-            (show_basic_var_type t2)]
+          fprintf fmt "(%a, %a)" pp_basic_var_type t1 pp_basic_var_type t2]
 [@@deriving eq, show { with_path = false }]
 
 (* Type of variables *)
