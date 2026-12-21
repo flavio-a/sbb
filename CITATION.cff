@@ -1,0 +1,24 @@
+# This CITATION.cff file was generated with cffinit.
+# Visit https://bit.ly/cffinit to generate yours today!
+
+cff-version: 1.2.0
+title: Solver for Bluebell Bunches
+message: >-
+  If you use this software, please cite it using the
+  metadata from this file.
+type: software
+authors:
+  - given-names: Flavio
+    family-names: Ascari
+    email: flavio.ascari@uni-konstanz.de
+    orcid: 'https://orcid.org/0000-0003-4624-9752'
+    affiliation: University of Konstanz
+  - given-names: Emanuele
+    family-names: D'Osualdo
+    orcid: 'https://orcid.org/0000-0002-9179-5827'
+    affiliation: University of Konstanz
+license: MIT
+commit: 3f8cf4558d1cf96e25803298417b6b991c27cc06
+version: '0.1'
+date-released: '2026-11-10'
+url: "https://github.com/flavio-a/sbb"
