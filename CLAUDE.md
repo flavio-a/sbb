@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-`sbb` (Solver for Bluebell Bunches; formerly named `probi`) is an OCaml research prototype for **automated entailment checking of probabilistic
+`sbb` (Solver for Bluebell Bunches) is an OCaml research prototype for **automated entailment checking of probabilistic
 separation-logic assertions**. It parses a program-independent input file describing a goal
 `P ⊢ Q`, then tries to
 prove it via a sequence of sound rewriting steps plus a fallback to Z3 for "precise" goals.

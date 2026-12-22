@@ -18,7 +18,6 @@ authors:
     orcid: 'https://orcid.org/0000-0002-9179-5827'
     affiliation: University of Konstanz
 license: MIT
-commit: 3f8cf4558d1cf96e25803298417b6b991c27cc06
 version: '0.1'
-date-released: '2026-11-10'
+date-released: '2026-12-22'
 url: "https://github.com/flavio-a/sbb"

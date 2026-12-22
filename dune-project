@@ -5,7 +5,7 @@
 (generate_opam_files true)
 
 (source
- (github flavio-a/probi))
+ (github flavio-a/sbb))
 
 (authors "Flavio Ascari <flavio.ascari@uni-konstanz.de>")
 

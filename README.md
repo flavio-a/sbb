@@ -2,8 +2,6 @@
 
 SBB is an automatic solver for Bluebell entailments. This is the implementation accompanying the PDLI paper submission.
 
-The project was previously named `probi`; that name should survive only in the GitHub repository URL.
-
 ## Setup
 ### Docker
 
